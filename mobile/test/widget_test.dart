@@ -108,12 +108,16 @@ void main() {
       find.byType(TextFormField).first,
       ' user@example.test ',
     );
-    await tester.tap(find.byType(Checkbox));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(submittedEmail, 'user@example.test');
     expect(submittedPassword, 'password');
     expect(submittedRememberMe, isTrue);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    expect(submittedRememberMe, isFalse);
   });
 
   testWidgets('login screen fits a small screen with enlarged text', (

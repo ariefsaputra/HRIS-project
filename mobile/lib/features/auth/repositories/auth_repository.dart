@@ -10,10 +10,13 @@ class AuthRepository {
 
   AuthRepository({required this.remoteDataSource, required this.secureStorage});
 
-  Future<AuthResponse> login(LoginRequest request) async {
+  Future<AuthResponse> login(
+    LoginRequest request, {
+    bool rememberMe = true,
+  }) async {
     final authResponse = await remoteDataSource.login(request);
 
-    await secureStorage.saveToken(authResponse.token);
+    await secureStorage.saveToken(authResponse.token, remember: rememberMe);
 
     return authResponse;
   }

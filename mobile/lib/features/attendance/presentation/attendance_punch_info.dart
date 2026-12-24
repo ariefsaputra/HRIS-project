@@ -30,15 +30,16 @@ class AttendancePunchInfo extends StatelessWidget {
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
         if (today.clockedInAt != null)
-          Text('Masuk: ${_localTime(today.clockedInAt!)}'),
+          Text('Masuk: ${attendanceLocalTime(today.clockedInAt!)}'),
         if (today.clockedOutAt != null)
-          Text('Pulang: ${_localTime(today.clockedOutAt!)}'),
+          Text('Pulang: ${attendanceLocalTime(today.clockedOutAt!)}'),
       ],
     );
   }
 }
 
-String _localTime(String value) {
+/// Waktu server (UTC) dalam zona waktu perangkat.
+String attendanceLocalTime(String value) {
   if (!RegExp(
     r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$',
   ).hasMatch(value)) {

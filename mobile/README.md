@@ -6,7 +6,10 @@ Flutter application for ORVANTA HRIS.
 
 The login screen submits credentials through the existing authentication flow.
 Forgot password and tenant-code actions show an unavailable message unless a
-handler is supplied. Selecting among multiple tenants is not yet implemented.
+handler is supplied. Users with multiple tenants choose one after login; to
+switch, they log out and log in again. Screens that block entry offer logout.
+Clearing "Ingat saya" keeps the session only until the app process ends. When the
+server rejects the session token, the app returns to the login screen.
 
 Owner and HR can create one employee using `POST /api/v1/employees`. Email is
 required by the form for future invitations, but creation does not create an
@@ -37,7 +40,9 @@ The employee dashboard reads server-resolved attendance status and the work
 date from `GET /api/v1/attendance/me/today` for the selected tenant. A shift
 name is shown only when the server returns a materialized occurrence. The
 attendance button opens the attendance screen when the server permits an action.
-Announcements and the other feature shortcuts remain unavailable.
+The status reloads when the app returns to the foreground, and the history
+shortcut opens the attendance history. Announcements and the other feature
+shortcuts remain unavailable.
 
 The employee attendance screen reads the server's current attendance status
 and work date. Recorded clock-in/out times are shown on the dashboard and
