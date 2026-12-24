@@ -1,6 +1,6 @@
 # Phase 3 — Attendance Database Design
 
-Status: partial. Employee invitation/account-linking, Schedule & Shift Management, and the Attendance Engine policy/occurrence/event/photo/idempotency/audit schema are implemented by additive migrations. Attendance corrections and reports remain design-only. SQLite results are verified; current Attendance Engine disposable-MySQL evidence is pending and must not be inferred from SQLite or earlier schedule-only runs.
+Status: partial. Employee invitation/account-linking, Schedule & Shift Management, and the Attendance Engine policy/occurrence/event/photo/idempotency/audit schema are implemented by additive migrations. Owner clock-out corrections are stored as append-only `clock_out_corrected` rows in `attendance_events`, with nullable `attendance_records.corrected_at` marking the current result. Employee adjustment requests remain design-only. SQLite results are verified; current Attendance Engine disposable-MySQL evidence is pending and must not be inferred from SQLite or earlier schedule-only runs.
 
 ## Design invariants
 

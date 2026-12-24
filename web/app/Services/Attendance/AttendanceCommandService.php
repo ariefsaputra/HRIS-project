@@ -35,6 +35,7 @@ class AttendanceCommandService
         private readonly PrivateAttendancePhotoStorage $photos,
         private readonly AttendancePhotoRecoveryService $photoRecovery,
         private readonly AttendanceCalculationService $calculations,
+        private readonly AttendanceClosureService $closures,
     ) {}
 
     /**
@@ -150,6 +151,18 @@ class AttendanceCommandService
                     ->where('status', 'clocked_in')
                     ->first();
                 if ($openRecord !== null) {
+                    // Re-read under a primary-key lock: the first read may predate a concurrent closure.
+                    $openRecord = AttendanceRecord::query()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->whereKey($openRecord->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                }
+                if ($openRecord?->status === 'clocked_in' && ! $this->closures->closeIfOverdue(
+                    $openRecord,
+                    $now,
+                    AttendanceClosureService::TRIGGER_CLOCK_IN,
+                )) {
                     throw new AttendanceCommandException(
                         'OPEN_OCCURRENCE_EXISTS',
                         409,
@@ -332,8 +345,7 @@ class AttendanceCommandService
 
                 $record = $records->first();
                 $this->assertLinkEffective($link, $record->work_date->toDateString());
-                $snapshot = $record->rule_snapshot;
-                $policy = $this->policyFromSnapshot($snapshot['policy']);
+                $policy = $this->policyFromSnapshot($record->rule_snapshot['policy']);
                 $this->assertPhotoWithinPolicy($preparedPhoto, $policy);
                 $this->assertCaptureFreshness($capturedAt, $now, $policy);
                 $location = $this->snapshotLocation($record, $record->workLocation);
@@ -346,23 +358,7 @@ class AttendanceCommandService
                     $input['outside_geofence_reason'] ?? null,
                 );
 
-                $shift = $this->shiftFromSnapshot($snapshot['shift']);
-                $breaks = $snapshot['breaks'];
-                $clockedInAt = $record->clocked_in_at->toDateTimeImmutable();
-                $scheduledStart = $record->scheduled_start_at?->toDateTimeImmutable();
-                $scheduledEnd = $record->scheduled_end_at?->toDateTimeImmutable();
-                $departure = $this->calculations->departure(
-                    $shift,
-                    $scheduledEnd,
-                    $scheduledStart,
-                    $clockedInAt,
-                    $now,
-                    $breaks,
-                    $record->shift_kind,
-                    $record->work_date->toDateString(),
-                    $record->timezone,
-                    $policy->missing_clock_out_grace_minutes,
-                );
+                $departure = $this->closures->departure($record, $now);
                 if ($now->getTimestamp() > $departure['closure_at']->getTimestamp()) {
                     throw new AttendanceCommandException(
                         'ATTENDANCE_WINDOW_CLOSED',
@@ -442,28 +438,11 @@ class AttendanceCommandService
             ->orderByDesc('work_date')
             ->first();
 
-        if ($openRecord !== null) {
+        if ($openRecord !== null && ! $this->closures->isOverdue($openRecord, $now)) {
             $locationActive = $openRecord->workLocation?->is_active === true;
-            $policySnapshot = $openRecord->rule_snapshot['policy'];
-            $policy = $this->policyFromSnapshot($policySnapshot);
-            $shift = $this->shiftFromSnapshot($openRecord->rule_snapshot['shift']);
-            $departure = $this->calculations->departure(
-                $shift,
-                $openRecord->scheduled_end_at?->toDateTimeImmutable(),
-                $openRecord->scheduled_start_at?->toDateTimeImmutable(),
-                $openRecord->clocked_in_at->toDateTimeImmutable(),
-                $now,
-                $openRecord->rule_snapshot['breaks'],
-                $openRecord->shift_kind,
-                $openRecord->work_date->toDateString(),
-                $openRecord->timezone,
-                $policy->missing_clock_out_grace_minutes,
-            );
             $linkIsEffective = $link->effective_from->toDateString()
                 <= $openRecord->work_date->toDateString();
-            $canClockOut = $locationActive
-                && $linkIsEffective
-                && $now->getTimestamp() <= $departure['closure_at']->getTimestamp();
+            $canClockOut = $locationActive && $linkIsEffective;
 
             return [
                 'occurrence' => $openRecord,
@@ -498,7 +477,7 @@ class AttendanceCommandService
         $record = AttendanceRecord::query()
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $employee->getKey())
-            ->where('work_date', $workDate)
+            ->whereDate('work_date', $workDate)
             ->with(['shift', 'workLocation', 'events.photo'])
             ->first();
         if ($record?->status === 'completed') {
@@ -511,14 +490,14 @@ class AttendanceCommandService
                 'reason' => 'completed',
             ];
         }
-        if ($record?->status === 'clocked_in') {
+        if ($record !== null && in_array($record->status, ['clocked_in', 'missing_clock_out'], true)) {
             return [
                 'occurrence' => $record,
                 'candidate_work_date' => $workDate,
                 'timezone' => $resolution['timezone'],
                 'can_clock_in' => false,
-                'can_clock_out' => true,
-                'reason' => 'already_clocked_in',
+                'can_clock_out' => false,
+                'reason' => 'not_eligible',
             ];
         }
 
@@ -992,14 +971,6 @@ class AttendanceCommandService
             'missing_clock_out_grace_minutes' => $policy->missing_clock_out_grace_minutes,
             'selfie_max_bytes' => $policy->selfie_max_bytes,
         ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $snapshot
-     */
-    private function shiftFromSnapshot(array $snapshot): AttendanceShift
-    {
-        return (new AttendanceShift)->forceFill($snapshot);
     }
 
     private function snapshotLocation(AttendanceRecord $record, ?WorkLocation $currentLocation): WorkLocation

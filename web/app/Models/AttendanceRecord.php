@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'early_departure_minutes',
     'worked_minutes',
     'unpaid_break_minutes',
+    'corrected_at',
 ])]
 class AttendanceRecord extends Model
 {
@@ -86,6 +87,7 @@ class AttendanceRecord extends Model
             'scheduled_end_at' => 'immutable_datetime',
             'clocked_in_at' => 'immutable_datetime',
             'clocked_out_at' => 'immutable_datetime',
+            'corrected_at' => 'immutable_datetime',
             'location_latitude' => 'decimal:7',
             'location_longitude' => 'decimal:7',
             'geofence_radius_meters' => 'integer',

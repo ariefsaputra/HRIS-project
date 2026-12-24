@@ -29,6 +29,7 @@ class OwnerAttendanceReportResource extends JsonResource
             'early_departure_minutes' => $this->early_departure_minutes,
             'worked_minutes' => $this->worked_minutes,
             'unpaid_break_minutes' => $this->unpaid_break_minutes,
+            'corrected_at' => $this->corrected_at?->utc()->format('Y-m-d\TH:i:s.u\Z'),
             'work_location' => ['id' => $this->workLocation?->id, 'name' => $this->workLocation?->name],
             'shift' => ['id' => $this->shift?->id, 'code' => $this->shift?->code, 'name' => $this->shift?->name],
         ];

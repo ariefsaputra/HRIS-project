@@ -1,6 +1,6 @@
 # ORVANTA Phase 3 — Attendance Product Requirements
 
-Status: partial implementation. Employee invitation/account-linking, Schedule & Shift Management, the Attendance Engine occurrence/clocking/GPS/selfie/history slice, and a Phase 7 owner report of recorded clock-ins are implemented. Scheduler-driven absent/missing-clock-out processing, recaps, correction workflow, and mobile clients remain out of scope. This document does not declare Phase 3 complete.
+Status: partial implementation. Employee invitation/account-linking, Schedule & Shift Management, the Attendance Engine occurrence/clocking/GPS/selfie/history slice, and a Phase 7 owner report of recorded clock-ins are implemented. Automatic missing-clock-out closure and owner correction of the missing clock-out are also implemented. Scheduler-driven absence processing, recaps, employee correction requests, and mobile clients remain out of scope. This document does not declare Phase 3 complete.
 
 ## Objective
 
