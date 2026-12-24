@@ -105,6 +105,13 @@ commit either key. Without a configured key, the corresponding feature reports
 that it is unavailable and coordinates or addresses can be entered manually.
 Check the provider's plan and commercial-use terms before deployment.
 
+Cuti & Perizinan and Lembur list the selected company's real requests, with
+status and employee filters. Owners can approve or reject a request while they
+are its current approver; HR can only view. Overtime is shown in the company
+profile timezone (UTC when unset). Leave types, balances, and approval workflows
+must still be configured through the API; the pages warn when a leave type or
+workflow is missing, because employees cannot submit requests until then.
+
 The other dashboard and administration sections still show illustrative sample
 data, not company data or settings. Search on those pages only filters examples
 in the browser. Their administration actions, report exports, and settings
