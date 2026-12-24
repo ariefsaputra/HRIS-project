@@ -7,6 +7,12 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Runtime requirement
+
+Use PHP 8.5 or newer to run this project. `composer.json` currently declares
+`^8.3` as its Composer compatibility constraint; PHP 8.5+ is the documented
+runtime target.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
