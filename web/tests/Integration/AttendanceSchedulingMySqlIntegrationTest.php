@@ -28,6 +28,14 @@ class AttendanceSchedulingMySqlIntegrationTest extends TestCase
 
     private const CLEANUP_MIGRATION = 'database/migrations/2026_11_12_215313_create_attendance_photo_cleanup_intents_table.php';
 
+    /** @var list<string> Later migrations that reference the scheduling tables, in the order they were applied. */
+    private const DEPENDENT_MIGRATIONS = [
+        'database/migrations/2026_11_14_232815_create_payroll_workday_versions_table.php',
+        'database/migrations/2026_12_01_053552_create_attendance_default_configurations_table.php',
+        'database/migrations/2026_12_01_142339_create_employee_attendance_location_assignments_table.php',
+        'database/migrations/2026_12_01_232511_extend_attendance_records_for_default_fallback.php',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -188,6 +196,12 @@ class AttendanceSchedulingMySqlIntegrationTest extends TestCase
                 ->value('IS_NULLABLE'));
         }
 
+        foreach (array_reverse(self::DEPENDENT_MIGRATIONS) as $migration) {
+            $this->runMigrationPath('migrate:rollback', 0, [
+                '--batch' => $this->isolateMigrationBatch($migration),
+                '--path' => [$migration],
+            ]);
+        }
         $cleanupBatch = $this->isolateMigrationBatch(self::CLEANUP_MIGRATION);
         $this->runMigrationPath('migrate:rollback', 0, [
             '--batch' => $cleanupBatch,
@@ -218,6 +232,10 @@ class AttendanceSchedulingMySqlIntegrationTest extends TestCase
         $this->runMigrationPath('migrate', 0, ['--path' => [self::ATTENDANCE_MIGRATION]]);
         $this->assertTrue(Schema::hasTable('attendance_records'));
         $this->runMigrationPath('migrate', 0, ['--path' => [self::CLEANUP_MIGRATION]]);
+        foreach (self::DEPENDENT_MIGRATIONS as $migration) {
+            $this->runMigrationPath('migrate', 0, ['--path' => [$migration]]);
+        }
+        $this->assertTrue(Schema::hasTable('attendance_default_configurations'));
 
         $tenant = Tenant::factory()->create();
         $shift = AttendanceShift::factory()->forTenant($tenant)->create();

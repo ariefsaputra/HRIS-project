@@ -152,9 +152,9 @@ class AttendanceEngineMySqlIntegrationTest extends TestCase
         $this->assertCompositeForeignKey(
             'attendance_records',
             'attendance_records_hr_assignment_fk',
-            ['tenant_id', 'employee_assignment_id', 'employee_id', 'work_location_id'],
+            ['tenant_id', 'employee_assignment_id', 'employee_id'],
             'employee_assignments',
-            ['tenant_id', 'id', 'employee_id', 'work_location_id'],
+            ['tenant_id', 'id', 'employee_id'],
         );
         $this->assertCompositeForeignKey(
             'attendance_records',
