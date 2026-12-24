@@ -8,6 +8,7 @@ use App\Models\AttendanceWorkSchedule;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
@@ -16,6 +17,7 @@ use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\HrCore\EmployeeService;
 use App\Services\Leave\LeaveRequestService;
 use App\Services\Leave\LeaveWorkflowService;
+use App\Services\Overtime\OvertimeService;
 use App\Services\ReportSummaryService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -212,9 +214,27 @@ class PortalController extends Controller
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function overtime(Request $request): Response
+    public function overtime(Request $request, OvertimeService $service, ScheduleTimeResolver $timeResolver): HttpResponse
     {
-        return $this->renderPage($request, 'Overtime');
+        $context = $this->approvalContext($request);
+        $tenant = $context['tenant'];
+        $companyTimezone = $tenant?->companyProfile?->timezone;
+        $timezone = is_string($companyTimezone) && $timeResolver->isValidIanaTimezone($companyTimezone) ? $companyTimezone : 'UTC';
+        $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
+            ->through(fn (OvertimeRequest $item): array => [
+                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.overtime.decide'),
+                'source' => $item->source,
+                'start_at' => $item->planned_start_at->utc()->toIso8601String(),
+                'end_at' => $item->planned_end_at->utc()->toIso8601String(),
+            ]);
+
+        return $this->renderPage($request, 'Overtime', [
+            ...$context['props'],
+            'requests' => $requests,
+            'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'missingSetup' => $tenant !== null && $service->workflow($tenant)->isEmpty() ? ['alur persetujuan lembur'] : [],
+            'timezone' => $timezone,
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function payroll(Request $request): Response
@@ -345,7 +365,7 @@ class PortalController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function approvalRow(LeaveRequest $item, User $user, Tenant $tenant, string $decisionRoute): array
+    private function approvalRow(LeaveRequest|OvertimeRequest $item, User $user, Tenant $tenant, string $decisionRoute): array
     {
         $steps = $item->approvalSteps;
         $current = $item->status === 'pending' ? $steps->firstWhere('status', 'pending') : null;

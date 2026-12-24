@@ -17,6 +17,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
   final VoidCallback onAccountPressed;
   final VoidCallback? onAttendancePressed;
   final VoidCallback? onLeavePressed;
+  final VoidCallback? onOvertimePressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
@@ -27,6 +28,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
     required this.onAccountPressed,
     this.onAttendancePressed,
     this.onLeavePressed,
+    this.onOvertimePressed,
     this.refreshVersion = 0,
   });
 
@@ -167,6 +169,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.moreTimeRounded,
                                 label: 'Lembur',
+                                onPressed: widget.onOvertimePressed,
                               ),
                               _MenuTile(
                                 width: width,
