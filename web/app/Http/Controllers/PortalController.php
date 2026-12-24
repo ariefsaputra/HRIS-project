@@ -7,11 +7,15 @@ use App\Models\AttendanceDefaultConfiguration;
 use App\Models\AttendanceWorkSchedule;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
+use App\Models\LeaveRequest;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
 use App\Services\Attendance\AttendanceDefaultConfigurationService;
 use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\HrCore\EmployeeService;
+use App\Services\Leave\LeaveRequestService;
+use App\Services\Leave\LeaveWorkflowService;
 use App\Services\ReportSummaryService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -184,9 +188,28 @@ class PortalController extends Controller
         return $this->renderPage($request, 'Attendance');
     }
 
-    public function leave(Request $request): Response
+    public function leave(Request $request, LeaveRequestService $service, LeaveWorkflowService $workflow): HttpResponse
     {
-        return $this->renderPage($request, 'Leave');
+        $context = $this->approvalContext($request);
+        $tenant = $context['tenant'];
+        $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
+            ->through(fn (LeaveRequest $item): array => [
+                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.leave.decide'),
+                'type' => $item->leaveType->name,
+                'start_date' => $item->start_date->toDateString(),
+                'end_date' => $item->end_date->toDateString(),
+                'days' => (int) $item->start_date->diffInDays($item->end_date) + 1,
+            ]);
+
+        return $this->renderPage($request, 'Leave', [
+            ...$context['props'],
+            'requests' => $requests,
+            'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'missingSetup' => $tenant === null ? [] : array_values(array_filter([
+                $workflow->activeLeaveTypes($tenant, ['per_page' => 1])->isEmpty() ? 'jenis cuti' : null,
+                $workflow->workflow($tenant)->isEmpty() ? 'alur persetujuan cuti' : null,
+            ])),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function overtime(Request $request): Response
@@ -284,6 +307,63 @@ class PortalController extends Controller
         return $user->isActive()
             && $user->hasVerifiedEmail()
             && $user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->exists();
+    }
+
+    /**
+     * @return array{user: User, tenant: Tenant|null, status: string|null, search: string|null, props: array<string, mixed>}
+     */
+    private function approvalContext(Request $request): array
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
+        $input = $request->validate([
+            'tenant' => ['nullable', 'uuid'],
+            'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $tenants = $user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])
+            ->orderBy('tenants.name')->get();
+        $tenantId = $input['tenant'] ?? ($tenants->count() === 1 ? $tenants->first()->id : null);
+        $tenant = $tenantId === null ? null : $tenants->firstWhere('id', $tenantId);
+        abort_if($tenantId !== null && $tenant === null, 404);
+
+        return [
+            'user' => $user,
+            'tenant' => $tenant,
+            'status' => $input['status'] ?? null,
+            'search' => $input['search'] ?? null,
+            'props' => [
+                'tenants' => $tenants->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'role' => $item->pivot->role]),
+                'selectedTenantId' => $tenant?->id,
+                'canDecide' => $tenant?->pivot->role === 'owner',
+                'status' => $input['status'] ?? '',
+                'search' => $input['search'] ?? '',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function approvalRow(LeaveRequest $item, User $user, Tenant $tenant, string $decisionRoute): array
+    {
+        $steps = $item->approvalSteps;
+        $current = $item->status === 'pending' ? $steps->firstWhere('status', 'pending') : null;
+        $canDecide = $tenant->pivot->role === 'owner'
+            && $current !== null
+            && (int) $current->approver_user_id === (int) $user->getKey();
+
+        return [
+            'id' => $item->id,
+            'employee_name' => $item->employee->display_name ?: trim($item->employee->first_name.' '.$item->employee->last_name),
+            'employee_number' => $item->employee->employee_number,
+            'reason' => $item->reason,
+            'status' => $item->status,
+            'current_step' => $current === null ? null : (int) $current->step_order,
+            'step_count' => $steps->count(),
+            'decision_reason' => $steps->firstWhere('status', 'rejected')?->decision_reason,
+            'decision_url' => $canDecide ? route($decisionRoute, [$tenant->id, $item->id]) : null,
+        ];
     }
 
     private function renderPage(Request $request, string $page, array $props = []): Response

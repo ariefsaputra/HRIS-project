@@ -16,6 +16,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
   final EmployeeDashboardRepository? repository;
   final VoidCallback onAccountPressed;
   final VoidCallback? onAttendancePressed;
+  final VoidCallback? onLeavePressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
@@ -25,6 +26,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
     this.repository,
     required this.onAccountPressed,
     this.onAttendancePressed,
+    this.onLeavePressed,
     this.refreshVersion = 0,
   });
 
@@ -159,6 +161,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.eventAvailableOutlined,
                                 label: 'Pengajuan Cuti',
+                                onPressed: widget.onLeavePressed,
                               ),
                               _MenuTile(
                                 width: width,

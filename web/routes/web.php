@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
+use App\Http\Controllers\PortalLeaveController;
 use App\Http\Controllers\PortalWorkLocationController;
 use App\Http\Middleware\EnsureTenantOwner;
 use App\Http\Middleware\ResolvePortalEmployeeTenant;
@@ -44,6 +45,10 @@ Route::get('/portal/absensi', [PortalController::class, 'attendance'])
 Route::get('/portal/cuti', [PortalController::class, 'leave'])
     ->middleware('auth')
     ->name('portal.leave');
+Route::post('/portal/cuti/{tenant}/{leaveRequest}/keputusan', [PortalLeaveController::class, 'decide'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->whereUuid('leaveRequest')
+    ->name('portal.leave.decide');
 Route::get('/portal/lembur', [PortalController::class, 'overtime'])
     ->middleware('auth')
     ->name('portal.overtime');

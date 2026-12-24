@@ -23,7 +23,9 @@ import '../../features/employee/data/employee_profile_repository.dart';
 import '../../features/employee/presentation/employee_profile_screen.dart';
 import '../../features/employee/presentation/employee_list_screen.dart';
 import '../../features/leave/presentation/admin_leave_screen.dart';
+import '../../features/leave/presentation/employee_leave_screen.dart';
 import '../../features/leave/data/admin_leave_repository.dart';
+import '../../features/leave/data/employee_leave_repository.dart';
 import '../../features/organization/presentation/organization_screen.dart';
 import '../../features/organization/data/organization_repository.dart';
 import '../../features/organization/presentation/organization_list_screen.dart';
@@ -47,6 +49,7 @@ class MainNavigationScreen extends StatefulWidget {
   final AdminAttendanceConfigurationRepository?
   adminAttendanceConfigurationRepository;
   final AdminLeaveRepository? adminLeaveRepository;
+  final EmployeeLeaveRepository? employeeLeaveRepository;
   final AdminOvertimeRepository? adminOvertimeRepository;
   final AdminSettingsRepository? adminSettingsRepository;
   final AdminPayrollRepository? adminPayrollRepository;
@@ -67,6 +70,7 @@ class MainNavigationScreen extends StatefulWidget {
     this.adminAttendanceRepository,
     this.adminAttendanceConfigurationRepository,
     this.adminLeaveRepository,
+    this.employeeLeaveRepository,
     this.adminOvertimeRepository,
     this.adminSettingsRepository,
     this.adminPayrollRepository,
@@ -196,6 +200,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               onAttendancePressed: widget.attendanceClockRepository == null
                   ? null
                   : () => _selectTab(1),
+              onLeavePressed: widget.employeeLeaveRepository == null
+                  ? null
+                  : _openEmployeeLeave,
               onAccountPressed: () => _selectTab(2),
             )
           : _DashboardPlaceholder(tenantName: widget.tenant.name),
@@ -308,6 +315,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         builder: (routeContext) => AdminLeaveScreen(
           tenant: widget.tenant,
           repository: widget.adminLeaveRepository,
+          appBar: _subpageAppBar(routeContext, 'Cuti'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeeLeave() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeLeaveScreen(
+          tenant: widget.tenant,
+          repository: widget.employeeLeaveRepository!,
           appBar: _subpageAppBar(routeContext, 'Cuti'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
