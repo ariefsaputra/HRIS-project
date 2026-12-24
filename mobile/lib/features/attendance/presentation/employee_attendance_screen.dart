@@ -64,8 +64,68 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     String tenantId,
     AttendanceClockRepository repository,
   ) async {
+    final generation = _generation;
     await _camera.cleanLostCapture();
-    return repository.prepare(tenantId);
+    final session = await repository.prepare(tenantId);
+    if (!session.pending ||
+        !mounted ||
+        generation != _generation ||
+        _busy ||
+        _pendingAttempt != null) {
+      return session;
+    }
+    try {
+      final today = await repository.recover(session);
+      if (mounted && generation == _generation) _showRecovered(today);
+      return session.recovered;
+    } on DioException {
+      return session;
+    } on FormatException {
+      return session;
+    } on AttendanceClockException {
+      return session;
+    }
+  }
+
+  void _showRecovered(EmployeeAttendanceToday today) {
+    setState(() {
+      _today = Future.value(today);
+      _message =
+          'Absensi sebelumnya sudah diperiksa ke server. Ikuti status terbaru; '
+          'absen lagi hanya jika tombolnya aktif.';
+    });
+  }
+
+  Future<void> _checkPending(AttendanceClockSession session) async {
+    if (_busy) return;
+    final generation = _generation;
+    setState(() => _busy = true);
+    try {
+      final today = await widget.clockRepository!.recover(session);
+      if (!mounted || generation != _generation) return;
+      _pendingAttempt = null;
+      _session = Future.value(session.recovered);
+      _showRecovered(today);
+      widget.onAttendanceChanged?.call();
+    } on AttendanceClockException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = error.message);
+      }
+    } on DioException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = attendanceTodayError(error));
+      }
+    } on FormatException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = attendanceTodayError(error));
+      }
+    } on PlatformException {
+      if (mounted && generation == _generation) {
+        setState(() => _message = 'Penyimpanan aman tidak dapat diakses.');
+      }
+    } finally {
+      if (mounted && generation == _generation) setState(() => _busy = false);
+    }
   }
 
   void _reload() {
@@ -434,8 +494,8 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               !session.pending;
           String? stateMessage = _message;
           if (session?.pending == true && _pendingAttempt == null) {
-            stateMessage =
-                'Hasil absensi sebelumnya belum pasti. Hubungi administrator sebelum mencoba lagi.';
+            stateMessage ??=
+                'Hasil absensi sebelumnya belum pasti. Periksa status ke server sebelum mencoba lagi.';
           } else if (_session != null &&
               sessionSnapshot.hasError &&
               _pendingAttempt == null) {
@@ -477,6 +537,14 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                 FilledButton(
                   onPressed: _busy ? null : _retry,
                   child: const Text('Ulangi pengiriman yang sama'),
+                ),
+              ],
+              if (session != null &&
+                  (session.pending || _pendingAttempt != null)) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _checkPending(session),
+                  child: const Text('Periksa status ke server'),
                 ),
               ],
               if (_busy) const Center(child: CircularProgressIndicator()),

@@ -55,10 +55,13 @@ validation result and reason; other attendance requirements still apply.
 
 An uncertain clock submission can be retried while the screen remains open,
 using the same key, location and selfie. Only a secure pending marker is retained
-across app restarts or logout, not the selfie or GPS. If the app closes before
-the result is known, further clock submissions for that employee and tenant
-are blocked; contact an administrator to investigate. The app does not provide
-an automatic way to clear this marker. Android or iOS device testing and
+across app restarts or logout, not the selfie or GPS. When the attendance screen
+opens with a marker left behind, the app reads the current status from the
+server, clears the marker, and lets the server status decide which action is
+available. Nothing is resubmitted automatically, and the server rejects a
+second punch for the same occurrence. If the status cannot be read, the marker
+stays and the employee can check again with "Periksa status ke server".
+Android or iOS device testing and
 end-to-end testing against the backend are still required.
 
 The employee account screen shows the available account and tenant details.
