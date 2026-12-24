@@ -1,0 +1,195 @@
+# Diagram Use Case HRIS
+
+Dokumen ini merangkum kapabilitas backend HRIS dan ketersediaan UI yang
+terverifikasi di repository. Diagram menggambarkan use case yang didukung oleh
+API/backend; diagram **tidak** berarti setiap use case sudah memiliki layar
+web atau mobile.
+
+```mermaid
+flowchart LR
+    Visitor[/"Pengunjung"/]
+    Owner[/"Owner"/]
+    HR[/"HR"/]
+    Employee[/"Karyawan dengan akun tertaut"/]
+    Mail[[Penyedia email]]
+    Worker[[Worker outbox]]
+    Device[[Kamera dan GPS perangkat]]
+    Maps[[Penyedia peta dan geocoding]]
+
+    subgraph HRIS["Sistem HRIS — Web, API, dan Flutter"]
+        direction TB
+
+        subgraph Access["Akun dan tenant"]
+            direction LR
+            Register(("Daftar akun, tenant, dan owner"))
+            Verify(("Verifikasi email dan minta kirim ulang"))
+            Login(("Login dan logout"))
+            Membership(("Lihat tenant dan pilih konteks request"))
+            Invitation(("Kelola undangan dan tautan akun karyawan"))
+            AcceptInvitation(("Daftar melalui dan terima undangan karyawan"))
+        end
+
+        subgraph People["Data karyawan dan organisasi"]
+            direction LR
+            BrowsePeople(("Cari dan lihat data karyawan"))
+            CreatePeople(("Buat karyawan"))
+            MaintainPeople(("Ubah profil, status, dan arsipkan karyawan"))
+            Assignment(("Catat histori penugasan karyawan"))
+            ContractRead(("Lihat riwayat kontrak"))
+            ContractManage(("Kelola kontrak kerja"))
+            FilesRead(("Lihat foto dan metadata dokumen yang diizinkan"))
+            FilesManage(("Kelola foto dan dokumen privat"))
+            Import(("Unduh template dan impor CSV"))
+            Organization(("Kelola profil perusahaan, departemen, jabatan, lokasi"))
+        end
+
+        subgraph Attendance["Absensi"]
+            direction LR
+            Clock(("Lihat status dan clock-in / clock-out"))
+            AttendanceHistory(("Lihat histori dan foto absensi"))
+            EmployeeProfile(("Lihat profil dan status tautan akun"))
+            AttendanceAdmin(("Lihat rekap dan catatan absensi"))
+            AttendanceSetup(("Kelola kebijakan, lokasi, shift, dan jadwal"))
+            AttendanceAssignments(("Kelola default dan penugasan absensi"))
+        end
+
+        subgraph Leave["Cuti"]
+            direction LR
+            LeaveSelf(("Lihat saldo dan ajukan / batalkan cuti"))
+            LeaveView(("Lihat permohonan cuti"))
+            LeaveDecision(("Putuskan permohonan cuti"))
+            LeaveConfig(("Kelola jenis cuti dan alur persetujuan"))
+            LeaveBalance(("Atur saldo cuti dan alokasinya"))
+            LeaveReassign(("Tugaskan ulang approver cuti"))
+        end
+
+        subgraph Overtime["Lembur"]
+            direction LR
+            OvertimeSelf(("Ajukan, lihat, dan batalkan lembur"))
+            OvertimeForEmployee(("Ajukan lembur untuk karyawan"))
+            OvertimeView(("Lihat permohonan lembur"))
+            OvertimeDecision(("Putuskan permohonan lembur"))
+            OvertimeConfig(("Kelola alur persetujuan lembur"))
+        end
+
+        subgraph Payroll["Penggajian dan laporan"]
+            direction LR
+            PayslipSelf(("Lihat dan unduh slip gaji sendiri"))
+            PayrollAdmin(("Buat, ubah, terbitkan, dan unduh slip gaji"))
+            Salary(("Kelola histori gaji dan versi hari kerja payroll"))
+            Reports(("Lihat ringkasan dashboard dan laporan"))
+        end
+
+        subgraph Notifications["Notifikasi"]
+            direction LR
+            NotificationSelf(("Lihat dan tandai notifikasi dibaca"))
+            DeliveryIssue(("Periksa masalah pengiriman notifikasi"))
+            DeliverEmail(("Kirim email verifikasi, undangan, dan notifikasi"))
+        end
+    end
+
+    Visitor --> Register
+    Visitor --> Verify
+    Visitor --> Login
+    Visitor --> AcceptInvitation
+    Employee --> Verify
+    Employee --> Login
+    Employee --> Membership
+    Owner --> Membership
+    HR --> Membership
+    Owner --> Invitation
+
+    HR --> BrowsePeople
+    Owner --> BrowsePeople
+    HR --> CreatePeople
+    Owner --> CreatePeople
+    Owner --> MaintainPeople
+    Owner --> Assignment
+    Owner --> ContractRead
+    HR --> ContractRead
+    Owner --> ContractManage
+    Owner --> FilesRead
+    HR --> FilesRead
+    Owner --> FilesManage
+    Owner --> Import
+    Owner --> Organization
+
+    Employee --> Clock
+    Employee --> AttendanceHistory
+    Employee --> EmployeeProfile
+    HR --> AttendanceAdmin
+    Owner --> AttendanceAdmin
+    HR --> AttendanceSetup
+    Owner --> AttendanceSetup
+    HR --> AttendanceAssignments
+    Owner --> AttendanceAssignments
+    Employee --> LeaveSelf
+    HR --> LeaveView
+    Owner --> LeaveView
+    Owner --> LeaveDecision
+    Owner --> LeaveConfig
+    Owner --> LeaveBalance
+    Owner --> LeaveReassign
+    Employee --> OvertimeSelf
+    Owner --> OvertimeForEmployee
+    HR --> OvertimeView
+    Owner --> OvertimeView
+    Owner --> OvertimeDecision
+    Owner --> OvertimeConfig
+    Employee --> PayslipSelf
+    Owner --> PayrollAdmin
+    Owner --> Salary
+    HR --> Reports
+    Owner --> Reports
+    Employee --> NotificationSelf
+    Owner --> DeliveryIssue
+
+    Register -.->|antrekan| DeliverEmail
+    Verify -.->|antrekan| DeliverEmail
+    Invitation -.->|antrekan| DeliverEmail
+    Worker --> DeliverEmail
+    Mail --> DeliverEmail
+    Clock --> Device
+    AttendanceSetup --> Maps
+```
+
+## Batas akses penting
+
+- Pendaftaran membuat akun owner dan tenant pertama. Karyawan baru tidak
+  otomatis memiliki akun; undangan dan tautan akun adalah alur terpisah.
+- HR memiliki akses terbatas dibanding owner. Contohnya, HR dapat melihat dan
+  membuat karyawan tetapi tidak mengubah status atau mengarsipkannya. Akses ke
+  data kontrak dan dokumen juga berbeda menurut operasi. Otorisasi aktual pada
+  route/policy tetap menjadi sumber kebenaran.
+- Akses karyawan memerlukan akun yang tertaut ke karyawan dan membership tenant
+  yang berlaku. Data self-service hanya untuk karyawan yang sedang login.
+- Pemilihan `X-Tenant-ID` hanya memilih konteks request; server tetap wajib
+  memverifikasi membership dan otorisasi resource pada setiap request.
+- Diagram tidak memasukkan fitur mobile-workforce yang masih berupa desain,
+  maupun aksi portal yang hanya berupa contoh atau preview.
+
+## Cakupan backend dan antarmuka
+
+| Area | Backend/API | Portal web | Flutter |
+|---|---|---|---|
+| Akun dan tenant | Registrasi, verifikasi email, login/token, membership tenant, konteks tenant, undangan dan tautan akun tersedia. | Login berbasis session dan verifikasi email tersedia. | Login terhubung; pemilihan multi-tenant, lupa password, dan kode tenant belum tersedia. |
+| Data karyawan | CRUD sesuai role, status/arsip, assignment, kontrak, dokumen/foto privat, dan impor CSV tersedia di API. | Daftar, profil, dan pembuatan memakai data tenant nyata; perubahan/status/arsip hanya owner. | Daftar, detail, dan pembuatan tersedia; edit profil owner, riwayat tertentu read-only; impor dan unduh dokumen belum tersedia. |
+| Organisasi | API profil perusahaan, departemen, jabatan, dan lokasi kerja tersedia dengan batas role. | Halaman organisasi masih memakai data contoh. Pengaturan owner mendukung pembuatan lokasi. | Daftar departemen/jabatan read-only; perubahan organisasi belum tersedia. |
+| Absensi | Konfigurasi, shift/jadwal, penugasan, status, clock commands, histori/foto, dan laporan tersedia di backend/API. | Halaman absensi masih menampilkan data contoh; pengaturan default absensi dan lokasi tertentu memakai backend nyata. | Status, clock-in/out dengan selfie/GPS, dan histori tersedia. Konfigurasi kerja tersedia terbatas; koreksi dan rekap bulanan belum tersedia. |
+| Cuti | Pengajuan, pembatalan, alur approval, keputusan, reassignment, jenis cuti, dan saldo manual tersedia. | Halaman cuti masih memakai data contoh. | Daftar permohonan admin read-only; pengajuan dan persetujuan belum tersedia di UI mobile. |
+| Lembur | Pengajuan, pembatalan, workflow, dan keputusan tersedia di backend/API. | Halaman lembur masih memakai data contoh. | Daftar permohonan admin read-only; pengajuan dan persetujuan belum tersedia di UI mobile. |
+| Payroll | Histori gaji, versi hari kerja, pembuatan/perubahan/publikasi slip, PDF, dan ringkasan tersedia di backend/API. | Halaman penggajian masih memakai data contoh. | Slip gaji dapat dilihat; pengelolaan dan unduh PDF belum tersedia. |
+| Laporan dan notifikasi | Endpoint ringkasan laporan serta daftar/baca notifikasi tersedia. | Dashboard, laporan, dan pengaturan lain yang belum disebut sebagai nyata masih memakai data contoh. | Ringkasan dashboard/laporan terbatas; aktivitas dan fitur shortcut tertentu belum tersedia. |
+
+### Sumber pemeriksaan
+
+- Route backend: `web/routes/api.php` dan `web/routes/web.php`.
+- Kontrak endpoint: `web/docs/api/openapi.yaml` dan dokumen di
+  `web/docs/api/`.
+- Batas fitur UI: `web/README.md` dan `mobile/README.md`.
+- Aturan perilaku domain dan keamanan: `web/docs/architecture/`,
+  `web/docs/security/`, dan `web/docs/product/`.
+
+Perbarui diagram dan matriks ini saat kapabilitas atau status UI berubah.
+Sebutkan secara eksplisit apakah perubahan tersedia di backend, portal, Flutter,
+atau lebih dari satu lapisan.
