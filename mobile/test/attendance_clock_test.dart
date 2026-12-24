@@ -1,0 +1,539 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:absensi/core/location/device_location_service.dart';
+import 'package:absensi/core/network/api_interceptors.dart';
+import 'package:absensi/core/storage/secure_storage.dart';
+import 'package:absensi/features/attendance/data/attendance_camera.dart';
+import 'package:absensi/features/attendance/data/attendance_clock_repository.dart';
+import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
+import 'package:absensi/features/dashboard/data/employee_dashboard_repository.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _Storage extends SecureStorage {
+  String? token = 'token-original';
+  bool switchTokenOnMark = false;
+  final pending = <String>{};
+
+  @override
+  Future<String?> getToken() async => token;
+
+  @override
+  Future<String?> getTenantId() async => 'other-tenant';
+
+  @override
+  Future<bool> hasPendingAttendance(String tenantId, String employeeId) async =>
+      pending.contains('$tenantId:$employeeId');
+
+  @override
+  Future<void> markPendingAttendance(String tenantId, String employeeId) async {
+    pending.add('$tenantId:$employeeId');
+    if (switchTokenOnMark) token = 'different-token';
+  }
+
+  @override
+  Future<void> clearPendingAttendance(
+    String tenantId,
+    String employeeId,
+  ) async {
+    pending.remove('$tenantId:$employeeId');
+  }
+}
+
+class _Adapter implements HttpClientAdapter {
+  final _Storage storage;
+  final requests = <RequestOptions>[];
+  final bodies = <String>[];
+  final outcomes = <int>[];
+  bool clockedIn = false;
+  bool completed = false;
+
+  _Adapter(this.storage);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    if (options.path == '/attendance/me/profile') {
+      return _json({
+        'data': {'id': 'employee-1'},
+      });
+    }
+    if (options.path == '/attendance/me/today') {
+      return _json({
+        'data': {
+          'occurrence': clockedIn || completed
+              ? {
+                  'status': completed ? 'completed' : 'clocked_in',
+                  'shift': {'name': 'Pagi'},
+                  'work_location': {'name': 'Kantor'},
+                  'clocked_in_at': '2026-12-03T02:00:00Z',
+                  'clocked_out_at': completed ? '2026-12-03T10:00:00Z' : null,
+                }
+              : null,
+          'candidate_work_date': '2026-12-03',
+          'timezone': 'Asia/Jakarta',
+          'can_clock_in': !clockedIn && !completed,
+          'can_clock_out': clockedIn,
+          'reason': completed ? 'completed' : null,
+        },
+      });
+    }
+    if (!storage.pending.contains('tenant-1:employee-1')) {
+      throw StateError('Marker must be saved before transmission.');
+    }
+    final bytes = <int>[];
+    await for (final chunk in requestStream!) {
+      bytes.addAll(chunk);
+    }
+    bodies.add(latin1.decode(bytes));
+    final outcome = outcomes.isEmpty ? 200 : outcomes.removeAt(0);
+    if (outcome == 0) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      );
+    }
+    if (outcome == 422) {
+      return _json({'code': 'OUTSIDE_GEOFENCE'}, status: 422);
+    }
+    if (outcome == 201) return _json({'data': {}}, status: 201);
+    clockedIn = options.path.endsWith('clock-in');
+    completed = !clockedIn;
+    return _json({
+      'data': {
+        'id': 'record-1',
+        'status': clockedIn ? 'clocked_in' : 'completed',
+      },
+    });
+  }
+
+  ResponseBody _json(Object body, {int status = 200}) =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+final _location = DeviceLocation(
+  const GeoPoint(-6.2, 106.8),
+  12,
+  capturedAt: DateTime.utc(2026, 12, 3, 2),
+  isMocked: false,
+);
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+);
+
+class _Camera extends AttendanceCamera {
+  @override
+  Future<void> cleanLostCapture() async {}
+
+  @override
+  Future<AttendanceSelfie?> capture() async => AttendanceSelfie(_png, 'png');
+}
+
+class _Location extends DeviceLocationService {
+  @override
+  Future<DeviceLocation> currentLocation() async => _location;
+}
+
+class _DeniedLocation extends DeviceLocationService {
+  @override
+  Future<DeviceLocation> currentLocation() async =>
+      throw const LocationPickerException('Izin lokasi ditolak.');
+}
+
+void main() {
+  late _Storage storage;
+  late _Adapter adapter;
+  late Dio dio;
+  late AttendanceClockRepository repository;
+
+  setUp(() {
+    storage = _Storage();
+    adapter = _Adapter(storage);
+    dio = Dio()..httpClientAdapter = adapter;
+    dio.interceptors.add(ApiInterceptors(storage));
+    repository = AttendanceClockRepository(dio, storage);
+  });
+
+  AttendanceClockAttempt attempt(
+    AttendanceClockSession session, [
+    AttendanceClockAction action = AttendanceClockAction.clockIn,
+  ]) => AttendanceClockAttempt(
+    session: session,
+    action: action,
+    location: _location,
+    selfie: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
+    mimeSubtype: 'jpeg',
+  );
+
+  test(
+    'timeout retries identical command and key with a durable marker',
+    () async {
+      final session = await repository.prepare('tenant-1');
+      final command = attempt(session);
+      adapter.outcomes.addAll([0, 200]);
+      await expectLater(
+        repository.send(command),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      expect(command.isPending, isTrue);
+      expect(storage.pending, contains('tenant-1:employee-1'));
+      expect((await repository.prepare('tenant-1')).pending, isTrue);
+      await expectLater(
+        repository.send(attempt(session)),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      await repository.send(command);
+      expect(storage.pending, isEmpty);
+      final commands = adapter.requests
+          .where((r) => r.method == 'POST')
+          .toList();
+      expect(commands.length, 2);
+      expect(
+        commands[0].headers['Idempotency-Key'],
+        commands[1].headers['Idempotency-Key'],
+      );
+      expect(
+        commands.every((r) => r.headers['X-Tenant-ID'] == 'tenant-1'),
+        isTrue,
+      );
+      expect(
+        commands.every(
+          (r) => r.headers['Authorization'] == 'Bearer token-original',
+        ),
+        isTrue,
+      );
+      for (final body in adapter.bodies) {
+        expect(body, contains('name="latitude"\r\n\r\n-6.2'));
+        expect(
+          body,
+          contains('name="captured_at"\r\n\r\n2026-12-03T02:00:00.000Z'),
+        );
+        expect(body, contains('content-type: image/jpeg'));
+      }
+    },
+  );
+
+  test(
+    'definitive rejection clears marker but rejection after timeout does not',
+    () async {
+      final session = await repository.prepare('tenant-1');
+      adapter.outcomes.add(422);
+      await expectLater(
+        repository.send(attempt(session)),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      expect(storage.pending, isEmpty);
+      final uncertain = attempt(session);
+      adapter.outcomes.addAll([0, 422]);
+      await expectLater(
+        repository.send(uncertain),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      await expectLater(
+        repository.send(uncertain),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      expect(storage.pending, isNotEmpty);
+      expect(uncertain.isPending, isTrue);
+    },
+  );
+
+  test(
+    'outside reason is retained with the same key on uncertain retry',
+    () async {
+      final session = await repository.prepare('tenant-1');
+      final command = attempt(session).withOutsideReason('  Tugas luar  ');
+      adapter.outcomes.addAll([0, 200]);
+      await expectLater(
+        repository.send(command),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      await repository.send(command);
+      final commands = adapter.requests
+          .where((r) => r.method == 'POST')
+          .toList();
+      expect(
+        commands[0].headers['Idempotency-Key'],
+        commands[1].headers['Idempotency-Key'],
+      );
+      expect(
+        adapter.bodies,
+        everyElement(
+          contains('name="outside_geofence_reason"\r\n\r\nTugas luar'),
+        ),
+      );
+      expect(storage.pending, isEmpty);
+    },
+  );
+
+  test(
+    'malformed success remains pending and session changes cannot submit',
+    () async {
+      final session = await repository.prepare('tenant-1');
+      final command = attempt(session, AttendanceClockAction.clockOut);
+      adapter.outcomes.add(201);
+      await expectLater(
+        repository.send(command),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      expect(storage.pending, isNotEmpty);
+      expect(adapter.requests.last.path, '/attendance/me/clock-out');
+      storage.token = 'different-token';
+      await expectLater(
+        repository.send(command),
+        throwsA(isA<AttendanceClockException>()),
+      );
+      expect(adapter.requests.where((r) => r.method == 'POST').length, 1);
+      expect(storage.pending, isNotEmpty);
+    },
+  );
+
+  test(
+    'request keeps original authorization if session changes during send',
+    () async {
+      final session = await repository.prepare('tenant-1');
+      storage.switchTokenOnMark = true;
+      await repository.send(attempt(session));
+      expect(
+        adapter.requests.last.headers['Authorization'],
+        'Bearer token-original',
+      );
+    },
+  );
+
+  test('missing GPS accuracy prevents creation of a command', () async {
+    final session = await repository.prepare('tenant-1');
+    expect(
+      () => AttendanceClockAttempt(
+        session: session,
+        action: AttendanceClockAction.clockIn,
+        location: DeviceLocation(
+          const GeoPoint(-6.2, 106.8),
+          null,
+          capturedAt: DateTime.utc(2026, 12, 3),
+        ),
+        selfie: _png,
+        mimeSubtype: 'png',
+      ),
+      throwsA(isA<AttendanceClockException>()),
+    );
+    expect(storage.pending, isEmpty);
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('clock-in captures selfie and GPS and reloads server status', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmployeeAttendanceScreen(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _Location(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final clockIn = find.widgetWithText(FilledButton, 'Absensi Masuk');
+    expect(tester.widget<FilledButton>(clockIn).onPressed, isNotNull);
+    await tester.ensureVisible(clockIn);
+    await tester.tap(clockIn);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Periksa selfie'), findsOneWidget);
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sudah absensi masuk'), findsOneWidget);
+    expect(
+      find.textContaining('Absensi masuk berhasil dikirim'),
+      findsOneWidget,
+    );
+    expect(find.text('Absensi tercatat'), findsOneWidget);
+    expect(find.textContaining('Masuk: '), findsOneWidget);
+    expect(find.textContaining('Pulang: '), findsNothing);
+    expect(storage.pending, isEmpty);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Absensi Pulang'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    final clockOut = find.widgetWithText(OutlinedButton, 'Absensi Pulang');
+    await tester.ensureVisible(clockOut);
+    await tester.tap(clockOut);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Absensi selesai'), findsOneWidget);
+    expect(
+      find.textContaining('Absensi pulang berhasil dikirim'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Masuk: '), findsOneWidget);
+    expect(find.textContaining('Pulang: '), findsOneWidget);
+    final commands = adapter.requests.where((r) => r.method == 'POST').toList();
+    expect(commands.last.path, '/attendance/me/clock-out');
+    expect(
+      commands.first.headers['Idempotency-Key'],
+      isNot(commands.last.headers['Idempotency-Key']),
+    );
+  });
+
+  testWidgets('denied GPS never sends an attendance command', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmployeeAttendanceScreen(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _DeniedLocation(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Absensi Masuk');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Izin lokasi ditolak.'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    expect(storage.pending, isEmpty);
+  });
+
+  testWidgets('outside geofence requires a reason before a new command', (
+    tester,
+  ) async {
+    adapter.outcomes.addAll([422, 200]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmployeeAttendanceScreen(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _Location(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Absensi Masuk');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Absensi di luar area'), findsOneWidget);
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Alasan wajib diisi.'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method == 'POST').length, 1);
+    await tester.enterText(find.byType(TextFormField), 'Tugas luar kantor');
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
+    final commands = adapter.requests.where((r) => r.method == 'POST').toList();
+    expect(commands.length, 2);
+    expect(
+      commands[0].headers['Idempotency-Key'],
+      isNot(commands[1].headers['Idempotency-Key']),
+    );
+    expect(
+      adapter.bodies.last,
+      contains('name="outside_geofence_reason"\r\n\r\nTugas luar kantor'),
+    );
+    expect(find.text('Sudah absensi masuk'), findsOneWidget);
+    expect(storage.pending, isEmpty);
+  });
+
+  testWidgets('recorded punches remain visible when the screen is reopened', (
+    tester,
+  ) async {
+    adapter.completed = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmployeeAttendanceScreen(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _Location(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Absensi selesai'), findsOneWidget);
+    expect(find.textContaining('Masuk: '), findsOneWidget);
+    expect(find.textContaining('Pulang: '), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('pending marker blocks new attendance after restart', (
+    tester,
+  ) async {
+    storage.pending.add('tenant-1:employee-1');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmployeeAttendanceScreen(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _Location(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Absensi Masuk'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.textContaining('Hasil absensi sebelumnya belum pasti'),
+      findsOneWidget,
+    );
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+}
