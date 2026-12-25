@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/leave/data/employee_leave_repository.dart';
@@ -10,6 +9,8 @@ import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 const _tenant = TenantModel(
   id: 'tenant-1',
@@ -66,7 +67,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
           tenant: _tenant,
           employeeLeaveRepository: _repository(adapter),

@@ -27,6 +27,8 @@ import '../features/organization/data/organization_repository.dart';
 import '../features/leave/data/admin_leave_repository.dart';
 import '../features/leave/data/employee_leave_repository.dart';
 import '../features/overtime/data/employee_overtime_repository.dart';
+import '../features/settings/data/company_holiday_repository.dart';
+import '../features/settings/data/hr_user_repository.dart';
 import '../features/splash/presentation/splash_screen.dart';
 import '../features/tenant/presentation/tenant_selection_screen.dart';
 import '../features/tenant/providers/tenant_providers.dart';
@@ -201,6 +203,8 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
         employeeListRepository: ref.read(employeeListRepositoryProvider),
         employeeProfileRepository: ref.read(employeeProfileRepositoryProvider),
         organizationRepository: ref.read(organizationRepositoryProvider),
+        companyHolidayRepository: ref.read(companyHolidayRepositoryProvider),
+        hrUserRepository: ref.read(hrUserRepositoryProvider),
         onLogout: _logout,
       );
     }

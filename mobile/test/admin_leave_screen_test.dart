@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/global_bottom_navigation.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
@@ -14,6 +13,8 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import 'support/test_app.dart';
+
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
   const user = UserModel(name: 'Admin', email: 'admin@example.test');
@@ -25,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           adminLeaveRepository: AdminLeaveRepository(
@@ -144,7 +145,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -154,7 +155,7 @@ void main() {
 
     expect(find.byType(AdminLeaveScreen), findsOneWidget);
     expect(find.text(tenant.name), findsOneWidget);
-    expect(find.text('Data cuti belum terhubung'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.byType(GlobalBottomNavigation), findsOneWidget);
 
     await tester.pageBack();
@@ -167,7 +168,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -191,7 +192,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -201,7 +202,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Notifikasi belum terhubung'), findsOneWidget);
+    expect(
+      find.textContaining('Notifikasi tidak dapat dimuat'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -217,8 +221,8 @@ void main() {
 
   testWidgets('employee role does not see HR leave menu', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
@@ -227,6 +231,7 @@ void main() {
 
     expect(find.byType(AdminLeaveScreen), findsNothing);
     expect(find.text('Cuti'), findsNothing);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('leave screen fits small screens with enlarged text', (
@@ -240,14 +245,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: AdminLeaveScreen(tenant: tenant),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: AdminLeaveScreen(
+            tenant: tenant,
+            repository: AdminLeaveRepository(FakeApi().dio()),
+          ),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Data cuti belum terhubung'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Coba lagi'));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

@@ -17,7 +17,7 @@ class ReportSummaryRequest extends FormRequest
     public function rules(): array
     {
         return match ($this->route()->getName()) {
-            'reports.dashboard' => [
+            'reports.dashboard', 'reports.dashboard.activity' => [
                 'tenant_id' => ['prohibited'],
             ],
             'reports.employees.active' => [

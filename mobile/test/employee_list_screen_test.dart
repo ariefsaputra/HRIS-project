@@ -1,7 +1,7 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/presentation/admin_dashboard_screen.dart';
+import 'package:absensi/features/employee/data/employee_list_repository.dart';
 import 'package:absensi/features/employee/presentation/employee_add_screen.dart';
 import 'package:absensi/features/employee/presentation/employee_list_screen.dart';
 import 'package:absensi/features/profile/presentation/account_screen.dart';
@@ -9,6 +9,8 @@ import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 Future<void> openAddMethod(
   WidgetTester tester,
@@ -34,15 +36,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
     await tester.tap(find.byType(NavigationDestination).at(1));
     await tester.pumpAndSettle();
     expect(find.byType(EmployeeListScreen), findsOneWidget);
-    expect(find.text('Data karyawan belum terhubung'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.text('Tambah satu'), findsNothing);
     expect(find.text('Upload batch'), findsNothing);
 
@@ -71,8 +72,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
@@ -89,55 +90,45 @@ void main() {
     );
     expect(find.text('Tambah satu'), findsNothing);
     expect(find.text('Upload batch'), findsNothing);
+    await tester.pumpAndSettle();
   });
 
   for (final method in EmployeeAddMethod.values) {
-    testWidgets(
-      '${method.title} preview is available without submitting data',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.light,
-            home: const MainNavigationScreen(user: user, tenant: tenant),
-          ),
-        );
-        await tester.tap(find.byType(NavigationDestination).at(1));
-        await tester.pumpAndSettle();
-        await openAddMethod(tester, method);
+    testWidgets('${method.title} opens without submitting data', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: mainNavigation(user: user, tenant: tenant),
+        ),
+      );
+      await tester.tap(find.byType(NavigationDestination).at(1));
+      await tester.pumpAndSettle();
+      await openAddMethod(tester, method);
 
-        expect(find.byType(EmployeeAddScreen), findsOneWidget);
-        expect(find.textContaining(tenant.name), findsOneWidget);
-        expect(find.byTooltip('Notifikasi'), findsOneWidget);
-        expect(find.byType(NavigationBar), findsOneWidget);
-        if (method == EmployeeAddMethod.single) {
-          expect(find.textContaining('Pratinjau saja.'), findsOneWidget);
-          expect(
-            tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-            isNull,
-          );
-          expect(find.byType(TextField), findsNWidgets(2));
-          for (final field in tester.widgetList<TextField>(
-            find.byType(TextField),
-          )) {
-            expect(field.enabled, isFalse);
-          }
-        } else {
-          expect(find.textContaining('Impor CSV'), findsOneWidget);
-          expect(find.byType(FilledButton), findsNothing);
-        }
+      expect(find.byType(EmployeeAddScreen), findsOneWidget);
+      expect(find.textContaining(tenant.name), findsOneWidget);
+      expect(find.byTooltip('Notifikasi'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      if (method == EmployeeAddMethod.single) {
+        expect(find.text('Simpan karyawan'), findsWidgets);
+      } else {
+        expect(find.textContaining('Impor CSV'), findsOneWidget);
+        expect(find.byType(FilledButton), findsNothing);
+      }
 
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        expect(find.byType(EmployeeAddScreen), findsNothing);
-        expect(find.byType(EmployeeListScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(EmployeeAddScreen), findsNothing);
+      expect(find.byType(EmployeeListScreen), findsOneWidget);
 
-        await openAddMethod(tester, method);
-        await tester.tap(find.byIcon(AppIcons.personOutlineRounded));
-        await tester.pumpAndSettle();
-        expect(find.byType(EmployeeAddScreen), findsNothing);
-        expect(find.byType(AccountScreen), findsOneWidget);
-      },
-    );
+      await openAddMethod(tester, method);
+      await tester.tap(find.byIcon(AppIcons.personOutlineRounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(EmployeeAddScreen), findsNothing);
+      expect(find.byType(AccountScreen), findsOneWidget);
+    });
 
     testWidgets('${method.title} retains bottom navigation on small screens', (
       tester,
@@ -150,9 +141,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-            child: MainNavigationScreen(user: user, tenant: tenant),
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+            child: mainNavigation(user: user, tenant: tenant),
           ),
         ),
       );
@@ -189,14 +180,20 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: Scaffold(body: EmployeeListScreen(tenant: tenant)),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: EmployeeListScreen(
+              tenant: tenant,
+              repository: EmployeeListRepository(FakeApi().dio()),
+            ),
+          ),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Data karyawan belum terhubung'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Coba lagi'));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

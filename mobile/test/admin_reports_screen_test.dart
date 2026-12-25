@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/presentation/admin_dashboard_screen.dart';
@@ -11,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
@@ -23,7 +24,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           dashboardRepository: repository,
@@ -99,7 +100,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -107,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdminReportsScreen), findsOneWidget);
     expect(find.text(tenant.name), findsOneWidget);
-    expect(find.text('Laporan belum terhubung'), findsOneWidget);
+    expect(find.text('Pilih periode untuk memuat laporan.'), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,
@@ -127,8 +128,8 @@ void main() {
 
   testWidgets('employee role does not see HR reports', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
@@ -137,6 +138,7 @@ void main() {
 
     expect(find.byType(AdminReportsScreen), findsNothing);
     expect(find.text('Laporan'), findsNothing);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('reports screen fits small screens with enlarged text', (
@@ -150,14 +152,21 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: Scaffold(body: AdminReportsScreen(tenant: tenant)),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: AdminReportsScreen(
+              tenant: tenant,
+              repository: DashboardRepository(FakeApi().dio()),
+            ),
+          ),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Laporan belum terhubung'));
+    await tester.ensureVisible(
+      find.text('Pilih periode untuk memuat laporan.'),
+    );
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

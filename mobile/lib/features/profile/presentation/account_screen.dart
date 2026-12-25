@@ -13,10 +13,14 @@ class AccountScreen extends StatelessWidget {
   final TenantModel tenant;
   final Future<void> Function()? onLogout;
 
+  /// Wajib bagi karyawan; owner dan HR tidak punya profil karyawan.
+  final VoidCallback? onProfilePressed;
+
   const AccountScreen({
     super.key,
     required this.user,
     required this.tenant,
+    this.onProfilePressed,
     this.onLogout,
   });
 
@@ -49,6 +53,7 @@ class AccountScreen extends StatelessWidget {
       return EmployeeAccountScreen(
         user: user,
         tenant: tenant,
+        onProfilePressed: onProfilePressed!,
         onLogout: onLogout == null ? null : () => _confirmLogout(context),
       );
     }

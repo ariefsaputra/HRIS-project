@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/attendance/data/attendance_history_repository.dart';
 import 'package:absensi/features/attendance/data/employee_schedule_repository.dart';
@@ -17,6 +16,8 @@ import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 const _tenant = TenantModel(
   id: 'tenant-1',
@@ -69,7 +70,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
           tenant: _tenant,
           employeeScheduleRepository: EmployeeScheduleRepository(adapter.dio()),
@@ -239,7 +240,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
           tenant: _tenant,
           employeeLeaveRepository: EmployeeLeaveRepository(adapter.dio()),
@@ -249,6 +250,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Informasi di Beranda menampilkan notifikasi terbaru.
+    expect(find.text('Slip gaji November 2026 sudah terbit.'), findsOneWidget);
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -259,13 +262,47 @@ void main() {
         notification('payslip_published', readAt: '2026-12-20T05:00:00Z'),
       ],
     };
-    await tester.tap(find.text('Slip gaji November 2026 sudah terbit.'));
+    await tester.tap(find.text('Slip gaji November 2026 sudah terbit.').last);
     await tester.pumpAndSettle();
     expect(find.byType(EmployeePayslipsScreen), findsOneWidget);
     final read = adapter.requests.singleWhere((r) => r.method == 'PATCH');
     expect(read.path, '/notifications/payslip_published/read');
     expect(read.headers['X-Tenant-ID'], 'tenant-1');
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+  });
+
+  testWidgets('employee reads their own profile from the account tab', (
+    tester,
+  ) async {
+    final adapter = _Adapter({
+      '/attendance/me/profile': {
+        'data': {
+          'employee_number': 'KRY-7',
+          'display_name': 'Ayu Lestari',
+          'status': 'active',
+          'join_date': '2024-02-01',
+        },
+      },
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: mainNavigation(
+          user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
+          tenant: _tenant,
+          employeeOwnFilesRepository: EmployeeOwnFilesRepository(adapter.dio()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).at(2));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Profil Saya');
+    expect(find.text('KRY-7'), findsOneWidget);
+    expect(find.text('Ayu Lestari'), findsOneWidget);
+    expect(find.text('01/02/2024'), findsOneWidget);
+    expect(find.text('Aktif'), findsOneWidget);
+    expect(adapter.requests.single.headers['X-Tenant-ID'], 'tenant-1');
   });
 
   testWidgets('employee sees contracts and opens a shared document', (

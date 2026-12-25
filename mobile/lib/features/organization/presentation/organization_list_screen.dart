@@ -13,7 +13,6 @@ enum OrganizationCategory {
     description: 'Informasi departemen perusahaan Anda.',
     listTitle: 'Daftar departemen',
     searchHint: 'Cari departemen',
-    unavailable: 'Data departemen belum terhubung',
     icon: AppIcons.accountTreeOutlined,
   ),
   position(
@@ -21,7 +20,6 @@ enum OrganizationCategory {
     description: 'Informasi jabatan perusahaan Anda.',
     listTitle: 'Daftar jabatan',
     searchHint: 'Cari jabatan',
-    unavailable: 'Data jabatan belum terhubung',
     icon: AppIcons.workOutlineRounded,
   );
 
@@ -29,7 +27,6 @@ enum OrganizationCategory {
   final String description;
   final String listTitle;
   final String searchHint;
-  final String unavailable;
   final IconData icon;
 
   const OrganizationCategory({
@@ -37,7 +34,6 @@ enum OrganizationCategory {
     required this.description,
     required this.listTitle,
     required this.searchHint,
-    required this.unavailable,
     required this.icon,
   });
 }
@@ -47,7 +43,7 @@ class OrganizationListScreen extends StatelessWidget {
   final TenantModel tenant;
   final PreferredSizeWidget appBar;
   final Widget bottomNavigationBar;
-  final OrganizationRepository? repository;
+  final OrganizationRepository repository;
 
   const OrganizationListScreen({
     super.key,
@@ -55,7 +51,7 @@ class OrganizationListScreen extends StatelessWidget {
     required this.tenant,
     required this.appBar,
     required this.bottomNavigationBar,
-    this.repository,
+    required this.repository,
   });
 
   @override
@@ -154,91 +150,12 @@ class OrganizationListScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (repository != null) ...[
-                  const SizedBox(height: 14),
-                  _OrganizationResults(
-                    tenant: tenant,
-                    category: category,
-                    repository: repository!,
-                  ),
-                ] else ...[
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Pencarian tersedia setelah data terhubung.',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    enabled: false,
-                    decoration: InputDecoration(
-                      hintText: category.searchHint,
-                      prefixIcon: const Icon(AppIcons.searchRounded),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 32,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.04),
-                          blurRadius: 20,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEDF6F0),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Icon(
-                            category.icon,
-                            color: AppColors.primary,
-                            size: 32,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          category.unavailable,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.headingFont,
-                            color: AppColors.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Data akan tersedia setelah integrasi '
-                          'dengan sistem selesai.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 14),
+                _OrganizationResults(
+                  tenant: tenant,
+                  category: category,
+                  repository: repository,
+                ),
               ],
             ),
           ),

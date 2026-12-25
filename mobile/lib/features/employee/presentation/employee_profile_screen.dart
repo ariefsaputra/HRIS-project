@@ -29,7 +29,7 @@ class EmployeeProfileScreen extends StatefulWidget {
   final String employeeId;
   final EmployeeProfileRepository repository;
   final OpenLink? openLink;
-  final ValueChanged<EmployeeListItem>? onAttendanceAssignmentSelected;
+  final Future<bool> Function(EmployeeListItem)? onAssignSchedule;
   final Future<bool> Function(Uri)? launchUri;
   final VoidCallback? onProfileUpdated;
 
@@ -39,7 +39,7 @@ class EmployeeProfileScreen extends StatefulWidget {
     required this.employeeId,
     required this.repository,
     this.openLink,
-    this.onAttendanceAssignmentSelected,
+    this.onAssignSchedule,
     this.launchUri,
     this.onProfileUpdated,
   });
@@ -211,6 +211,11 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     if (_schedules == null && !_scheduleLoading && _scheduleError == null) {
       _loadSchedules(1);
     }
+  }
+
+  Future<void> _assignSchedule(EmployeeListItem employee) async {
+    final saved = await widget.onAssignSchedule!(employee);
+    if (mounted && saved) _loadSchedules(1);
   }
 
   Future<void> _loadSchedules(int page) async {
@@ -385,13 +390,6 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        actions: const [
-          IconButton(
-            tooltip: 'Menu belum tersedia',
-            onPressed: null,
-            icon: Icon(AppIcons.moreVert),
-          ),
-        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -867,18 +865,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Column(
-                  children: [
-                    _Status(location.isActive ? 'active' : 'inactive'),
-                    const Tooltip(
-                      message: 'Pengelolaan penugasan lokasi belum tersedia.',
-                      child: IconButton(
-                        onPressed: null,
-                        icon: Icon(AppIcons.moreVert),
-                      ),
-                    ),
-                  ],
-                ),
+                _Status(location.isActive ? 'active' : 'inactive'),
               ],
             ),
           ),
@@ -911,6 +898,15 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
             fontSize: 16,
           ),
         ),
+        if (widget.tenant.canAccessAdminDashboard &&
+            widget.onAssignSchedule != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => _assignSchedule(_profile!.employee),
+            icon: const Icon(AppIcons.add),
+            label: const Text('Beri jadwal khusus'),
+          ),
+        ],
         const SizedBox(height: 12),
         if (_scheduleLoading)
           const Center(child: CircularProgressIndicator())
@@ -976,13 +972,6 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
         onPressed: () => _openRecords(_ProfileSection.documents),
         child: const Text('Dokumen'),
       ),
-      if (widget.tenant.canAccessAdminDashboard &&
-          widget.onAttendanceAssignmentSelected != null)
-        OutlinedButton(
-          onPressed: () =>
-              widget.onAttendanceAssignmentSelected!(profile.employee),
-          child: const Text('Berikan penugasan'),
-        ),
     ],
   );
 
@@ -1189,7 +1178,7 @@ class _Action extends StatelessWidget {
   const _Action({required this.icon, required this.label, this.onTap});
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: onTap == null ? '$label belum tersedia' : label,
+    message: label,
     child: Material(
       color: AppColors.surface,
       elevation: 2,

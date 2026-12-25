@@ -24,7 +24,7 @@ leave, initial overtime, minimal payslips, reporting, and operational notificati
 | Organization | `/departments`, `/departments/{department}`, `/positions`, `/positions/{position}`, `/work-locations`, `/work-locations/{workLocation}` |
 | Employee | `/employees`, `/employees/{employee}`, and nested status, photo, assignment, contract, document, and import endpoints |
 | Attendance reports | `/attendance/records` (owner and HR, recorded clock-ins only) |
-| Reports | `/reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` (owner and HR summaries) |
+| Reports | `/reports/dashboard`, `/reports/dashboard/activity`, `/reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` (owner and HR summaries) |
 | Notifications | `/notifications`, `/notifications/{notification}/read`, `/notifications/delivery-issues` |
 | Leave | `/leave/types`, `/leave/approval-workflow`, `/leave/requests`, `/leave/me/requests`, and balance endpoints |
 | Overtime | `/overtime/approval-workflow`, `/overtime/requests`, `/overtime/me/requests`, and request decision/cancellation endpoints; owner and HR request reads include current employee identity and are private, no-store |
@@ -101,7 +101,7 @@ both `Authorization: Bearer <token>` and `X-Tenant-ID`.
 | Employee overtime | `GET` and `POST /overtime/me/requests`; `POST /overtime/me/requests/{overtime}/cancel` | Linked employee |
 | Published payslips | `GET /payroll/me/payslips`, `/payroll/me/payslips/{payslip}`, `/payroll/me/payslips/{payslip}/pdf` | Linked employee, own published slips |
 | Notifications | `GET /notifications`; `PATCH /notifications/{notification}/read` | Eligible recipient in the selected tenant |
-| Report summaries | `GET /reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` | Active tenant owner or HR |
+| Report summaries | `GET /reports/dashboard/activity`, `/reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` | Active tenant owner or HR |
 | Leave requests | `GET /leave/requests`, `GET /leave/requests/{leaveRequest}` | Active tenant owner or HR; responses include current employee identity and are private, no-store |
 | Employee contracts and documents | `GET /employees/{employee}/contracts`, `GET /employees/{employee}/documents` | Active tenant owner or HR; private, no-store. Individual records and document downloads remain owner-only |
 | Tenant payslips | `GET /payroll/payslips` | Active tenant owner or HR; includes draft and published amounts |
@@ -404,6 +404,9 @@ are not supported. Have a payroll or tax specialist check the first real run.
 
 The owner and HR summary reports are:
 
+- `GET /reports/dashboard/activity`: today's attendance counts, a seven-day
+  trend, the five latest leave, overtime, and correction requests with employee
+  names, and up to five holidays or approved leaves in the next 30 days.
 - `GET /reports/employees/active`: `data.active` counts active non-archived
   employees in the selected tenant, without exposing employee details.
 - `GET /reports/attendance/daily?date=YYYY-MM-DD` and

@@ -257,6 +257,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
 Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'throttle:hr-core'])
     ->group(function (): void {
         Route::get('/reports/dashboard', [ReportSummaryController::class, 'dashboard'])->name('reports.dashboard');
+        Route::get('/reports/dashboard/activity', [ReportSummaryController::class, 'dashboardActivity'])->name('reports.dashboard.activity');
         Route::get('/reports/employees/active', [ReportSummaryController::class, 'activeEmployees'])->name('reports.employees.active');
         Route::get('/reports/attendance/daily', [ReportSummaryController::class, 'daily'])->name('reports.attendance.daily');
         Route::get('/reports/attendance/monthly', [ReportSummaryController::class, 'monthly'])->name('reports.attendance.monthly');

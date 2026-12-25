@@ -8,35 +8,40 @@ import '../../auth/models/user_model.dart';
 import '../../attendance/presentation/attendance_today_text.dart';
 import '../../attendance/presentation/attendance_punch_info.dart';
 import '../../tenant/models/tenant_model.dart';
+import '../../../core/utils/report_period.dart';
+import '../../notifications/data/notification_inbox.dart';
+import '../../notifications/notification_text.dart';
 import '../data/employee_dashboard_repository.dart';
 
 class EmployeeDashboardScreen extends StatefulWidget {
   final UserModel user;
   final TenantModel tenant;
-  final VoidCallback? onHistoryPressed;
-  final EmployeeDashboardRepository? repository;
+  final VoidCallback onHistoryPressed;
+  final EmployeeDashboardRepository repository;
+  final NotificationInbox inbox;
   final VoidCallback onAccountPressed;
-  final VoidCallback? onAttendancePressed;
-  final VoidCallback? onLeavePressed;
-  final VoidCallback? onOvertimePressed;
-  final VoidCallback? onSchedulePressed;
-  final VoidCallback? onDocumentsPressed;
-  final VoidCallback? onPayslipsPressed;
+  final VoidCallback onAttendancePressed;
+  final VoidCallback onLeavePressed;
+  final VoidCallback onOvertimePressed;
+  final VoidCallback onSchedulePressed;
+  final VoidCallback onDocumentsPressed;
+  final VoidCallback onPayslipsPressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
     super.key,
     required this.user,
     required this.tenant,
-    this.onHistoryPressed,
-    this.repository,
+    required this.onHistoryPressed,
+    required this.repository,
+    required this.inbox,
     required this.onAccountPressed,
-    this.onAttendancePressed,
-    this.onLeavePressed,
-    this.onOvertimePressed,
-    this.onSchedulePressed,
-    this.onDocumentsPressed,
-    this.onPayslipsPressed,
+    required this.onAttendancePressed,
+    required this.onLeavePressed,
+    required this.onOvertimePressed,
+    required this.onSchedulePressed,
+    required this.onDocumentsPressed,
+    required this.onPayslipsPressed,
     this.refreshVersion = 0,
   });
 
@@ -46,7 +51,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
 }
 
 class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
-  Future<EmployeeAttendanceToday>? _today;
+  late Future<EmployeeAttendanceToday> _today;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -74,9 +79,9 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
   }
 
   void _load() {
-    _today = widget.repository?.today(widget.tenant.id);
+    _today = widget.repository.today(widget.tenant.id);
     // Kesalahan ditampilkan FutureBuilder, termasuk bila datang lebih dulu.
-    _today?.ignore();
+    _today.ignore();
   }
 
   @override
@@ -150,14 +155,6 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Menu yang belum terhubung tidak dapat digunakan.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                        ),
-                      ),
                       const SizedBox(height: 14),
                       LayoutBuilder(
                         builder: (context, constraints) {
@@ -214,11 +211,6 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 label: 'Dokumen Kerja',
                                 onPressed: widget.onDocumentsPressed,
                               ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.gridViewRounded,
-                                label: 'Menu Lainnya',
-                              ),
                             ],
                           );
                         },
@@ -234,24 +226,9 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const _DashboardCard(
-                        child: Row(
-                          children: [
-                            _IconTile(
-                              icon: AppIcons.campaignOutlined,
-                              background: Color(0xFFFFF3DB),
-                              color: Color(0xFF9A681A),
-                            ),
-                            SizedBox(width: 14),
-                            Expanded(
-                              child: _CardText(
-                                title: 'Informasi belum tersedia',
-                                description:
-                                    'Pengumuman belum terhubung ke sistem.',
-                              ),
-                            ),
-                          ],
-                        ),
+                      ListenableBuilder(
+                        listenable: widget.inbox,
+                        builder: (context, _) => _informationPanel(),
                       ),
                     ],
                   ),
@@ -264,15 +241,40 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     );
   }
 
+  Widget _informationPanel() {
+    final inbox = widget.inbox;
+    final latest = inbox.items?.firstOrNull;
+    final (title, description) = switch (latest) {
+      final item? => (notificationText(item), formatReportDate(item.createdAt)),
+      null when inbox.failed => (
+        'Informasi tidak dapat dimuat',
+        'Buka ikon lonceng untuk mencoba lagi.',
+      ),
+      null when inbox.items == null => ('Memuat informasi...', ''),
+      null => (
+        'Belum ada informasi baru',
+        'Kabar cuti, koreksi, dan slip gaji tampil di sini.',
+      ),
+    };
+    return _DashboardCard(
+      onTap: latest == null ? null : () => inbox.open(latest),
+      child: Row(
+        children: [
+          const _IconTile(
+            icon: AppIcons.campaignOutlined,
+            background: Color(0xFFFFF3DB),
+            color: Color(0xFF9A681A),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: _CardText(title: title, description: description),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _todayPanel() {
-    if (_today == null) {
-      return const _DashboardCard(
-        child: _CardText(
-          title: 'Status absensi belum tersedia',
-          description: 'Koneksi absensi belum disiapkan.',
-        ),
-      );
-    }
     return FutureBuilder<EmployeeAttendanceToday>(
       future: _today,
       builder: (context, snapshot) {
@@ -371,19 +373,24 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
 
 class _DashboardCard extends StatelessWidget {
   final Widget child;
+  final VoidCallback? onTap;
 
-  const _DashboardCard({required this.child});
+  const _DashboardCard({required this.child, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          child: child,
+        ),
       ),
-      child: child,
     );
   }
 }
@@ -451,18 +458,17 @@ class _MenuTile extends StatelessWidget {
   final double width;
   final IconData icon;
   final String label;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
 
   const _MenuTile({
     required this.width,
     required this.icon,
     required this.label,
-    this.onPressed,
+    required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
     return SizedBox(
       width: width,
       child: Material(
@@ -477,19 +483,13 @@ class _MenuTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  icon,
-                  size: 28,
-                  color: enabled ? AppColors.primary : AppColors.textDisabled,
-                ),
+                Icon(icon, size: 28, color: AppColors.primary),
                 const SizedBox(height: 8),
                 Text(
                   label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: enabled
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                    color: AppColors.textPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     height: 1.25,

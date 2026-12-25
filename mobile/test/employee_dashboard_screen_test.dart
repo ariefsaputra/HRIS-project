@@ -1,4 +1,3 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/presentation/employee_dashboard_screen.dart';
@@ -6,6 +5,8 @@ import 'package:absensi/features/profile/presentation/account_screen.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const user = UserModel(name: 'Nama Karyawan', email: 'user@example.test');
@@ -16,27 +17,22 @@ void main() {
   );
 
   testWidgets(
-    'employee dashboard uses account data and disables unavailable actions',
+    'employee dashboard uses account data and reports a failed connection',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
+      await tester.pumpAndSettle();
       expect(find.byType(EmployeeDashboardScreen), findsOneWidget);
       expect(find.text(user.name), findsOneWidget);
       expect(find.text(tenant.name), findsOneWidget);
-      expect(find.text('Status absensi belum tersedia'), findsOneWidget);
-      expect(find.text('Koneksi absensi belum disiapkan.'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
+      expect(find.text('Informasi tidak dapat dimuat'), findsOneWidget);
       expect(find.text('Belum Absensi'), findsNothing);
-
-      final leaveTile = find.ancestor(
-        of: find.text('Pengajuan Cuti'),
-        matching: find.byType(InkWell),
-      );
-      expect(tester.widget<InkWell>(leaveTile).onTap, isNull);
 
       await tester.ensureVisible(find.text('Akun Saya'));
       await tester.tap(find.text('Akun Saya'));
@@ -66,7 +62,7 @@ void main() {
           ).copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: const MainNavigationScreen(
+        home: mainNavigation(
           user: UserModel(
             name: 'Nama Karyawan Sangat Panjang untuk Simulasi Tampilan',
             email: 'user@example.test',
@@ -76,9 +72,10 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('Informasi belum tersedia'));
     await tester.pumpAndSettle();
-    expect(find.text('Informasi belum tersedia'), findsOneWidget);
+    await tester.ensureVisible(find.text('Informasi tidak dapat dimuat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Informasi tidak dapat dimuat'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -86,13 +83,18 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: 'tenant-1', name: 'Perusahaan'),
         ),
       ),
     );
     expect(find.byType(EmployeeDashboardScreen), findsNothing);
+    expect(
+      find.textContaining('Peran akun Anda belum bisa memakai aplikasi'),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
   });
 }

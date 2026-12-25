@@ -6,11 +6,12 @@ import 'package:absensi/features/attendance/data/attendance_history_repository.d
 import 'package:absensi/features/attendance/presentation/attendance_history_screen.dart';
 import 'package:absensi/features/attendance/presentation/attendance_punch_info.dart';
 import 'package:absensi/features/attendance/presentation/attendance_today_text.dart';
-import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
 import 'package:absensi/features/dashboard/data/employee_dashboard_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 class _Storage extends SecureStorage {
   @override
@@ -173,7 +174,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-a',
             todayRepository: EmployeeDashboardRepository(dio),
             historyRepository: repository,

@@ -20,7 +20,7 @@ class EmployeeAddScreen extends StatefulWidget {
   final TenantModel tenant;
   final PreferredSizeWidget appBar;
   final Widget bottomNavigationBar;
-  final EmployeeCreationRepository? repository;
+  final EmployeeCreationRepository repository;
 
   const EmployeeAddScreen({
     super.key,
@@ -28,7 +28,7 @@ class EmployeeAddScreen extends StatefulWidget {
     required this.tenant,
     required this.appBar,
     required this.bottomNavigationBar,
-    this.repository,
+    required this.repository,
   });
 
   @override
@@ -41,7 +41,6 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
   @override
   Widget build(BuildContext context) {
     final isSingle = widget.method == EmployeeAddMethod.single;
-    final canCreate = isSingle && widget.repository != null;
     return PopScope(
       canPop: !_submitting,
       child: Scaffold(
@@ -98,11 +97,8 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              canCreate
-                                  ? 'Penambahan ini belum membuat akun karyawan. '
-                                        'Owner mengirim undangannya dari portal web.'
-                                  : 'Pratinjau saja. Penambahan karyawan belum terhubung '
-                                        'ke sistem dan belum dapat digunakan.',
+                              'Penambahan ini belum membuat akun karyawan. '
+                              'Owner mengirim undangannya dari portal web.',
                               style: const TextStyle(
                                 color: AppColors.textPrimary,
                                 fontSize: 12,
@@ -124,15 +120,13 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
                       border: Border.all(color: AppColors.border),
                     ),
                     child: isSingle
-                        ? canCreate
-                              ? _SingleEmployeeForm(
-                                  tenant: widget.tenant,
-                                  repository: widget.repository!,
-                                  onSubmittingChanged: (value) =>
-                                      setState(() => _submitting = value),
-                                )
-                              : const _SinglePreview()
-                        : const _BatchPreview(),
+                        ? _SingleEmployeeForm(
+                            tenant: widget.tenant,
+                            repository: widget.repository,
+                            onSubmittingChanged: (value) =>
+                                setState(() => _submitting = value),
+                          )
+                        : const _BatchGuide(),
                   ),
                 ],
               ),
@@ -329,38 +323,8 @@ class _SingleEmployeeFormState extends State<_SingleEmployeeForm> {
   }
 }
 
-class _SinglePreview extends StatelessWidget {
-  const _SinglePreview();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle('Data karyawan'),
-        SizedBox(height: 6),
-        _Description(
-          'Kolom dan persyaratan akan disesuaikan setelah kontrak sistem diverifikasi.',
-        ),
-        SizedBox(height: 20),
-        TextField(
-          enabled: false,
-          decoration: InputDecoration(labelText: 'Nama karyawan'),
-        ),
-        SizedBox(height: 14),
-        TextField(
-          enabled: false,
-          decoration: InputDecoration(labelText: 'Email'),
-        ),
-        SizedBox(height: 20),
-        FilledButton(onPressed: null, child: Text('Simpan karyawan')),
-      ],
-    );
-  }
-}
-
-class _BatchPreview extends StatelessWidget {
-  const _BatchPreview();
+class _BatchGuide extends StatelessWidget {
+  const _BatchGuide();
 
   @override
   Widget build(BuildContext context) {

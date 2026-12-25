@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/organization/presentation/organization_screen.dart';
@@ -14,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
@@ -30,7 +31,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: user,
             tenant: tenant,
             organizationRepository: OrganizationRepository(
@@ -129,7 +130,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -139,8 +140,8 @@ void main() {
 
     expect(find.byType(OrganizationScreen), findsOneWidget);
     expect(find.text(tenant.name), findsOneWidget);
-    expect(find.text('Daftar departemen belum terhubung.'), findsOneWidget);
-    expect(find.text('Daftar jabatan belum terhubung.'), findsOneWidget);
+    expect(find.text('Lihat daftar departemen.'), findsOneWidget);
+    expect(find.text('Lihat daftar jabatan.'), findsOneWidget);
     expect(find.byType(GlobalBottomNavigation), findsOneWidget);
 
     await tester.pageBack();
@@ -155,7 +156,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -179,7 +180,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -188,7 +189,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Notifikasi belum terhubung'), findsOneWidget);
+    expect(
+      find.textContaining('Notifikasi tidak dapat dimuat'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
@@ -213,14 +217,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: OrganizationScreen(tenant: tenant),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: OrganizationScreen(tenant: tenant, onSectionSelected: (_) {}),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Daftar jabatan belum terhubung.'));
+    await tester.ensureVisible(find.text('Lihat daftar jabatan.'));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

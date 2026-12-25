@@ -1,14 +1,15 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/app_navigation_drawer.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
-import 'package:absensi/features/dashboard/presentation/admin_feature_preview_screen.dart';
+import 'package:absensi/features/dashboard/presentation/admin_feature_screen.dart';
 import 'package:absensi/features/leave/presentation/admin_leave_screen.dart';
 import 'package:absensi/features/organization/presentation/organization_screen.dart';
 import 'package:absensi/features/profile/presentation/account_screen.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const user = UserModel(name: 'Pengguna', email: 'user@example.test');
@@ -41,7 +42,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -63,9 +64,9 @@ void main() {
   for (final entry in {
     'Organisasi': OrganizationScreen,
     'Cuti': AdminLeaveScreen,
-    'Lembur': AdminFeaturePreviewScreen,
-    'Payroll': AdminFeaturePreviewScreen,
-    'Pengaturan': AdminFeaturePreviewScreen,
+    'Lembur': AdminFeatureScreen,
+    'Payroll': AdminFeatureScreen,
+    'Pengaturan': AdminFeatureScreen,
   }.entries) {
     testWidgets('HR drawer opens ${entry.key} and can return', (tester) async {
       const headings = {
@@ -78,7 +79,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
@@ -99,8 +100,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(user: user, tenant: tenant),
+      MaterialApp(
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
@@ -115,8 +116,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
@@ -160,7 +161,7 @@ void main() {
           ).copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: const MainNavigationScreen(
+        home: mainNavigation(
           user: UserModel(
             name: 'Nama Pengguna yang Cukup Panjang',
             email: 'pengguna.yang.panjang@example.test',

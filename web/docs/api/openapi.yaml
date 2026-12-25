@@ -60,6 +60,70 @@ tags:
   - name: System
     description: Framework health check.
 paths:
+  /api/v1/reports/dashboard/activity:
+    get:
+      operationId: getDashboardActivity
+      tags: [Reports]
+      summary: Read recent requests, today's attendance, and the agenda of the selected tenant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      responses:
+        '200':
+          description: Recent activity; private and no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [today, trend, requests, agenda]
+                    properties:
+                      today:
+                        type: object
+                        required: [on_time, late, not_clocked_in]
+                        properties:
+                          on_time: { type: integer, minimum: 0 }
+                          late: { type: integer, minimum: 0 }
+                          not_clocked_in: { type: integer, minimum: 0 }
+                      trend:
+                        type: array
+                        items:
+                          type: object
+                          required: [date, present]
+                          properties:
+                            date: { type: string, format: date }
+                            present: { type: integer, minimum: 0 }
+                      requests:
+                        type: array
+                        maxItems: 5
+                        items:
+                          type: object
+                          required: [id, kind, title, employee_name, status, submitted_at]
+                          properties:
+                            id: { type: string, format: uuid }
+                            kind: { type: string, enum: [leave, overtime, attendance] }
+                            title: { type: [string, 'null'], description: Leave type name for leave requests. }
+                            employee_name: { type: string }
+                            status: { type: string }
+                            submitted_at: { type: string, format: date-time }
+                      agenda:
+                        type: array
+                        maxItems: 5
+                        items:
+                          type: object
+                          required: [id, kind, title, date]
+                          properties:
+                            id: { type: string, format: uuid }
+                            kind: { type: string, enum: [holiday, leave] }
+                            title: { type: string }
+                            date: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: The selected membership is not authorized to view summaries. }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/reports/employees/active:
     get:
       operationId: getActiveEmployeeSummary

@@ -10,82 +10,65 @@ import '../data/admin_overtime_repository.dart';
 import '../data/admin_settings_repository.dart';
 import '../data/admin_payroll_repository.dart';
 
-enum AdminPreviewPage {
+enum AdminFeaturePage {
   overtime(
     title: 'Lembur',
     heading: 'Lembur karyawan',
     description: 'Informasi pengajuan dan riwayat lembur perusahaan.',
-    sections: [
-      _PreviewSection('Pengajuan lembur', AppIcons.scheduleRounded),
-      _PreviewSection('Riwayat lembur', AppIcons.historyRounded),
-    ],
   ),
   payroll(
     title: 'Payroll',
     heading: 'Payroll perusahaan',
     description: 'Informasi periode dan riwayat payroll perusahaan.',
-    sections: [
-      _PreviewSection('Periode payroll', AppIcons.calendarMonthOutlined),
-      _PreviewSection('Riwayat payroll', AppIcons.receiptLongOutlined),
-    ],
   ),
   settings(
     title: 'Pengaturan',
     heading: 'Pengaturan perusahaan',
     description: 'Pengaturan profil perusahaan dan absensi.',
-    sections: [
-      _PreviewSection('Profil perusahaan', AppIcons.apartmentRounded),
-      _PreviewSection('Pengaturan absensi', AppIcons.calendarMonthOutlined),
-    ],
   );
 
   final String title;
   final String heading;
   final String description;
-  final List<_PreviewSection> _sections;
 
-  const AdminPreviewPage({
+  const AdminFeaturePage({
     required this.title,
     required this.heading,
     required this.description,
-    required this._sections,
   });
 }
 
-class _PreviewSection {
-  final String title;
-  final IconData icon;
-
-  const _PreviewSection(this.title, this.icon);
-}
-
-class AdminFeaturePreviewScreen extends StatelessWidget {
-  final AdminPreviewPage page;
+class AdminFeatureScreen extends StatelessWidget {
+  final AdminFeaturePage page;
   final TenantModel tenant;
   final PreferredSizeWidget appBar;
   final Widget bottomNavigationBar;
-  final AdminOvertimeRepository? overtimeRepository;
-  final AdminSettingsRepository? settingsRepository;
-  final AdminPayrollRepository? payrollRepository;
-  final VoidCallback? onAttendanceConfigurationPressed;
-  final VoidCallback? onEmployeesPressed;
+  final AdminOvertimeRepository overtimeRepository;
+  final AdminSettingsRepository settingsRepository;
+  final AdminPayrollRepository payrollRepository;
+  final VoidCallback onAttendanceConfigurationPressed;
+  final VoidCallback onEmployeesPressed;
+  final VoidCallback onHolidaysPressed;
+  final VoidCallback onHrUsersPressed;
 
-  const AdminFeaturePreviewScreen({
+  const AdminFeatureScreen({
     super.key,
     required this.page,
     required this.tenant,
     required this.appBar,
     required this.bottomNavigationBar,
-    this.overtimeRepository,
-    this.settingsRepository,
-    this.payrollRepository,
-    this.onAttendanceConfigurationPressed,
-    this.onEmployeesPressed,
+    required this.overtimeRepository,
+    required this.settingsRepository,
+    required this.payrollRepository,
+    required this.onAttendanceConfigurationPressed,
+    required this.onEmployeesPressed,
+    required this.onHolidaysPressed,
+    required this.onHrUsersPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (page == AdminPreviewPage.settings) {
+    if (page == AdminFeaturePage.settings) {
       return Scaffold(
         appBar: appBar,
         bottomNavigationBar: bottomNavigationBar,
@@ -97,6 +80,8 @@ class AdminFeaturePreviewScreen extends StatelessWidget {
                 onAttendanceConfigurationPressed:
                     onAttendanceConfigurationPressed,
                 onEmployeesPressed: onEmployeesPressed,
+                onHolidaysPressed: onHolidaysPressed,
+                onHrUsersPressed: onHrUsersPressed,
               )
             : const Center(
                 child: Text('Anda tidak memiliki izin melihat pengaturan.'),
@@ -189,45 +174,18 @@ class AdminFeaturePreviewScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-                if (page == AdminPreviewPage.overtime &&
-                    overtimeRepository != null)
+                if (page == AdminFeaturePage.overtime)
                   ApprovalRequestList(
                     tenantId: tenant.id,
                     noun: 'lembur',
                     isOwner: tenant.isOwner,
-                    repository: overtimeRepository!,
+                    repository: overtimeRepository,
                   )
-                else if (page == AdminPreviewPage.payroll &&
-                    payrollRepository != null)
+                else
                   _PayrollResults(
                     tenant: tenant,
-                    repository: payrollRepository!,
-                  )
-                else ...[
-                  const Text(
-                    'Informasi',
-                    style: TextStyle(
-                      fontFamily: AppTypography.headingFont,
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    repository: payrollRepository,
                   ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Tampilan ini belum terhubung ke sistem.',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final section in page._sections) ...[
-                    _SectionCard(section: section),
-                    const SizedBox(height: 12),
-                  ],
-                ],
               ],
             ),
           ),
@@ -392,10 +350,12 @@ class _PayrollResultsState extends State<_PayrollResults> {
 
 class _SettingsMenu extends StatelessWidget {
   final TenantModel tenant;
-  final AdminSettingsRepository? repository;
+  final AdminSettingsRepository repository;
   final Widget bottomNavigationBar;
-  final VoidCallback? onAttendanceConfigurationPressed;
-  final VoidCallback? onEmployeesPressed;
+  final VoidCallback onAttendanceConfigurationPressed;
+  final VoidCallback onEmployeesPressed;
+  final VoidCallback onHolidaysPressed;
+  final VoidCallback onHrUsersPressed;
 
   const _SettingsMenu({
     required this.tenant,
@@ -403,13 +363,9 @@ class _SettingsMenu extends StatelessWidget {
     required this.bottomNavigationBar,
     required this.onAttendanceConfigurationPressed,
     required this.onEmployeesPressed,
+    required this.onHolidaysPressed,
+    required this.onHrUsersPressed,
   });
-
-  void _unavailable(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pengaturan ini belum tersedia.')),
-    );
-  }
 
   void _openCompanyProfile(BuildContext context) {
     Navigator.of(context).push(
@@ -422,9 +378,7 @@ class _SettingsMenu extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
-                child: repository == null
-                    ? const Text('Pengaturan belum terhubung ke sistem.')
-                    : _SettingsResults(tenant: tenant, repository: repository!),
+                child: _SettingsResults(tenant: tenant, repository: repository),
               ),
             ),
           ),
@@ -452,9 +406,7 @@ class _SettingsMenu extends StatelessWidget {
                     title: 'Pengaturan Kerja',
                     subtitle: 'Lokasi kerja, jam kerja, shift, dan hari kerja',
                     highlighted: true,
-                    onTap:
-                        onAttendanceConfigurationPressed ??
-                        () => _unavailable(context),
+                    onTap: onAttendanceConfigurationPressed,
                   ),
                   _SettingsMenuCard(
                     icon: AppIcons.apartmentOutlined,
@@ -466,32 +418,21 @@ class _SettingsMenu extends StatelessWidget {
                     icon: AppIcons.peopleOutlineRounded,
                     title: 'Manajemen Karyawan',
                     subtitle: 'Kelola data karyawan dan penugasan',
-                    onTap: onEmployeesPressed ?? () => _unavailable(context),
+                    onTap: onEmployeesPressed,
                   ),
                   _SettingsMenuCard(
                     icon: AppIcons.calendarTodayOutlined,
-                    title: 'Hari Libur & Cuti',
+                    title: 'Hari Libur',
                     subtitle: 'Kalender libur perusahaan',
-                    onTap: () => _unavailable(context),
+                    onTap: onHolidaysPressed,
                   ),
-                  _SettingsMenuCard(
-                    icon: AppIcons.shieldOutlined,
-                    title: 'Peran & Akses',
-                    subtitle: 'Pengaturan role dan permission',
-                    onTap: () => _unavailable(context),
-                  ),
-                  _SettingsMenuCard(
-                    icon: AppIcons.notificationsNoneRounded,
-                    title: 'Notifikasi',
-                    subtitle: 'Atur pengingat dan pemberitahuan',
-                    onTap: () => _unavailable(context),
-                  ),
-                  _SettingsMenuCard(
-                    icon: AppIcons.settingsOutlined,
-                    title: 'Pengaturan Aplikasi',
-                    subtitle: 'Bahasa, tema, dan lainnya',
-                    onTap: () => _unavailable(context),
-                  ),
+                  if (tenant.isOwner)
+                    _SettingsMenuCard(
+                      icon: AppIcons.shieldOutlined,
+                      title: 'Pengguna HR',
+                      subtitle: 'Undang atau cabut akses HR',
+                      onTap: onHrUsersPressed,
+                    ),
                 ],
               ),
             ),
@@ -719,72 +660,6 @@ class _SettingsResultsState extends State<_SettingsResults> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  final _PreviewSection section;
-
-  const _SectionCard({required this.section});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEDF6F0),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(section.icon, color: AppColors.primary, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  section.title,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Belum terhubung',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

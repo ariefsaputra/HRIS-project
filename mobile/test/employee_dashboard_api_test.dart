@@ -5,11 +5,12 @@ import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/data/employee_dashboard_repository.dart';
-import 'package:absensi/features/dashboard/presentation/employee_dashboard_screen.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 class _Storage extends SecureStorage {
   @override
@@ -110,7 +111,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeDashboardScreen(
+          body: employeeDashboard(
             user: const UserModel(name: 'Karyawan', email: 'user@example.test'),
             tenant: const TenantModel(
               id: 'tenant-a',
@@ -118,7 +119,6 @@ void main() {
               role: 'employee',
             ),
             repository: repository,
-            onAccountPressed: () {},
           ),
         ),
       ),
@@ -160,7 +160,7 @@ void main() {
             find.widgetWithText(FilledButton, 'Absensi Pulang'),
           )
           .onPressed,
-      isNull,
+      isNotNull,
     );
   });
 
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeDashboardScreen(
+          body: employeeDashboard(
             user: const UserModel(name: 'Karyawan', email: 'user@example.test'),
             tenant: const TenantModel(
               id: 'tenant-a',
@@ -178,7 +178,6 @@ void main() {
               role: 'employee',
             ),
             repository: repository,
-            onAccountPressed: () {},
           ),
         ),
       ),
@@ -200,11 +199,10 @@ void main() {
   ) async {
     Widget screen(String tenantId) => MaterialApp(
       home: Scaffold(
-        body: EmployeeDashboardScreen(
+        body: employeeDashboard(
           user: const UserModel(name: 'Karyawan', email: 'user@example.test'),
           tenant: TenantModel(id: tenantId, name: tenantId, role: 'employee'),
           repository: repository,
-          onAccountPressed: () {},
         ),
       ),
     );
