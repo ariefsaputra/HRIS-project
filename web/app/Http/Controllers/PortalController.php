@@ -7,10 +7,14 @@ use App\Models\AttendanceDefaultConfiguration;
 use App\Models\AttendanceWorkSchedule;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
+use App\Models\EmployeeInvitation;
+use App\Models\EmployeeInvitationOutbox;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
 use App\Services\Attendance\AttendanceDefaultConfigurationService;
 use App\Services\Attendance\ScheduleTimeResolver;
+use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\HrCore\EmployeeService;
 use App\Services\ReportSummaryService;
 use App\Tenancy\TenantContext;
@@ -122,7 +126,7 @@ class PortalController extends Controller
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function employeeProfile(Request $request, string $tenant, string $employee, EmployeeService $service, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver): HttpResponse
+    public function employeeProfile(Request $request, string $tenant, string $employee, EmployeeService $service, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver, EmployeeUserLinkService $links): HttpResponse
     {
         $company = $tenantContext->current();
         $employee = $service->employee($employee);
@@ -167,6 +171,7 @@ class PortalController extends Controller
                 'archive_url' => $canManage && $item->archived_at === null
                     ? route('portal.employees.additional-location.archive', [$company->id, $employee->id, $item->id]) : null,
             ]),
+            'account' => $this->employeeAccount($company, $employee, $links),
             'locations' => $canAssign ? $locations : [],
             'canAssign' => $canAssign,
             'isLocalEnvironment' => app()->environment(['local', 'testing']),
@@ -277,6 +282,85 @@ class PortalController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /**
+     * @return array{status: 'active'|'invited'|'expired'|'none', expires_at: ?string, delivery: 'sent'|'waiting'|'failed'|null, blocker: ?string, invite_url: ?string, resend_url: ?string, cancel_url: ?string}
+     */
+    private function employeeAccount(Tenant $company, Employee $employee, EmployeeUserLinkService $links): array
+    {
+        $account = [
+            'status' => 'none',
+            'expires_at' => null,
+            'delivery' => null,
+            'blocker' => null,
+            'invite_url' => null,
+            'resend_url' => null,
+            'cancel_url' => null,
+        ];
+
+        if ($links->activeForEmployee($company, (string) $employee->id) !== null) {
+            return [...$account, 'status' => 'active'];
+        }
+
+        $invitation = EmployeeInvitation::query()
+            ->where('tenant_id', $company->id)
+            ->where('employee_id', $employee->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($invitation?->status === EmployeeInvitation::STATUS_PENDING && $invitation->expires_at->isFuture()) {
+            $account['status'] = 'invited';
+            $account['expires_at'] = $invitation->expires_at->toIso8601String();
+            $delivery = EmployeeInvitationOutbox::query()
+                ->where('tenant_id', $company->id)
+                ->where('invitation_id', $invitation->id)
+                ->orderByDesc('delivery_version')
+                ->value('status');
+            $account['delivery'] = match ($delivery) {
+                EmployeeInvitationOutbox::STATUS_PROCESSED => 'sent',
+                EmployeeInvitationOutbox::STATUS_FAILED => 'failed',
+                default => 'waiting',
+            };
+        } elseif (in_array($invitation?->status, [EmployeeInvitation::STATUS_PENDING, EmployeeInvitation::STATUS_EXPIRED], true)) {
+            $account['status'] = 'expired';
+        }
+
+        $account['blocker'] = match (true) {
+            $company->pivot->role !== 'owner' => 'Hanya owner yang dapat mengirim undangan.',
+            $employee->status !== 'active' => 'Hanya karyawan aktif yang dapat diundang.',
+            filter_var($employee->email, FILTER_VALIDATE_EMAIL) === false => 'Isi email karyawan yang valid sebelum mengirim undangan.',
+            ! $this->invitationsConfigured() => 'Pengiriman undangan belum disiapkan di server. Hubungi pengelola sistem.',
+            default => null,
+        };
+
+        if ($account['status'] === 'invited') {
+            if ($company->pivot->role === 'owner') {
+                $account['cancel_url'] = route('portal.employees.invitations.cancel', [$company->id, $employee->id, $invitation->id]);
+            }
+            if ($account['blocker'] === null) {
+                $account['resend_url'] = route('portal.employees.invitations.resend', [$company->id, $employee->id, $invitation->id]);
+            }
+        } elseif ($account['blocker'] === null) {
+            $account['invite_url'] = route('portal.employees.invitations.store', [$company->id, $employee->id]);
+        }
+
+        return $account;
+    }
+
+    private function invitationsConfigured(): bool
+    {
+        foreach (['digest', 'signing'] as $ring) {
+            $version = config("employee_invitations.{$ring}_active_key_version");
+            $key = config("employee_invitations.{$ring}_keys")[$version] ?? null;
+
+            if (! is_string($key) || strlen($key) < 32) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function canAccessPortal(User $user): bool
