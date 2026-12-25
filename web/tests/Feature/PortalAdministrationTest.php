@@ -176,6 +176,8 @@ class PortalAdministrationTest extends TestCase
             $url = $page->toArray()['props']['photo']['url'];
         });
         $this->assertStringNotContainsString(basename($second), $url);
+        $this->get("/portal/karyawan?tenant={$this->tenant->id}")->assertInertia(fn (Assert $page) => $page
+            ->where('employees.data.0.photo_url', $url)->missing('employees.data.0.profile_photo_path'));
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->post("{$base}/foto")->assertForbidden();
         $this->delete("{$base}/foto")->assertForbidden();
@@ -196,6 +198,7 @@ class PortalAdministrationTest extends TestCase
         $this->delete("{$base}/foto")->assertSessionHasNoErrors();
         Storage::disk('hr-private')->assertMissing($second);
         $this->get("{$base}/profil")->assertInertia(fn (Assert $page) => $page->where('photo.url', null));
+        $this->get("/portal/karyawan?tenant={$this->tenant->id}")->assertInertia(fn (Assert $page) => $page->where('employees.data.0.photo_url', null));
     }
 
     public function test_hr_can_view_but_not_manage_and_other_companies_are_isolated(): void

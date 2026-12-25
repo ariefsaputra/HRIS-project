@@ -42,7 +42,6 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
     ->group(function (): void {
         Route::post('/', [PortalEmployeeController::class, 'store'])->name('portal.employees.store');
         Route::get('/{employee}/profil', [PortalController::class, 'employeeProfile'])->whereUuid('employee')->name('portal.employees.profile');
-        Route::get('/{employee}/foto', [PortalEmployeeFileController::class, 'showPhoto'])->whereUuid('employee')->name('portal.employees.photo');
         Route::middleware(EnsureTenantOwner::class)->group(function (): void {
             Route::middleware('throttle:hr-core-files')->group(function (): void {
                 Route::get('/impor/template', [PortalEmployeeImportController::class, 'template'])->name('portal.employees.import.template');
@@ -73,6 +72,10 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             });
         });
     });
+Route::get('/portal/karyawan/{tenant}/{employee}/foto', [PortalEmployeeFileController::class, 'showPhoto'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:employee-photos'])
+    ->whereUuid('employee')
+    ->name('portal.employees.photo');
 Route::get('/portal/organisasi', [PortalOrganizationController::class, 'show'])
     ->middleware('auth')
     ->name('portal.organization');

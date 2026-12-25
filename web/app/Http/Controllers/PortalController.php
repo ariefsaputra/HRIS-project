@@ -139,6 +139,7 @@ class PortalController extends Controller
                         'status' => $employee->status,
                         'department' => $assignment?->department?->name,
                         'position' => $assignment?->position?->name,
+                        'photo_url' => $this->employeePhotoUrl($tenant, $employee),
                         'profile_url' => route('portal.employees.profile', [$tenant->id, $employee->id]),
                         'update_url' => route('portal.employees.update', [$tenant->id, $employee->id]),
                         'status_url' => route('portal.employees.status', [$tenant->id, $employee->id]),
@@ -596,15 +597,21 @@ class PortalController extends Controller
      */
     private function employeePhoto(Tenant $company, Employee $employee): array
     {
-        $path = $employee->profile_photo_path;
         $canManage = $company->pivot->role === 'owner';
 
         return [
-            // The version changes with every upload, so a replaced photo shows at once.
-            'url' => $path === null ? null : route('portal.employees.photo', [$company->id, $employee->id, 'v' => substr(hash('sha256', $path), 0, 12)]),
+            'url' => $this->employeePhotoUrl($company, $employee),
             'store_url' => $canManage ? route('portal.employees.photo.store', [$company->id, $employee->id]) : null,
-            'delete_url' => $canManage && $path !== null ? route('portal.employees.photo.destroy', [$company->id, $employee->id]) : null,
+            'delete_url' => $canManage && $employee->profile_photo_path !== null ? route('portal.employees.photo.destroy', [$company->id, $employee->id]) : null,
         ];
+    }
+
+    private function employeePhotoUrl(Tenant $company, Employee $employee): ?string
+    {
+        $path = $employee->profile_photo_path;
+
+        // The version changes with every upload, so a replaced photo shows at once.
+        return $path === null ? null : route('portal.employees.photo', [$company->id, $employee->id, 'v' => substr(hash('sha256', $path), 0, 12)]);
     }
 
     /**
