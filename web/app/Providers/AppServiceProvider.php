@@ -131,6 +131,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by('hr-core:'.$request->ip());
         });
 
+        // A page of the employee list loads up to 20 photos, so they do not share the hr-core limit.
+        RateLimiter::for('employee-photos', function (Request $request): Limit {
+            return Limit::perMinute(300)->by('employee-photos:'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
+
         RateLimiter::for('hr-core-files', function (Request $request): Limit {
             return Limit::perMinute(10)->by('hr-core-files:'.$request->ip());
         });

@@ -1,22 +1,41 @@
 import { router } from '@inertiajs/react';
 import { CameraIcon } from '@phosphor-icons/react/Camera';
 import { useRef, useState, type ChangeEvent } from 'react';
+import EmployeeAvatar from '../../EmployeeAvatar';
 
 export type EmployeePhotoProps = {
     photo: { url: string | null; store_url: string | null; delete_url: string | null };
     name: string;
 };
 
-const maxBytes = 5 * 1024 * 1024;
-const invalidFile = 'Foto harus berformat JPG, PNG, atau WebP dan paling besar 5 MB.';
+const maxSide = 800;
+const invalidFile = 'Foto tidak bisa dibaca. Gunakan JPG, PNG, atau WebP.';
+
+/** Shrinks the photo before upload. Redrawing also applies the camera rotation and drops metadata such as GPS. */
+async function shrink(file: File): Promise<File> {
+    const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas is not available.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    if (!blob) throw new Error('The photo could not be encoded.');
+
+    return new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+}
 
 export default function EmployeePhoto({ photo, name }: EmployeePhotoProps) {
     const input = useRef<HTMLInputElement>(null);
-    const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
-    const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
     const options = {
         preserveScroll: true,
         preserveState: true,
@@ -24,16 +43,21 @@ export default function EmployeePhoto({ photo, name }: EmployeePhotoProps) {
         onFinish: () => setBusy(false),
     };
 
-    function upload(event: ChangeEvent<HTMLInputElement>) {
+    async function upload(event: ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file || !photo.store_url) return;
-        if (file.size > maxBytes || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        setBusy(true);
+        let resized: File;
+        try {
+            resized = await shrink(file);
+        } catch {
+            setBusy(false);
             setMessage('');
             setError(invalidFile);
             return;
         }
-        router.post(photo.store_url, { file }, { ...options, forceFormData: true, onSuccess: () => setMessage('Foto tersimpan.'), onError: () => setError(invalidFile) });
+        router.post(photo.store_url, { file: resized }, { ...options, forceFormData: true, onSuccess: () => setMessage('Foto tersimpan.'), onError: () => setError(invalidFile) });
     }
 
     function remove(url: string) {
@@ -43,9 +67,7 @@ export default function EmployeePhoto({ photo, name }: EmployeePhotoProps) {
 
     return <div className="flex w-32 shrink-0 flex-col items-center gap-2">
         <div className="relative">
-            <span className={`flex h-24 w-24 items-center justify-center overflow-hidden rounded-3xl bg-[#dceee0] font-heading text-2xl font-bold text-[#246848] ring-4 ring-white shadow-[0_4px_16px_rgba(27,52,40,0.12)] transition-opacity ${busy ? 'opacity-50' : ''}`}>
-                {photo.url && photo.url !== brokenUrl ? <img src={photo.url} alt={`Foto ${name}`} onError={() => setBrokenUrl(photo.url)} className="h-full w-full object-cover" /> : <span aria-hidden="true">{initials}</span>}
-            </span>
+            <EmployeeAvatar url={photo.url} name={name} className={`h-24 w-24 rounded-3xl font-heading text-2xl ring-4 ring-white shadow-[0_4px_16px_rgba(27,52,40,0.12)] transition-opacity ${busy ? 'opacity-50' : ''}`} />
             {photo.store_url && <>
                 <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} className="hidden" />
                 <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label={photo.url ? 'Ganti foto' : 'Unggah foto'} title={photo.url ? 'Ganti foto' : 'Unggah foto'} className="absolute -right-2 -bottom-2 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[#174e40] text-white transition-colors hover:bg-[#103d32] focus-visible:outline-2 focus-visible:outline-[#176748] disabled:opacity-60"><CameraIcon size={16} weight="fill" /></button>
