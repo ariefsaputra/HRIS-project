@@ -30,6 +30,7 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
   late Future<EmployeeLeaveOptions> _options;
   EmployeeLeaveType? _type;
   DateTimeRange? _range;
+  int? _chargedDays;
   bool _submitting = false;
   String? _error;
 
@@ -58,7 +59,21 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
       initialDateRange: _range,
     );
     if (!mounted || range == null) return;
-    setState(() => _range = range);
+    setState(() {
+      _range = range;
+      _chargedDays = null;
+    });
+    int? days;
+    try {
+      days = await widget.repository.chargedDays(
+        tenantId: widget.tenant.id,
+        startDate: range.start,
+        endDate: range.end,
+      );
+    } catch (_) {
+      // Perkiraan ini opsional; server tetap menghitung saat pengajuan.
+    }
+    if (mounted && _range == range) setState(() => _chargedDays = days);
   }
 
   Future<void> _submit() async {
@@ -84,6 +99,7 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
               'Tanggal ini bertabrakan dengan pengajuan cuti Anda yang masih '
               'menunggu atau sudah disetujui.',
           'INSUFFICIENT_LEAVE_BALANCE': 'Sisa saldo cuti tidak mencukupi.',
+          'LEAVE_NO_WORKING_DAYS': 'Tanggal ini tidak memuat hari kerja Anda.',
           'LEAVE_BALANCE_CROSS_YEAR':
               'Cuti bersaldo tidak dapat melewati pergantian tahun. Ajukan '
               'terpisah untuk setiap tahun.',
@@ -115,8 +131,8 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
       child: SelfServiceRequestScaffold(
         title: 'Ajukan cuti',
         description:
-            'Cuti dihitung per hari kalender, termasuk akhir pekan dan hari '
-            'libur.',
+            'Cuti bersaldo hanya memotong hari kerja Anda. Hari libur dan akhir '
+            'pekan tidak memotong saldo.',
         children: [
           FutureBuilder<EmployeeLeaveOptions>(
             future: _options,
@@ -231,8 +247,11 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
       return '$days. Cuti bersaldo tidak dapat melewati pergantian tahun.';
     }
     final available = options.availableDays(type.id, range.start.year);
+    final charged = _chargedDays == null
+        ? ''
+        : ' Memotong saldo $_chargedDays hari.';
     return available == null
-        ? '$days. Saldo ${range.start.year} belum diatur.'
-        : '$days. Sisa saldo ${range.start.year}: $available hari.';
+        ? '$days.$charged Saldo ${range.start.year} belum diatur.'
+        : '$days.$charged Sisa saldo ${range.start.year}: $available hari.';
   }
 }

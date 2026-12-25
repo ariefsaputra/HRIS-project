@@ -14,3 +14,4 @@ Schedule::command('employee-invitation-outbox:dispatch')->everyMinute();
 Schedule::command('employee-invitation-outbox:recover')->everyMinute();
 Schedule::command('attendance-photos:recover')->everyMinute();
 Schedule::command('attendance:close-overdue')->everyFifteenMinutes();
+Schedule::command('leave-balances:grant')->hourly()->withoutOverlapping();

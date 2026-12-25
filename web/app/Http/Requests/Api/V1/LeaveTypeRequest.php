@@ -35,6 +35,9 @@ class LeaveTypeRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'is_active' => ['sometimes', 'boolean'],
             'tracks_balance' => ['sometimes', 'boolean'],
+            'annual_allocation_days' => ['sometimes', 'nullable', 'integer', 'between:1,366'],
+            'min_service_months' => ['sometimes', 'integer', 'between:0,120'],
+            'max_carryover_days' => ['sometimes', 'integer', 'between:0,366'],
             'tenant_id' => ['prohibited'],
         ];
     }

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['tenant_id', 'employee_id', 'leave_type_id', 'year', 'allocated_days', 'reserved_days', 'used_days'])]
+#[Fillable(['tenant_id', 'employee_id', 'leave_type_id', 'year', 'allocated_days', 'reserved_days', 'used_days', 'carried_over_days'])]
 class LeaveBalance extends Model
 {
     /** @use HasFactory<LeaveBalanceFactory> */
@@ -21,6 +21,7 @@ class LeaveBalance extends Model
             'allocated_days' => 'integer',
             'reserved_days' => 'integer',
             'used_days' => 'integer',
+            'carried_over_days' => 'integer',
         ];
     }
 }

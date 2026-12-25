@@ -133,8 +133,8 @@ X-Tenant-ID: {{tenant_id}}
 ```
 
 An accepted request returns `201` with a resource under `data`; it is not an
-approval. Balance-tracked requests reserve calendar days and cannot cross
-calendar years. See [OpenAPI](openapi.yaml) for validation and error responses.
+approval. Balance-tracked requests reserve the employee's working
+days, excluding company holidays, and cannot cross calendar years. See [OpenAPI](openapi.yaml) for validation and error responses.
 
 ### Attendance submission
 
@@ -268,6 +268,14 @@ No Swagger UI route or runtime dependency is installed. Open `openapi.yaml` in a
 - `GET /attendance/me/schedule` resolves shifts with the clocking rules.
 - An employee can propose the clock-out of a record closed without one. The
   record changes only when an owner approves; HR can read the requests.
+
+## Attendance summary
+
+`GET /attendance/summary` (owner and HR) and `GET /attendance/me/summary` count
+scheduled days, presence, approved leave, holidays, and absences. A scheduled
+day is absent when it has no clock-in and no approved leave, and the date has
+ended in the company time zone. Only active employees are listed. Past dates use
+today's holiday list and schedule contents.
 
 ## Monthly salary history
 

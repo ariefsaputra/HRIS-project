@@ -9,6 +9,7 @@ use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Attendance\WorkdayCalendarService;
 use App\Services\Authentication\EmployeeUserLinkService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -18,9 +19,28 @@ use LogicException;
 
 class LeaveBalanceService
 {
-    public function __construct(private readonly EmployeeUserLinkService $employeeLinks) {}
+    public function __construct(
+        private readonly EmployeeUserLinkService $employeeLinks,
+        private readonly WorkdayCalendarService $calendar,
+    ) {}
 
     public function employeeBalances(Tenant $tenant, User $user): LengthAwarePaginator
+    {
+        return $this->balances($tenant, $this->linkedEmployee($tenant, $user)->getKey());
+    }
+
+    /**
+     * @return array{calendar_days: int, charged_days: int}
+     */
+    public function dayCount(Tenant $tenant, User $user, string $from, string $to): array
+    {
+        return [
+            'calendar_days' => (int) Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1,
+            'charged_days' => $this->calendar->leaveDays($tenant, $this->linkedEmployee($tenant, $user), $from, $to),
+        ];
+    }
+
+    private function linkedEmployee(Tenant $tenant, User $user): Employee
     {
         $link = $this->employeeLinks->currentForUser($tenant, $user);
         $employee = $link === null ? null : Employee::query()
@@ -29,7 +49,7 @@ class LeaveBalanceService
             throw new LeaveManagementException('EMPLOYEE_NOT_LINKED', 404, 'The employee account link was not found.');
         }
 
-        return $this->balances($tenant, $employee->getKey());
+        return $employee;
     }
 
     public function ownerBalances(Tenant $tenant, string $employeeId): LengthAwarePaginator
@@ -90,7 +110,11 @@ class LeaveBalanceService
         if ($start->year !== $end->year) {
             throw new LeaveManagementException('LEAVE_BALANCE_CROSS_YEAR', 422, 'Balance-tracked leave cannot cross calendar years.');
         }
-        $days = (int) $start->diffInDays($end) + 1;
+        $employee = Employee::query()->where('tenant_id', $tenant->getKey())->whereKey($request->employee_id)->firstOrFail();
+        $days = $this->calendar->leaveDays($tenant, $employee, $start->toDateString(), $end->toDateString());
+        if ($days === 0) {
+            throw new LeaveManagementException('LEAVE_NO_WORKING_DAYS', 422, 'The requested dates have no working days.');
+        }
         $balance = LeaveBalance::query()->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $request->employee_id)->where('leave_type_id', $type->getKey())
             ->where('year', $start->year)->lockForUpdate()->first();

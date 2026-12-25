@@ -19,6 +19,7 @@ class EmployeeScheduleService
         private readonly TenantContext $tenantContext,
         private readonly ScheduleResolutionService $schedules,
         private readonly ScheduleTimeResolver $timeResolver,
+        private readonly WorkdayCalendarService $calendar,
     ) {}
 
     /**
@@ -39,9 +40,10 @@ class EmployeeScheduleService
             ]);
         }
 
+        $holidays = $this->calendar->holidays($this->tenantContext->current(), $from, $to);
         $days = [];
         for ($date = $from; $date <= $to; $date = Carbon::parse($date)->addDay()->toDateString()) {
-            $days[] = $this->day($user, $date, $timezone);
+            $days[] = [...$this->day($user, $date, $timezone), 'holiday' => $holidays->get($date)];
         }
 
         return $days;

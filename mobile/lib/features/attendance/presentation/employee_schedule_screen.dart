@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
@@ -65,6 +66,11 @@ class _EmployeeScheduleScreenState extends State<EmployeeScheduleScreen> {
       appBar: widget.appBar,
       bottomNavigationBar: widget.bottomNavigationBar,
       children: [
+        _MonthlySummary(
+          tenantId: widget.tenant.id,
+          repository: widget.repository,
+        ),
+        const SizedBox(height: 20),
         FutureBuilder<List<EmployeeScheduleDay>>(
           future: _days,
           builder: (context, snapshot) {
@@ -104,6 +110,119 @@ class _EmployeeScheduleScreenState extends State<EmployeeScheduleScreen> {
           },
         ),
       ],
+    );
+  }
+}
+
+const _monthNames = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+class _MonthlySummary extends StatefulWidget {
+  final String tenantId;
+  final EmployeeScheduleRepository repository;
+
+  const _MonthlySummary({required this.tenantId, required this.repository});
+
+  @override
+  State<_MonthlySummary> createState() => _MonthlySummaryState();
+}
+
+class _MonthlySummaryState extends State<_MonthlySummary> {
+  late Future<EmployeeAttendanceSummary> _summary;
+  String? _month;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _summary = widget.repository.summary(widget.tenantId, month: _month);
+  }
+
+  void _move(String month, int offset) {
+    final date = DateTime.utc(
+      int.parse(month.substring(0, 4)),
+      int.parse(month.substring(5)) + offset,
+    );
+    setState(() {
+      _month = date.toIso8601String().substring(0, 7);
+      _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<EmployeeAttendanceSummary>(
+      future: _summary,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return LoadFailure(
+            message: 'Rekap bulanan tidak dapat dimuat.',
+            onRetry: () => setState(_load),
+          );
+        }
+        final summary = snapshot.requireData;
+        final month = int.parse(summary.month.substring(5));
+        final lines = [
+          'Hadir ${summary.presentDays} dari ${summary.scheduledDays} hari kerja',
+          'Cuti ${summary.leaveDays} · Tidak hadir ${summary.absentDays}',
+          'Terlambat ${summary.lateDays} · Lupa absen pulang '
+              '${summary.missingClockOutDays}',
+          'Total kerja ${summary.workedMinutes ~/ 60} jam '
+              '${summary.workedMinutes % 60} menit',
+        ];
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+          decoration: BoxDecoration(
+            color: AppColors.successBackground,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Rekap ${_monthNames[month - 1]} '
+                      '${summary.month.substring(0, 4)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Bulan sebelumnya',
+                    onPressed: () => _move(summary.month, -1),
+                    icon: const Icon(AppIcons.chevronLeftRounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Bulan berikutnya',
+                    onPressed: () => _move(summary.month, 1),
+                    icon: const Icon(AppIcons.chevronRightRounded),
+                  ),
+                ],
+              ),
+              for (final line in lines) Text(line),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -154,6 +273,11 @@ class _DayCard extends StatelessWidget {
               color: working ? AppColors.textPrimary : AppColors.textSecondary,
             ),
           ),
+          if (day.holiday != null)
+            Text(
+              'Hari libur: ${day.holiday}',
+              style: const TextStyle(color: AppColors.primary, fontSize: 12),
+            ),
           if (working && day.location != null)
             Text(
               day.location!,

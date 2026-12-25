@@ -25,6 +25,18 @@ void main() {
     tester,
   ) async {
     final adapter = _Adapter({
+      '/attendance/me/summary': {
+        'data': {
+          'month': '2026-12',
+          'scheduled_days': 22,
+          'present_days': 18,
+          'late_days': 2,
+          'leave_days': 1,
+          'absent_days': 3,
+          'missing_clock_out_days': 1,
+          'worked_minutes': 8130,
+        },
+      },
       '/attendance/me/schedule': {
         'data': [
           {
@@ -42,6 +54,7 @@ void main() {
           {
             'work_date': '2026-12-26',
             'status': 'day_off',
+            'holiday': 'Cuti bersama',
             'timezone': 'Asia/Jakarta',
             'work_location': null,
             'shift': null,
@@ -64,7 +77,15 @@ void main() {
     expect(find.text('Pagi · 09.00–17.00'), findsOneWidget);
     expect(find.text('Kantor Pusat'), findsOneWidget);
     expect(find.text('Libur'), findsOneWidget);
-    expect(adapter.requests.single.queryParameters, isEmpty);
+    expect(find.text('Hari libur: Cuti bersama'), findsOneWidget);
+    expect(find.text('Rekap Desember 2026'), findsOneWidget);
+    expect(find.text('Hadir 18 dari 22 hari kerja'), findsOneWidget);
+    expect(find.text('Total kerja 135 jam 30 menit'), findsOneWidget);
+    expect(adapter.requests.last.queryParameters, isEmpty);
+
+    await tester.tap(find.byTooltip('Bulan berikutnya'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.last.queryParameters, {'month': '2027-01'});
 
     await _tap(tester, 'Berikutnya');
     expect(adapter.requests.last.queryParameters, {'from': '2027-01-08'});

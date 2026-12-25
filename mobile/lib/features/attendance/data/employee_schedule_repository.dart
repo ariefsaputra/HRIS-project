@@ -20,6 +20,7 @@ class EmployeeScheduleDay {
   final DateTime? start;
   final DateTime? end;
   final int? requiredMinutes;
+  final String? holiday;
 
   const EmployeeScheduleDay({
     required this.date,
@@ -30,6 +31,7 @@ class EmployeeScheduleDay {
     this.start,
     this.end,
     this.requiredMinutes,
+    this.holiday,
   });
 
   factory EmployeeScheduleDay.fromJson(Object? json) {
@@ -53,14 +55,54 @@ class EmployeeScheduleDay {
       start: time('start_at'),
       end: time('end_at'),
       requiredMinutes: shift?['required_work_minutes'] as int?,
+      holiday: json['holiday'] as String?,
     );
   }
+}
+
+class EmployeeAttendanceSummary {
+  final String month;
+  final int scheduledDays;
+  final int presentDays;
+  final int lateDays;
+  final int leaveDays;
+  final int absentDays;
+  final int missingClockOutDays;
+  final int workedMinutes;
+
+  EmployeeAttendanceSummary.fromJson(Map<String, dynamic> json)
+    : month = json['month'] as String,
+      scheduledDays = json['scheduled_days'] as int,
+      presentDays = json['present_days'] as int,
+      lateDays = json['late_days'] as int,
+      leaveDays = json['leave_days'] as int,
+      absentDays = json['absent_days'] as int,
+      missingClockOutDays = json['missing_clock_out_days'] as int,
+      workedMinutes = json['worked_minutes'] as int;
 }
 
 class EmployeeScheduleRepository {
   final Dio _dio;
 
   EmployeeScheduleRepository(this._dio);
+
+  /// Rekap satu bulan, `yyyy-MM`; tanpa [month] berarti bulan berjalan.
+  Future<EmployeeAttendanceSummary> summary(
+    String tenantId, {
+    String? month,
+  }) async {
+    final response = await _dio.get<Object?>(
+      '/attendance/me/summary',
+      queryParameters: {'month': ?month},
+      options: Options(headers: {'X-Tenant-ID': tenantId}),
+    );
+    final body = response.data;
+    final data = body is Map<String, dynamic> ? body['data'] : null;
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid attendance summary.');
+    }
+    return EmployeeAttendanceSummary.fromJson(data);
+  }
 
   /// Tanpa [from], server memulai dari hari ini di zona waktu perusahaan.
   Future<List<EmployeeScheduleDay>> days(

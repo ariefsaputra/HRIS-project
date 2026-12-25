@@ -77,8 +77,7 @@ class EmployeeLeaveOptions {
   }
 }
 
-/// Jumlah hari kalender termasuk hari pertama dan terakhir, sama seperti
-/// perhitungan saldo di server.
+/// Jumlah hari kalender termasuk hari pertama dan terakhir.
 int leaveCalendarDays(DateTime start, DateTime end) =>
     DateTime.utc(
       end.year,
@@ -103,6 +102,28 @@ class EmployeeLeaveRepository {
           .map(EmployeeLeaveBalance.fromJson)
           .toList(growable: false),
     );
+  }
+
+  /// Hari kerja yang akan memotong saldo menurut jadwal dan hari libur.
+  Future<int> chargedDays({
+    required String tenantId,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final response = await _dio.get<Object?>(
+      '/leave/me/day-count',
+      queryParameters: {
+        'start_date': _apiDate(startDate),
+        'end_date': _apiDate(endDate),
+      },
+      options: _tenant(tenantId),
+    );
+    final body = response.data;
+    final data = body is Map<String, dynamic> ? body['data'] : null;
+    if (data is! Map<String, dynamic> || data['charged_days'] is! int) {
+      throw const FormatException('Invalid leave day count.');
+    }
+    return data['charged_days'] as int;
   }
 
   Future<SelfServiceRequestPage> list({

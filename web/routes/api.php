@@ -8,8 +8,10 @@ use App\Http\Controllers\Api\V1\AttendancePhotoController;
 use App\Http\Controllers\Api\V1\AttendancePolicyController;
 use App\Http\Controllers\Api\V1\AttendanceReportController;
 use App\Http\Controllers\Api\V1\AttendanceShiftController;
+use App\Http\Controllers\Api\V1\AttendanceSummaryController;
 use App\Http\Controllers\Api\V1\AttendanceWorkScheduleController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompanyHolidayController;
 use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -109,6 +111,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::post('/overtime/requests', [OvertimeController::class, 'store']);
         Route::post('/overtime/requests/{overtime}/decision', [OvertimeController::class, 'decide']);
         Route::post('/overtime/requests/{overtime}/cancel', [OvertimeController::class, 'cancel']);
+        Route::post('/company-holidays', [CompanyHolidayController::class, 'store']);
+        Route::delete('/company-holidays/{holiday}', [CompanyHolidayController::class, 'destroy'])->whereUuid('holiday');
         Route::get('/leave/types', [LeaveTypeController::class, 'index']);
         Route::post('/leave/types', [LeaveTypeController::class, 'store']);
         Route::get('/leave/types/{leaveType}', [LeaveTypeController::class, 'show']);
@@ -198,6 +202,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
         Route::get('/departments', [DepartmentController::class, 'index']);
         Route::get('/positions', [PositionController::class, 'index']);
         Route::get('/attendance/records', [AttendanceReportController::class, 'index']);
+        Route::get('/attendance/summary', [AttendanceSummaryController::class, 'index']);
+        Route::get('/company-holidays', [CompanyHolidayController::class, 'index']);
         Route::get('/attendance/records/{record}/corrections', [AttendanceCorrectionController::class, 'index']);
         Route::get('/attendance/correction-requests', [AttendanceCorrectionRequestController::class, 'index']);
         Route::get('/leave/requests', [LeaveApprovalController::class, 'index']);
@@ -263,6 +269,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::post('/overtime/me/requests/{overtime}/cancel', [EmployeeOvertimeController::class, 'cancel']);
         Route::get('/leave/me/types', [LeaveTypeController::class, 'activeForEmployee']);
         Route::get('/leave/me/balances', [LeaveBalanceController::class, 'mine']);
+        Route::get('/leave/me/day-count', [LeaveBalanceController::class, 'dayCount']);
         Route::get('/leave/me/requests', [EmployeeLeaveRequestController::class, 'index']);
         Route::post('/leave/me/requests', [EmployeeLeaveRequestController::class, 'store']);
         Route::get('/leave/me/requests/{leaveRequest}', [EmployeeLeaveRequestController::class, 'show']);
@@ -276,6 +283,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::post('/attendance/me/records/{record}/correction-requests', [AttendanceCorrectionRequestController::class, 'store'])->whereUuid('record');
         Route::get('/attendance/me/correction-requests', [AttendanceCorrectionRequestController::class, 'mine']);
         Route::post('/attendance/me/correction-requests/{correctionRequest}/cancel', [AttendanceCorrectionRequestController::class, 'cancel'])->whereUuid('correctionRequest');
+        Route::get('/attendance/me/summary', [AttendanceSummaryController::class, 'mine']);
         Route::get('/attendance/me/schedule', [EmployeeAttendanceController::class, 'schedule']);
         Route::get('/me/contracts', [EmployeeOwnFilesController::class, 'contracts']);
         Route::get('/me/documents', [EmployeeOwnFilesController::class, 'documents']);

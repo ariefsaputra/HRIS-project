@@ -12,13 +12,13 @@ info:
     invitation/account-linking operations are implemented. Schedule and shift
     management and the Attendance Engine employee clocking slice are
     implemented. Effective-dated tenant attendance defaults and their fallback
-    are implemented. Optional manually allocated leave balances are supported.
+    are implemented. Leave balances are optional and can be manual or yearly.
     Overtime records planned intervals only; attendance verification and payroll
     integration is not implemented. Minimal payroll produces individual monthly
     payslips from salary history, confirmed workdays and manual components; it is
-    not full or statutory payroll. Accrual, carryover, holidays, attendance
-    integration, absence recaps, and employee correction requests
-    are not implemented.
+    not full or statutory payroll. Company holidays, yearly leave allocation with
+    carryover, absence summaries, and employee correction requests are
+    implemented; none of them changes payroll.
     Owner and HR summary reports cover active employees, recorded attendance, leave requests, and published
     payslips. Operational notifications provide an API inbox and generic email.
 servers:
@@ -613,6 +613,75 @@ paths:
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
         '409': { $ref: '#/components/responses/LeaveDomainError' }
+  /api/v1/company-holidays:
+    get:
+      operationId: listCompanyHolidays
+      tags: [Organization]
+      summary: List company holidays of one year as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CompanyHoliday' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: saveCompanyHolidays
+      tags: [Organization]
+      summary: Add holidays, renaming dates that already have one, as an owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyHolidaysInput' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CompanyHoliday' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/company-holidays/{holiday}:
+    delete:
+      operationId: deleteCompanyHoliday
+      tags: [Organization]
+      summary: Delete a company holiday as an owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: holiday
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/company-profile:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -2459,6 +2528,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/leave/me/day-count:
+    get:
+      operationId: countMyLeaveDays
+      tags: [Leave Management]
+      summary: Count the days a leave range would take from a balance
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: start_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: end_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/LeaveDayCount' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/leave/me/balances:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -2493,7 +2592,7 @@ paths:
       operationId: createMyLeaveRequest
       tags: [Leave Management]
       summary: Submit a full-day leave date range for approval
-      description: Employee and tenant identity are derived from authenticated membership. Balance-tracked requests reserve all calendar days and may not cross calendar years.
+      description: Employee and tenant identity are derived from authenticated membership. Balance-tracked requests reserve the employee's working days, excluding holidays, and may not cross calendar years.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -2858,7 +2957,7 @@ paths:
       summary: List the authenticated employee's shifts by local work date
       description: >-
         Covers 14 days starting today in the company time zone by default, and
-        at most 31 days. Company holidays are not marked.
+        at most 31 days. Holidays are named but do not change status.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/TenantContext'
@@ -2951,6 +3050,69 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/summary:
+    get:
+      operationId: listAttendanceSummaries
+      tags: [Attendance Reports]
+      summary: Count presence, leave, and absence per active employee as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date, description: At most 93 calendar days. }
+        - name: employee_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 255 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AttendanceSummary' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/summary:
+    get:
+      operationId: showMyAttendanceSummary
+      tags: [Employee Attendance]
+      summary: Count the authenticated employee's attendance for one month
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: month
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', description: Defaults to the current month. }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AttendanceSummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/attendance/records:
@@ -3877,6 +4039,7 @@ components:
         timezone: { type: [string, 'null'] }
         schedule: { type: [string, 'null'] }
         work_location: { type: [string, 'null'] }
+        holiday: { type: [string, 'null'], description: Name of a company holiday on this date. }
         shift:
           type: [object, 'null']
           properties:
@@ -4688,6 +4851,49 @@ components:
             type: array
             items:
               type: string
+    CompanyHoliday:
+      type: object
+      required: [id, date, name]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        name: { type: string }
+    CompanyHolidaysInput:
+      type: object
+      required: [holidays]
+      properties:
+        holidays:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [date, name]
+            properties:
+              date: { type: string, format: date }
+              name: { type: string, maxLength: 120 }
+    AttendanceSummary:
+      type: object
+      properties:
+        employee: { type: object, description: Only in the owner and HR list. }
+        month: { type: string, description: Only in the employee's own summary. }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        scheduled_days: { type: integer, description: Working days without holidays. }
+        holiday_days: { type: integer }
+        present_days: { type: integer }
+        late_days: { type: integer }
+        missing_clock_out_days: { type: integer }
+        leave_days: { type: integer }
+        absent_days: { type: integer }
+        absent_dates: { type: array, items: { type: string, format: date } }
+        worked_minutes: { type: integer }
+    LeaveDayCount:
+      type: object
+      required: [calendar_days, charged_days]
+      properties:
+        calendar_days: { type: integer }
+        charged_days: { type: integer }
     LeaveType:
       type: object
       additionalProperties: false
@@ -4699,6 +4905,9 @@ components:
         description: { type: [string, 'null'] }
         is_active: { type: boolean }
         tracks_balance: { type: boolean }
+        annual_allocation_days: { type: [integer, 'null'] }
+        min_service_months: { type: integer }
+        max_carryover_days: { type: integer }
         created_at: { type: [string, 'null'], format: date-time }
         updated_at: { type: [string, 'null'], format: date-time }
     LeaveTypeRequest:
@@ -4710,6 +4919,9 @@ components:
         description: { type: [string, 'null'], maxLength: 2000 }
         is_active: { type: boolean }
         tracks_balance: { type: boolean, default: false }
+        annual_allocation_days: { type: [integer, 'null'], minimum: 1, maximum: 366, description: Yearly automatic allocation; null keeps balances manual. }
+        min_service_months: { type: integer, minimum: 0, maximum: 120, default: 12 }
+        max_carryover_days: { type: integer, minimum: 0, maximum: 366, default: 0 }
     LeaveBalance:
       type: object
       additionalProperties: false
@@ -4723,6 +4935,7 @@ components:
         reserved_days: { type: integer, minimum: 0 }
         used_days: { type: integer, minimum: 0 }
         available_days: { type: integer, minimum: 0 }
+        carried_over_days: { type: integer, minimum: 0, description: Part of allocated_days carried from last year. }
         created_at: { type: [string, 'null'], format: date-time }
         updated_at: { type: [string, 'null'], format: date-time }
     LeaveTypeCreateRequest:

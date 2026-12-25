@@ -10,6 +10,7 @@ use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalEmployeeInvitationController;
 use App\Http\Controllers\PortalHrUserController;
 use App\Http\Controllers\PortalLeaveController;
+use App\Http\Controllers\PortalLeaveSettingsController;
 use App\Http\Controllers\PortalOvertimeController;
 use App\Http\Controllers\PortalWorkLocationController;
 use App\Http\Controllers\PrivateFileController;
@@ -42,6 +43,7 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             Route::delete('/{employee}', [PortalEmployeeController::class, 'destroy'])->whereUuid('employee')->name('portal.employees.destroy');
             Route::post('/{employee}/lokasi-tambahan', [PortalEmployeeController::class, 'assignAdditionalLocation'])->whereUuid('employee')->name('portal.employees.additional-location');
             Route::delete('/{employee}/lokasi-tambahan/{assignment}', [PortalEmployeeController::class, 'archiveAdditionalLocation'])->whereUuid('employee')->whereUuid('assignment')->name('portal.employees.additional-location.archive');
+            Route::put('/{employee}/saldo-cuti/{leaveType}/{year}', [PortalLeaveSettingsController::class, 'allocate'])->whereUuid(['employee', 'leaveType'])->whereNumber('year')->name('portal.employees.leave-balance');
             Route::post('/{employee}/akun/nonaktifkan', [PortalEmployeeInvitationController::class, 'suspend'])->whereUuid('employee')->name('portal.employees.account.suspend');
             Route::post('/{employee}/akun/aktifkan', [PortalEmployeeInvitationController::class, 'restore'])->whereUuid('employee')->name('portal.employees.account.restore');
             Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
@@ -71,6 +73,18 @@ Route::post('/portal/cuti/{tenant}/{leaveRequest}/keputusan', [PortalLeaveContro
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->whereUuid('leaveRequest')
     ->name('portal.leave.decide');
+Route::get('/portal/cuti/pengaturan', [PortalController::class, 'leaveSettings'])
+    ->middleware('auth')
+    ->name('portal.leave.settings');
+Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->prefix('/portal/cuti/pengaturan/{tenant}')
+    ->group(function (): void {
+        Route::post('/jenis', [PortalLeaveSettingsController::class, 'storeType'])->name('portal.leave.settings.types.store');
+        Route::patch('/jenis/{leaveType}', [PortalLeaveSettingsController::class, 'updateType'])->whereUuid('leaveType')->name('portal.leave.settings.types.update');
+        Route::put('/persetujuan', [PortalLeaveSettingsController::class, 'updateWorkflow'])->name('portal.leave.settings.workflow');
+        Route::post('/libur', [PortalLeaveSettingsController::class, 'storeHoliday'])->name('portal.leave.settings.holidays.store');
+        Route::delete('/libur/{holiday}', [PortalLeaveSettingsController::class, 'destroyHoliday'])->whereUuid('holiday')->name('portal.leave.settings.holidays.destroy');
+    });
 Route::get('/portal/lembur', [PortalController::class, 'overtime'])
     ->middleware('auth')
     ->name('portal.overtime');
