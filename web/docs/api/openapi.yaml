@@ -2111,6 +2111,87 @@ paths:
         '404': { $ref: '#/components/responses/HrNotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/employees/{employee}/additional-locations:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listEmployeeAdditionalLocations
+      tags: [Attendance Scheduling]
+      summary: List current and future additional attendance locations as an owner or HR
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AdditionalLocation' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: addEmployeeAdditionalLocation
+      tags: [Attendance Scheduling]
+      summary: Let an active employee also clock at another location, as an owner or HR
+      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_location_id, effective_from]
+              properties:
+                work_location_id: { type: string, format: uuid }
+                effective_from: { type: string, format: date }
+                effective_to: { type: [string, 'null'], format: date }
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AdditionalLocation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/employees/{employee}/additional-locations/{assignment}:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: assignment
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: removeEmployeeAdditionalLocation
+      tags: [Attendance Scheduling]
+      summary: End an additional location; refused while the employee is clocked in
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409': { description: 'The employee has an open attendance record (`OPEN_OCCURRENCE_EXISTS`).' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/attendance/employee-invitations:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -4888,6 +4969,16 @@ components:
         absent_days: { type: integer }
         absent_dates: { type: array, items: { type: string, format: date } }
         worked_minutes: { type: integer }
+    AdditionalLocation:
+      type: object
+      required: [id, employee_id, work_location_id, work_location_name, effective_from, effective_to]
+      properties:
+        id: { type: string, format: uuid }
+        employee_id: { type: string, format: uuid }
+        work_location_id: { type: string, format: uuid }
+        work_location_name: { type: string }
+        effective_from: { type: string, format: date }
+        effective_to: { type: [string, 'null'], format: date }
     LeaveDayCount:
       type: object
       required: [calendar_days, charged_days]

@@ -36,6 +36,8 @@ class _Adapter implements HttpClientAdapter {
   String firstName = 'Arief';
   String email = 'arief@example.test';
   final recordWaits = <String, Completer<void>>{};
+  final additionalLocations = <Map<String, Object?>>[];
+  bool openOccurrence = false;
 
   Map<String, Object?> get assignment => {
     'id': 'assignment',
@@ -115,6 +117,35 @@ class _Adapter implements HttpClientAdapter {
                 },
               ],
         'meta': {'current_page': page, 'last_page': emptySchedules ? 1 : 2},
+      }, 200);
+    }
+    if (path.startsWith('/attendance/employees/e1/additional-locations')) {
+      if (options.method == 'POST') {
+        final data = options.data as Map<String, Object?>;
+        additionalLocations.add({
+          'id': 'extra',
+          'work_location_name': 'Gudang',
+          'effective_from': data['effective_from'],
+          'effective_to': data['effective_to'],
+        });
+        return _json({'data': additionalLocations.last}, 201);
+      }
+      if (options.method == 'DELETE') {
+        if (openOccurrence) {
+          return _json({'code': 'OPEN_OCCURRENCE_EXISTS'}, 409);
+        }
+        additionalLocations.clear();
+        return ResponseBody.fromString('', 204);
+      }
+      return _json({'data': additionalLocations}, 200);
+    }
+    if (path == '/work-locations') {
+      return _json({
+        'data': [
+          {'id': 'w2', 'name': 'Gudang', 'geofence_radius_meters': 50},
+          {'id': 'w3', 'name': 'Tanpa radius', 'geofence_radius_meters': null},
+        ],
+        'meta': {'current_page': 1, 'last_page': 1},
       }, 200);
     }
     if (path == '/employees/e1/contracts' ||
@@ -203,6 +234,61 @@ Future<void> _openOthers(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('additional location is added and removed', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final adapter = _Adapter();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: EmployeeProfileScreen(
+          tenant: _tenant,
+          employeeId: 'e1',
+          repository: EmployeeProfileRepository(
+            Dio()..httpClientAdapter = adapter,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tambah Lokasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan lokasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih lokasi.'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Tanpa radius'), findsNothing);
+    await tester.tap(find.text('Gudang').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan lokasi'));
+    await tester.pumpAndSettle();
+
+    final post = adapter.requests.singleWhere((r) => r.method == 'POST');
+    expect(post.headers['X-Tenant-ID'], _tenant.id);
+    expect((post.data as Map)['work_location_id'], 'w2');
+    expect((post.data as Map)['effective_to'], isNull);
+    expect(find.text('Gudang'), findsOneWidget);
+    expect(find.textContaining('tanpa tanggal akhir'), findsOneWidget);
+
+    Future<void> remove() async {
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus').last);
+      await tester.pumpAndSettle();
+    }
+
+    adapter.openOccurrence = true;
+    await remove();
+    expect(find.textContaining('absensi berjalan'), findsOneWidget);
+    expect(find.text('Gudang'), findsOneWidget);
+    adapter.openOccurrence = false;
+    await remove();
+    expect(find.text('Gudang'), findsNothing);
+  });
+
   testWidgets('location tab shows the current server assignment', (
     tester,
   ) async {
@@ -230,12 +316,8 @@ void main() {
       findsOneWidget,
     );
     expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Tambah Lokasi'),
-          )
-          .onPressed,
-      isNull,
+      find.text('Karyawan hanya bisa absen di lokasi penugasannya.'),
+      findsOneWidget,
     );
     expect(
       adapter.requests

@@ -101,6 +101,19 @@ class EmployeeWorkLocation {
   });
 }
 
+class EmployeeAdditionalLocation {
+  final String id;
+  final String locationName;
+  final String from;
+  final String? to;
+
+  EmployeeAdditionalLocation.fromJson(Map<String, dynamic> data)
+    : id = _requiredString(data, 'id'),
+      locationName = _requiredString(data, 'work_location_name'),
+      from = _requiredString(data, 'effective_from'),
+      to = _optionalString(data, 'effective_to');
+}
+
 class EmployeeScheduleAssignment {
   final String? name;
   final String from;
@@ -169,6 +182,22 @@ String? _optionalString(Map<String, dynamic> data, String key) {
   return value as String?;
 }
 
+List<T> _parseList<T>(Object? body, T Function(Map<String, dynamic>) parse) {
+  final data = body is Map<String, dynamic> ? body['data'] : null;
+  if (data is! List) throw const FormatException('Invalid employee records.');
+  return data.map((item) {
+    if (item is! Map<String, dynamic>) {
+      throw const FormatException('Invalid employee record.');
+    }
+    return parse(item);
+  }).toList();
+}
+
+String _apiDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
 class EmployeeProfileRepository {
   final Dio _dio;
 
@@ -220,6 +249,76 @@ class EmployeeProfileRepository {
       radiusMeters: data['geofence_radius_meters'] as int?,
       isActive: data['is_active'] as bool,
     );
+  }
+
+  String _additionalLocationsPath(String employeeId) =>
+      '/attendance/employees/${Uri.encodeComponent(employeeId)}'
+      '/additional-locations';
+
+  Future<List<EmployeeAdditionalLocation>> additionalLocations(
+    String tenantId,
+    String employeeId,
+  ) async {
+    final response = await _dio.get<Object?>(
+      _additionalLocationsPath(employeeId),
+      options: _options(tenantId),
+    );
+    return _parseList(response.data, EmployeeAdditionalLocation.fromJson);
+  }
+
+  Future<void> addAdditionalLocation({
+    required String tenantId,
+    required String employeeId,
+    required String locationId,
+    required DateTime from,
+    DateTime? to,
+  }) async {
+    await _dio.post<Object?>(
+      _additionalLocationsPath(employeeId),
+      data: {
+        'work_location_id': locationId,
+        'effective_from': _apiDate(from),
+        'effective_to': to == null ? null : _apiDate(to),
+      },
+      options: _options(tenantId),
+    );
+  }
+
+  Future<void> removeAdditionalLocation(
+    String tenantId,
+    String employeeId,
+    String assignmentId,
+  ) => _dio.delete<Object?>(
+    '${_additionalLocationsPath(employeeId)}'
+    '/${Uri.encodeComponent(assignmentId)}',
+    options: _options(tenantId),
+  );
+
+  /// Lokasi aktif yang sudah punya radius, sehingga dapat dipakai absen.
+  Future<List<({String id, String name})>> clockableLocations(
+    String tenantId,
+  ) async {
+    final result = <({String id, String name})>[];
+    for (var page = 1, lastPage = 1; page <= lastPage; page++) {
+      final response = await _dio.get<Object?>(
+        '/work-locations',
+        queryParameters: {'is_active': '1', 'page': page, 'per_page': 100},
+        options: _options(tenantId),
+      );
+      final body = response.data;
+      final meta = body is Map<String, dynamic> ? body['meta'] : null;
+      final last = meta is Map<String, dynamic> ? meta['last_page'] : null;
+      if (last is! int) throw const FormatException('Invalid location page.');
+      lastPage = last;
+      for (final item in _parseList(body, (data) => data)) {
+        if (item['geofence_radius_meters'] == null) continue;
+        result.add((
+          id: _requiredString(item, 'id'),
+          name: _requiredString(item, 'name'),
+        ));
+      }
+    }
+    return result;
   }
 
   Future<EmployeeSchedulePage> schedules(
@@ -278,15 +377,7 @@ class EmployeeProfileRepository {
       '/employees/${Uri.encodeComponent(employeeId)}/$path',
       options: _options(tenantId),
     );
-    final body = response.data;
-    final data = body is Map<String, dynamic> ? body['data'] : null;
-    if (data is! List) throw const FormatException('Invalid employee records.');
-    return data.map((item) {
-      if (item is! Map<String, dynamic>) {
-        throw const FormatException('Invalid employee record.');
-      }
-      return parse(item);
-    }).toList();
+    return _parseList(response.data, parse);
   }
 
   Future<List<EmployeeContract>> contracts(

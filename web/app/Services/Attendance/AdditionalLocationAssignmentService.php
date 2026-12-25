@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
 use App\Models\WorkLocation;
 use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -33,6 +34,28 @@ class AdditionalLocationAssignmentService
         }
 
         return $query->exists();
+    }
+
+    /**
+     * Current and future assignments; archived and ended ones are left out.
+     *
+     * @return Collection<int, EmployeeAttendanceLocationAssignment>
+     */
+    public function list(string $employeeId): Collection
+    {
+        $employee = Employee::query()->where('tenant_id', $this->tenantContext->current()->id)->findOrFail($employeeId);
+
+        return EmployeeAttendanceLocationAssignment::query()
+            ->where('tenant_id', $employee->tenant_id)
+            ->where('employee_id', $employee->id)
+            ->whereNull('archived_at')
+            ->with('workLocation.attendanceSettings')
+            ->orderBy('effective_from')->orderBy('id')->get()
+            ->filter(function (EmployeeAttendanceLocationAssignment $assignment): bool {
+                $today = Carbon::now($assignment->workLocation->attendanceSettings?->timezone ?? 'UTC')->toDateString();
+
+                return $assignment->effective_to === null || $assignment->effective_to->toDateString() >= $today;
+            })->values();
     }
 
     /** @param array{work_location_id: string, effective_from: string, effective_to?: ?string} $attributes */

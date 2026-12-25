@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdditionalLocationAssignmentServiceTest extends TestCase
@@ -107,6 +108,37 @@ class AdditionalLocationAssignmentServiceTest extends TestCase
         $scheduling->saveLocationSettings($location->id, ['timezone' => 'Asia/Jayapura']);
         $this->assertSame(200, (int) $location->fresh()->geofence_radius_meters);
         $this->assertSame('Asia/Jayapura', $location->fresh()->attendanceSettings->timezone);
+    }
+
+    public function test_api_lists_adds_and_removes_locations_within_the_tenant(): void
+    {
+        [, $employee, $location, $actor] = $this->fixture();
+        $url = "/api/v1/attendance/employees/{$employee->id}/additional-locations";
+        $body = ['work_location_id' => $location->id, 'effective_from' => '2026-12-03', 'effective_to' => '2026-12-05'];
+        Sanctum::actingAs($actor);
+        $this->withHeader('X-Tenant-ID', $employee->tenant_id);
+
+        $id = $this->postJson($url, $body)->assertCreated()
+            ->assertJsonPath('data.work_location_name', $location->name)
+            ->assertJsonPath('data.effective_to', '2026-12-05')->json('data.id');
+        $this->postJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('effective_from');
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')->assertHeader('Cache-Control', 'no-store, private');
+
+        $foreign = Employee::factory()->forTenant(Tenant::factory()->create())->create();
+        $this->getJson("/api/v1/attendance/employees/{$foreign->id}/additional-locations")->assertNotFound();
+
+        $this->deleteJson("{$url}/{$id}")->assertNoContent();
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+
+        $this->postJson($url, $body)->assertCreated();
+        Carbon::setTestNow('2026-12-06T18:30:00Z');
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+
+        $member = User::factory()->create();
+        $member->tenants()->attach($employee->tenant_id, ['role' => 'employee']);
+        Sanctum::actingAs($member);
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url, $body)->assertForbidden();
     }
 
     private function fixture(): array

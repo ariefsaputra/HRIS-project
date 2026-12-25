@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_list_repository.dart';
 import '../data/employee_profile_repository.dart';
+import 'employee_additional_locations.dart';
 import 'employee_edit_screen.dart';
 import 'employee_photo.dart';
 
@@ -792,38 +793,16 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Lokasi Penugasan',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text('Lokasi kerja pada penugasan HR saat ini.'),
-              ],
-            ),
-            Tooltip(
-              message: 'Penambahan beberapa lokasi belum tersedia.',
-              child: FilledButton.icon(
-                onPressed: null,
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                icon: const Icon(AppIcons.add),
-                label: const Text('Tambah Lokasi'),
-              ),
-            ),
-          ],
+        const Text(
+          'Lokasi Penugasan',
+          style: TextStyle(
+            fontFamily: AppTypography.headingFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
         ),
+        const SizedBox(height: 4),
+        const Text('Lokasi kerja pada penugasan HR saat ini.'),
         const SizedBox(height: 14),
         if (_locationLoading)
           const Center(child: CircularProgressIndicator())
@@ -903,6 +882,13 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
         const Text(
           'Status menunjukkan status lokasi; kelayakan absensi ditentukan server.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 20),
+        EmployeeAdditionalLocations(
+          key: ValueKey('${widget.tenant.id}:${widget.employeeId}'),
+          tenantId: widget.tenant.id,
+          employeeId: widget.employeeId,
+          repository: widget.repository,
         ),
       ],
     );

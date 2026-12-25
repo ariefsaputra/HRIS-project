@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\EmployeeAccountController;
+use App\Http\Controllers\Api\V1\EmployeeAdditionalLocationController;
 use App\Http\Controllers\Api\V1\EmployeeAssignmentController;
 use App\Http\Controllers\Api\V1\EmployeeAttendanceController;
 use App\Http\Controllers\Api\V1\EmployeeAttendanceLocationAssignmentController;
@@ -240,6 +241,10 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
         Route::get('/attendance/employees/{employee}/schedule-assignments', [EmployeeScheduleAssignmentController::class, 'index']);
         Route::post('/attendance/employees/{employee}/schedule-assignments', [EmployeeScheduleAssignmentController::class, 'store']);
         Route::post('/attendance/employees/{employee}/work-location-assignments', [EmployeeAttendanceLocationAssignmentController::class, 'store']);
+        Route::get('/attendance/employees/{employee}/additional-locations', [EmployeeAdditionalLocationController::class, 'index'])->whereUuid('employee');
+        Route::post('/attendance/employees/{employee}/additional-locations', [EmployeeAdditionalLocationController::class, 'store'])->whereUuid('employee');
+        Route::delete('/attendance/employees/{employee}/additional-locations/{assignment}', [EmployeeAdditionalLocationController::class, 'destroy'])
+            ->whereUuid(['employee', 'assignment']);
     });
 
 Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'throttle:hr-core'])
