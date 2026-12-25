@@ -17,7 +17,8 @@ leave, initial overtime, minimal payslips, reporting, and operational notificati
 
 | Group | Paths |
 |---|---|
-| Authentication | `/auth/register`, `/auth/login`, `/auth/email/verification-notification`, `/auth/logout`, `/auth/me` |
+| Authentication | `/auth/register`, `/auth/login`, `/auth/email/verification-notification`, `/auth/logout`, `/auth/me`, `/auth/password`, `/auth/password/forgot`, `/auth/password/reset` |
+| Accounts (owner) | `/hr-users`, `/hr-users/invitations`, `/employees/{employee}/account` with suspend and restore |
 | Tenant context | `/tenants`, `/tenants/current` |
 | Company profile | `/company-profile`, `/company-profile/logo` |
 | Organization | `/departments`, `/departments/{department}`, `/positions`, `/positions/{position}`, `/work-locations`, `/work-locations/{workLocation}` |

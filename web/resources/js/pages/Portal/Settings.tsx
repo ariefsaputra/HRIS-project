@@ -6,6 +6,7 @@ import { ShieldCheckIcon } from '@phosphor-icons/react/ShieldCheck';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import PortalLayout, { panelClass, PreviewNotice, type PortalPageProps } from '../../PortalLayout';
 import { PageHeading, StatusBadge } from '../../PortalPreview';
+import HrUsers, { type HrAccess } from './HrUsers';
 
 const WorkLocationForm = lazy(() => import('./WorkLocationForm'));
 
@@ -45,6 +46,7 @@ type Props = PortalPageProps & {
     defaultLocations: { id: string; name: string; timezone: string }[];
     defaultSchedules: { id: string; name: string; code: string }[];
     defaultUrl: string | null;
+    hrAccess: HrAccess | null;
     workLocationUrl: string | null;
     reverseGeocodeUrl: string | null;
     mapsPublicKey: string | null;
@@ -124,6 +126,7 @@ export default function Settings(props: Props) {
                 <div className={`${panelClass} mt-6`}><label className="block text-xs font-semibold text-[#52665a]">Perusahaan<select value={props.selectedTenantId ?? ''} onChange={(event) => changeTenant(event.target.value)} className="mt-1.5 w-full max-w-md rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#6b9b7c]"><option value="">Pilih perusahaan</option>{props.tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} ({tenant.role === 'owner' ? 'Owner' : 'HR'})</option>)}</select></label></div>
                 {props.workLocationUrl && props.reverseGeocodeUrl && <div className="mt-5"><button type="button" onClick={() => { setCreatingLocation(true); setLocationMessage(''); }} className="rounded-xl border border-[#dfe8df] bg-white px-4 py-2.5 text-xs font-semibold text-[#28744d]">Tambah lokasi kerja</button>{locationMessage && <p role="status" className="mt-3 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{locationMessage}</p>}</div>}
                 <AttendanceDefaults key={props.selectedTenantId ?? 'none'} props={props} />
+                {props.hrAccess && <HrUsers key={`hr-${props.selectedTenantId}`} access={props.hrAccess} />}
                 <PreviewNotice>Bagian contoh di bawah ini bukan konfigurasi aktif dan belum dapat diubah.</PreviewNotice>
                 <div className="mt-5 grid gap-4 xl:grid-cols-2">{groups.map(({ title, description, icon: Icon, fields }) => <section key={title} className={panelClass}>
                     <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf7ed] text-[#40835b]"><Icon size={22} /></span><div className="min-w-0 flex-1"><h2 className="font-heading text-base font-bold tracking-[-0.03em]">{title}</h2><p className="mt-1 text-xs leading-5 text-[#9aa79e]">{description}</p></div><StatusBadge tone="neutral">Contoh</StatusBadge></div>

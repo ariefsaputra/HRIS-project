@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SuspendEmployeeAccountRequest;
 use App\Models\EmployeeInvitation;
 use App\Models\User;
+use App\Services\Authentication\AccountManagementException;
 use App\Services\Authentication\EmployeeInvitationException;
 use App\Services\Authentication\EmployeeInvitationService;
+use App\Services\Authentication\EmployeeUserLinkService;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -50,8 +53,22 @@ class PortalEmployeeInvitationController extends Controller
         ));
     }
 
+    public function suspend(SuspendEmployeeAccountRequest $request, EmployeeUserLinkService $links, string $tenant, string $employee): RedirectResponse
+    {
+        return $this->run($tenant, $employee, fn () => $links->suspend(
+            $this->tenantContext->current(), $employee, $this->actor($request), $request->validated('reason'),
+        ));
+    }
+
+    public function restore(Request $request, EmployeeUserLinkService $links, string $tenant, string $employee): RedirectResponse
+    {
+        return $this->run($tenant, $employee, fn () => $links->restore(
+            $this->tenantContext->current(), $employee, $this->actor($request),
+        ));
+    }
+
     /**
-     * @param  Closure(): EmployeeInvitation  $action
+     * @param  Closure(): mixed  $action
      */
     private function run(string $tenant, string $employee, Closure $action): RedirectResponse
     {
@@ -61,6 +78,9 @@ class PortalEmployeeInvitationController extends Controller
             abort_if($exception->httpStatus === 404, 404);
 
             throw ValidationException::withMessages(['invitation' => $this->message($exception)])
+                ->redirectTo(route('portal.employees.profile', [$tenant, $employee]));
+        } catch (AccountManagementException) {
+            throw ValidationException::withMessages(['account' => 'Status akun sudah berubah. Periksa status terbaru di bawah.'])
                 ->redirectTo(route('portal.employees.profile', [$tenant, $employee]));
         }
 

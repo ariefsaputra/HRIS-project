@@ -4,7 +4,13 @@ import 'package:absensi/core/theme/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../auth/models/user_model.dart';
+import '../../auth/presentation/change_password_screen.dart';
 import '../../tenant/models/tenant_model.dart';
+
+void openChangePassword(BuildContext context) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(builder: (_) => const ChangePasswordScreen()),
+);
 
 class EmployeeAccountScreen extends StatelessWidget {
   final UserModel user;
@@ -120,28 +126,29 @@ class EmployeeAccountScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _AccountCard(
+                      _AccountCard(
                         child: Column(
                           children: [
-                            _AccountMenuItem(
+                            const _AccountMenuItem(
                               icon: AppIcons.personOutlineRounded,
                               title: 'Profil Saya',
                               subtitle: 'Data pribadi dan kontak',
                             ),
-                            _AccountDivider(),
+                            const _AccountDivider(),
                             _AccountMenuItem(
                               icon: AppIcons.lockOutlineRounded,
                               title: 'Ubah Kata Sandi',
                               subtitle: 'Perbarui kata sandi akun',
+                              onTap: () => openChangePassword(context),
                             ),
-                            _AccountDivider(),
-                            _AccountMenuItem(
+                            const _AccountDivider(),
+                            const _AccountMenuItem(
                               icon: AppIcons.notificationsNoneRounded,
                               title: 'Notifikasi',
                               subtitle: 'Atur notifikasi aplikasi',
                             ),
-                            _AccountDivider(),
-                            _AccountMenuItem(
+                            const _AccountDivider(),
+                            const _AccountMenuItem(
                               icon: AppIcons.settingsOutlined,
                               title: 'Pengaturan',
                               subtitle: 'Preferensi aplikasi',
@@ -159,7 +166,7 @@ class EmployeeAccountScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Menu akun belum tersedia.',
+                        'Menu yang redup belum tersedia.',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -216,7 +223,7 @@ class _AccountCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -225,17 +232,20 @@ class _AccountMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   const _AccountMenuItem({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      enabled: false,
+      enabled: onTap != null,
+      onTap: onTap,
       contentPadding: EdgeInsets.zero,
       leading: Container(
         width: 48,

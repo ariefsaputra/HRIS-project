@@ -10,7 +10,7 @@ import { SparkleIcon } from '@phosphor-icons/react/Sparkle';
 import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree';
 import { useState, type FormEvent } from 'react';
 
-export default function Login({ loginUrl }: { loginUrl: string }) {
+export default function Login({ loginUrl, forgotPasswordUrl }: { loginUrl: string; forgotPasswordUrl: string }) {
     const [showPassword, setShowPassword] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
@@ -69,10 +69,13 @@ export default function Login({ loginUrl }: { loginUrl: string }) {
                                 </div>
                                 {errors.password && <p id="password-error" role="alert" className="mt-2 text-sm text-red-700">{errors.password}</p>}
                             </div>
-                            <label className="flex cursor-pointer items-center gap-3 text-sm text-[#607267]">
-                                <input type="checkbox" name="remember" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="h-4 w-4 rounded border-[#bac8be] text-[#174e40] focus:ring-[#174e40]" />
-                                Ingat saya
-                            </label>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <label className="flex cursor-pointer items-center gap-3 text-sm text-[#607267]">
+                                    <input type="checkbox" name="remember" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="h-4 w-4 rounded border-[#bac8be] text-[#174e40] focus:ring-[#174e40]" />
+                                    Ingat saya
+                                </label>
+                                <a href={forgotPasswordUrl} className="text-sm font-semibold text-[#28744d] hover:underline">Lupa kata sandi?</a>
+                            </div>
                             <button type="submit" disabled={processing} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#174e40] text-sm font-semibold text-white transition hover:bg-[#103d32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174e40] disabled:cursor-wait disabled:opacity-70">{processing ? 'Sedang masuk...' : 'Masuk ke portal'} <ArrowRightIcon size={17} /></button>
                         </form>
                         <div className="mt-8 flex items-start gap-3 rounded-xl border border-[#e4ebe1] bg-[#f0f5ed] p-4 text-xs leading-5 text-[#6e8272]"><LockKeyIcon size={18} className="mt-0.5 shrink-0 text-[#6c9273]" /><p>Portal ini khusus untuk administrator. Gunakan akun yang telah terverifikasi dan memiliki akses.</p></div>

@@ -7,6 +7,7 @@ import '../models/login_request.dart';
 import '../providers/auth_providers.dart';
 import '../providers/auth_state.dart';
 import '../../tenant/providers/tenant_providers.dart';
+import 'forgot_password_screen.dart';
 import 'widgets/login_header.dart';
 import 'widgets/login_form.dart';
 import 'widgets/login_footer.dart';
@@ -92,6 +93,13 @@ class LoginScreen extends ConsumerWidget {
                                   maxWidth: 480,
                                 ),
                                 child: LoginForm(
+                                  onForgotPassword: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const ForgotPasswordScreen(),
+                                    ),
+                                  ),
                                   onLogin: (email, password, rememberMe) =>
                                       _handleLogin(
                                         ref,

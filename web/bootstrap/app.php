@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureTenantOwner;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveTenantContext;
 use App\Services\Attendance\AttendanceCommandException;
+use App\Services\Authentication\AccountManagementException;
 use App\Services\Authentication\EmployeeInvitationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -36,6 +37,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (AccountManagementException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'code' => $exception->errorCode,
+            ], $exception->httpStatus);
+        });
+
         $exceptions->render(function (OvertimeException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

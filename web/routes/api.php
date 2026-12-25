@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
+use App\Http\Controllers\Api\V1\EmployeeAccountController;
 use App\Http\Controllers\Api\V1\EmployeeAssignmentController;
 use App\Http\Controllers\Api\V1\EmployeeAttendanceController;
 use App\Http\Controllers\Api\V1\EmployeeAttendanceLocationAssignmentController;
@@ -28,12 +29,14 @@ use App\Http\Controllers\Api\V1\EmployeeScheduleAssignmentController;
 use App\Http\Controllers\Api\V1\EmployeeSelfServiceController;
 use App\Http\Controllers\Api\V1\EmployeeUserLinkController;
 use App\Http\Controllers\Api\V1\EmploymentContractController;
+use App\Http\Controllers\Api\V1\HrUserController;
 use App\Http\Controllers\Api\V1\LeaveApprovalController;
 use App\Http\Controllers\Api\V1\LeaveApprovalWorkflowController;
 use App\Http\Controllers\Api\V1\LeaveBalanceController;
 use App\Http\Controllers\Api\V1\LeaveTypeController;
 use App\Http\Controllers\Api\V1\OperationalNotificationController;
 use App\Http\Controllers\Api\V1\OvertimeController;
+use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PayrollWorkdayVersionController;
 use App\Http\Controllers\Api\V1\PayslipController;
 use App\Http\Controllers\Api\V1\PositionController;
@@ -54,7 +57,11 @@ Route::post(
     [EmployeeInvitationRegistrationController::class, 'register'],
 )->middleware('throttle:employee-invitation-register');
 
+Route::post('/auth/password/forgot', [PasswordController::class, 'forgot'])->middleware('throttle:password-forgot');
+Route::post('/auth/password/reset', [PasswordController::class, 'reset'])->middleware('throttle:password-reset');
+
 Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
+    Route::put('/auth/password', [PasswordController::class, 'change'])->middleware('throttle:password-change');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post(
@@ -74,6 +81,18 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified'])->group(functio
 Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tenant.owner', 'throttle:hr-core'])
     ->group(function (): void {
         Route::get('/notifications/delivery-issues', [OperationalNotificationController::class, 'deliveryIssues']);
+        Route::get('/hr-users', [HrUserController::class, 'index']);
+        Route::post('/hr-users/{user}/revoke', [HrUserController::class, 'revoke'])->whereNumber('user');
+        Route::get('/hr-users/invitations', [HrUserController::class, 'invitations']);
+        Route::post('/hr-users/invitations', [HrUserController::class, 'invite'])
+            ->middleware('throttle:employee-invitations');
+        Route::post('/hr-users/invitations/{invitation}/resend', [HrUserController::class, 'resend'])
+            ->whereUuid('invitation')->middleware('throttle:employee-invitations');
+        Route::post('/hr-users/invitations/{invitation}/cancel', [HrUserController::class, 'cancel'])
+            ->whereUuid('invitation')->middleware('throttle:employee-invitations');
+        Route::get('/employees/{employee}/account', [EmployeeAccountController::class, 'show'])->whereUuid('employee');
+        Route::post('/employees/{employee}/account/suspend', [EmployeeAccountController::class, 'suspend'])->whereUuid('employee');
+        Route::post('/employees/{employee}/account/restore', [EmployeeAccountController::class, 'restore'])->whereUuid('employee');
         Route::post('/payroll/payslips', [PayslipController::class, 'store']);
         Route::get('/payroll/payslips/{payslip}', [PayslipController::class, 'show']);
         Route::put('/payroll/payslips/{payslip}', [PayslipController::class, 'update']);

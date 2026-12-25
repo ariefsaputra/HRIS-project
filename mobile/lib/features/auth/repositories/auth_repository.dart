@@ -25,6 +25,17 @@ class AuthRepository {
     return remoteDataSource.getMe();
   }
 
+  Future<void> requestPasswordReset(String email) =>
+      remoteDataSource.requestPasswordReset(email);
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => remoteDataSource.changePassword(
+    currentPassword: currentPassword,
+    newPassword: newPassword,
+  );
+
   Future<void> logout() async {
     try {
       await remoteDataSource.logout();
