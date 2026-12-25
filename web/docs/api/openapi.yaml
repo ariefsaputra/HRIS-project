@@ -2431,7 +2431,7 @@ paths:
       operationId: getMyAttendanceToday
       tags: [Employee Attendance]
       summary: Read the authenticated employee's current occurrence and clock eligibility
-      description: Read-only; the server resolves the employee, schedule, timezone, and work date.
+      description: Read-only; the server resolves the employee, schedule, timezone, and work date. `geofence` (latitude, longitude, radius_meters, max_accuracy_meters) is present only while the employee can clock in or out, and is null otherwise. It is a preview; the server validates every submitted location.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/TenantContext'

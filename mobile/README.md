@@ -43,11 +43,20 @@ The employee attendance screen reads the server's current attendance status
 and work date. Recorded clock-in/out times are shown on the dashboard and
 attendance screen in the device's timezone; the server's work date remains in
 the location timezone. When permitted by the server, employees can clock in or out
-with a camera selfie and a one-time GPS reading. A selfie is previewed before
+with a camera selfie and a GPS reading. A selfie is previewed before
 submission; the temporary camera file is removed after reading. Attendance
 history and its latest available photo per record are read from the selected
 tenant's API; photo access is authenticated. Correction requests and monthly
 recaps are not available.
+
+After the selfie, a location screen shows the employee's position, the work
+location area, the distance and the GPS accuracy before anything is sent. The
+area comes from `geofence` in `GET /attendance/me/today`; when it is missing
+(for example on an older server) the distance is not shown and the server
+decides. A location older than 60 seconds is read again before submission. The
+map uses the same `OVERPASS_BASE_URL` as the location form below and works on
+Android and iOS only; without it the text details and submission still work.
+Opening the map sends the viewed area and IP address to overpass.ch.
 
 When the server reports an outside-geofence location, the employee must enter
 a reason to submit a new clock command. The server records the actual GPS

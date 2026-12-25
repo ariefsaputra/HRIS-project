@@ -1,0 +1,274 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../attendance_admin/data/location_picker_services.dart';
+import '../../dashboard/data/employee_dashboard_repository.dart';
+import 'attendance_location_map.dart';
+
+class AttendanceLocationConfirmation {
+  final DeviceLocation location;
+  final String? outsideReason;
+
+  const AttendanceLocationConfirmation(this.location, this.outsideReason);
+}
+
+/// Menampilkan posisi karyawan sebelum absensi dikirim.
+class AttendanceLocationScreen extends StatefulWidget {
+  final DeviceLocationService locationService;
+  final AttendanceGeofence? geofence;
+  final String title;
+
+  /// Server menolak lokasi yang terlalu lama (bawaan 120 detik), jadi posisi
+  /// yang lebih tua dari ini diambil ulang sebelum dikirim.
+  final Duration maxAge;
+
+  const AttendanceLocationScreen({
+    super.key,
+    required this.locationService,
+    required this.geofence,
+    required this.title,
+    this.maxAge = const Duration(seconds: 60),
+  });
+
+  @override
+  State<AttendanceLocationScreen> createState() =>
+      _AttendanceLocationScreenState();
+}
+
+class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+  final _styleUrl = OverpassPlaceService().mapStyleUrl;
+  DeviceLocation? _location;
+  Stopwatch? _age;
+  String? _message;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _locate();
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _locate() async {
+    setState(() {
+      _locating = true;
+      _message = null;
+    });
+    DeviceLocation? location;
+    String? message;
+    try {
+      location = await widget.locationService.currentLocation();
+    } on LocationPickerException catch (error) {
+      message = error.message;
+    }
+    if (!mounted) return false;
+    setState(() {
+      _locating = false;
+      _message = message;
+      if (location != null) {
+        _location = location;
+        _age = Stopwatch()..start();
+      }
+    });
+    return location != null;
+  }
+
+  bool _isOutside(DeviceLocation location) =>
+      widget.geofence?.contains(location.point) == false;
+
+  /// Alasan posisi ini pasti ditolak server, atau null bila bisa dikirim.
+  String? _accuracyProblem(DeviceLocation location) {
+    final accuracy = location.accuracy;
+    if (accuracy == null || accuracy <= 0) {
+      return 'Akurasi GPS tidak tersedia. Perbarui lokasi.';
+    }
+    final limit = widget.geofence?.maxAccuracyMeters;
+    if (limit != null && accuracy > limit) {
+      return 'Akurasi GPS belum cukup (batas ${limit.round()} m). Pindah ke '
+          'area terbuka, lalu perbarui lokasi.';
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final previous = _location;
+    if (_locating || previous == null) return;
+    if (_formKey.currentState?.validate() == false) return;
+    if (_age!.elapsed >= widget.maxAge) {
+      if (!await _locate() || !mounted) return;
+      final current = _location!;
+      if (_accuracyProblem(current) != null) return;
+      if (_isOutside(current) != _isOutside(previous)) {
+        setState(
+          () => _message =
+              'Posisi Anda berubah. Periksa kembali sebelum '
+              'mengirim.',
+        );
+        return;
+      }
+    }
+    final location = _location!;
+    Navigator.of(context).pop(
+      AttendanceLocationConfirmation(
+        location,
+        _isOutside(location) ? _reason.text.trim() : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final location = _location;
+    final problem = location == null ? null : _accuracyProblem(location);
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: Text(widget.title)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (location != null) ...[
+                    AttendanceLocationMap(
+                      styleUrl: _styleUrl,
+                      point: location.point,
+                      geofence: widget.geofence,
+                    ),
+                    const SizedBox(height: 16),
+                    _LocationSummary(
+                      location: location,
+                      geofence: widget.geofence,
+                    ),
+                  ],
+                  if (_locating) ...[
+                    const SizedBox(height: 16),
+                    const Center(child: CircularProgressIndicator()),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Mengambil lokasi GPS...',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if ((_message ?? problem) != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      (_message ?? problem)!,
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ],
+                  if (location != null && _isOutside(location)) ...[
+                    const SizedBox(height: 16),
+                    Form(
+                      key: _formKey,
+                      child: TextFormField(
+                        controller: _reason,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 1000,
+                        decoration: const InputDecoration(
+                          labelText: 'Alasan absensi di luar area',
+                          alignLabelWithHint: true,
+                        ),
+                        validator: (value) => (value ?? '').trim().isEmpty
+                            ? 'Alasan wajib diisi.'
+                            : null,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _locating ? null : _locate,
+                    icon: const Icon(AppIcons.gpsFixed),
+                    label: const Text('Perbarui lokasi'),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: location == null || _locating || problem != null
+                        ? null
+                        : _submit,
+                    child: const Text('Kirim absensi'),
+                  ),
+                  if (_styleUrl != null) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Peta dimuat dari Overpass. Area peta yang terlihat dan '
+                      'alamat IP perangkat dikirim ke layanan tersebut.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationSummary extends StatelessWidget {
+  final DeviceLocation location;
+  final AttendanceGeofence? geofence;
+
+  const _LocationSummary({required this.location, required this.geofence});
+
+  @override
+  Widget build(BuildContext context) {
+    final area = geofence;
+    final outside = area != null && !area.contains(location.point);
+    final accuracy = location.accuracy;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            area == null
+                ? 'Area kantor tidak tersedia'
+                : outside
+                ? 'Anda di luar area absensi'
+                : 'Anda di dalam area absensi',
+            style: TextStyle(
+              color: outside ? AppColors.error : AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            area == null
+                ? 'Server akan memeriksa lokasi Anda saat absensi dikirim.'
+                : 'Jarak ke titik kantor: '
+                      '${formatDistance(area.distanceTo(location.point))} '
+                      '(radius ${formatDistance(area.radiusMeters)})',
+          ),
+          if (accuracy != null && accuracy > 0)
+            Text('Akurasi GPS: ±${accuracy.ceil()} m'),
+        ],
+      ),
+    );
+  }
+}
+
+String formatDistance(double meters) => meters < 1000
+    ? '${meters.round()} m'
+    : '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
