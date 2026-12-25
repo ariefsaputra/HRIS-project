@@ -105,6 +105,25 @@ class AnnouncementTest extends TestCase
         $this->assertSame(0, DB::table('jobs')->where('payload', 'like', '%'.class_basename(SendOperationalNotificationEmail::class).'%')->count());
     }
 
+    public function test_the_upcoming_filter_returns_events_that_have_not_started(): void
+    {
+        $soon = $this->api($this->hr)->postJson('/api/v1/announcements', $this->message(['starts_at' => '2027-01-04T10:00']))->json('data.id');
+        $later = $this->api($this->hr)->postJson('/api/v1/announcements', $this->message(['remind_minutes_before' => 60]))->json('data.id');
+        $this->api($this->hr)->postJson('/api/v1/announcements', $this->message(['type' => 'announcement', 'starts_at' => null]))->assertCreated();
+        $this->api($this->hr)->postJson("/api/v1/announcements/{$later}/cancel")->assertOk();
+
+        $this->api($this->ayuUser)->getJson('/api/v1/me/announcements')->assertJsonCount(3, 'data');
+        $upcoming = $this->api($this->ayuUser)->getJson('/api/v1/me/announcements?upcoming=1')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertEqualsCanonicalizing([$soon, $later], $upcoming->json('data.*.id'));
+        $this->api($this->budiUser)->getJson('/api/v1/me/announcements?upcoming=1')->assertJsonCount(0, 'data');
+
+        Carbon::setTestNow('2027-01-04 23:00:00');
+        $this->api($this->ayuUser)->getJson('/api/v1/me/announcements?upcoming=1')->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $later)
+            ->assertJsonPath('data.0.remind_at', '2027-01-05T01:00:00.000000Z');
+        $this->assertNotNull($this->api($this->ayuUser)->getJson('/api/v1/me/announcements?upcoming=1')->json('data.0.cancelled_at'));
+    }
+
     public function test_companies_and_employees_cannot_reach_each_others_messages(): void
     {
         [$otherTenant, $otherOwner] = $this->company();

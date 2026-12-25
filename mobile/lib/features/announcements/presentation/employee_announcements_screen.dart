@@ -13,10 +13,12 @@ import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../announcement_text.dart';
 import '../data/announcement_repository.dart';
+import '../data/calendar_sync.dart';
 
 class EmployeeAnnouncementsScreen extends StatefulWidget {
   final TenantModel tenant;
   final AnnouncementRepository repository;
+  final CalendarSync calendar;
 
   /// Membuka satu pesan; selesai saat karyawan kembali ke daftar.
   final Future<void> Function(String id) onOpen;
@@ -27,6 +29,7 @@ class EmployeeAnnouncementsScreen extends StatefulWidget {
     super.key,
     required this.tenant,
     required this.repository,
+    required this.calendar,
     required this.onOpen,
     this.appBar,
     this.bottomNavigationBar,
@@ -67,6 +70,10 @@ class _EmployeeAnnouncementsScreenState
       appBar: widget.appBar,
       bottomNavigationBar: widget.bottomNavigationBar,
       children: [
+        ListenableBuilder(
+          listenable: widget.calendar,
+          builder: (context, _) => _calendarNotice(widget.calendar),
+        ),
         FutureBuilder<AnnouncementPage>(
           future: _result,
           builder: (context, snapshot) {
@@ -104,6 +111,28 @@ class _EmployeeAnnouncementsScreenState
         ),
       ],
     );
+  }
+
+  Widget _calendarNotice(CalendarSync calendar) {
+    final notice = switch (calendar.status) {
+      CalendarStatus.synced => InlineNotice(
+        'Acara otomatis masuk ke Google Calendar ${calendar.account}.',
+      ),
+      CalendarStatus.denied => InlineNotice(
+        'Izinkan akses kalender agar acara otomatis masuk ke Google Calendar.',
+        action: TextButton(
+          onPressed: () => calendar.sync(ask: true),
+          child: const Text('Izinkan'),
+        ),
+      ),
+      CalendarStatus.noAccount => const InlineNotice(
+        'Tambahkan akun Google di ponsel ini dan aktifkan sinkronisasi '
+        'kalendernya agar acara otomatis masuk ke Google Calendar.',
+      ),
+      null => null,
+    };
+    if (notice == null) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(bottom: 14), child: notice);
   }
 
   Widget _card(Announcement item) => AppCard(

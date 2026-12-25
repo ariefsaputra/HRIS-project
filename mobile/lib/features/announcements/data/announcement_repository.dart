@@ -16,6 +16,10 @@ class Announcement {
   final String? senderName;
   final DateTime? startsAt;
   final DateTime? endsAt;
+  final DateTime? remindAt;
+
+  /// Zona waktu perusahaan, misalnya `Asia/Jakarta`.
+  final String? timezone;
   final DateTime createdAt;
   final bool isCancelled;
   final bool isRead;
@@ -29,6 +33,8 @@ class Announcement {
     required this.senderName,
     required this.startsAt,
     required this.endsAt,
+    required this.remindAt,
+    required this.timezone,
     required this.createdAt,
     required this.isCancelled,
     required this.isRead,
@@ -56,6 +62,8 @@ class Announcement {
       senderName: value['sender_name'] as String?,
       startsAt: time('starts_at'),
       endsAt: time('ends_at'),
+      remindAt: time('remind_at'),
+      timezone: value['timezone'] as String?,
       createdAt: time('created_at')!,
       isCancelled: value['cancelled_at'] != null,
       isRead: value['read_at'] != null,
@@ -80,10 +88,36 @@ class AnnouncementRepository {
 
   AnnouncementRepository(this._dio);
 
-  Future<AnnouncementPage> list(String tenantId, int page) async {
+  Future<AnnouncementPage> list(String tenantId, int page) =>
+      _page(tenantId, {'page': page, 'per_page': 15});
+
+  /// Semua acara yang belum mulai, termasuk yang dibatalkan.
+  Future<List<Announcement>> upcoming(String tenantId) async {
+    final now = DateTime.now();
+    final result = <Announcement>[];
+    for (var page = 1, last = 1; page <= last; page++) {
+      final response = await _page(tenantId, {
+        'page': page,
+        'per_page': 100,
+        'upcoming': 1,
+      });
+      last = response.lastPage;
+      result.addAll(
+        response.announcements.where(
+          (item) => item.startsAt?.isAfter(now) ?? false,
+        ),
+      );
+    }
+    return result;
+  }
+
+  Future<AnnouncementPage> _page(
+    String tenantId,
+    Map<String, int> query,
+  ) async {
     final response = await _dio.get<Object?>(
       '/me/announcements',
-      queryParameters: {'page': page, 'per_page': 15},
+      queryParameters: query,
       options: _tenant(tenantId),
     );
     final body = response.data;
@@ -91,7 +125,7 @@ class AnnouncementRepository {
     if (body is! Map<String, dynamic> ||
         body['data'] is! List ||
         meta is! Map<String, dynamic> ||
-        meta['current_page'] != page ||
+        meta['current_page'] != query['page'] ||
         meta['last_page'] is! int) {
       throw const FormatException('Invalid announcement list.');
     }
@@ -99,7 +133,7 @@ class AnnouncementRepository {
       announcements: (body['data'] as List)
           .map(Announcement.fromJson)
           .toList(growable: false),
-      page: page,
+      page: meta['current_page'] as int,
       lastPage: meta['last_page'] as int,
     );
   }

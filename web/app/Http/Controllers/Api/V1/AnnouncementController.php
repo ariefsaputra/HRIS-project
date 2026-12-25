@@ -58,10 +58,11 @@ class AnnouncementController extends Controller
 
     public function mine(Request $request): JsonResponse
     {
-        $page = $request->validate($this->pageRules());
+        $filters = $request->validate([...$this->pageRules(), 'upcoming' => ['sometimes', 'boolean']]);
 
         return $this->respond(EmployeeAnnouncementResource::collection($this->announcements->mine(
-            $this->tenantContext->current(), $this->user($request), (int) ($page['per_page'] ?? 20),
+            $this->tenantContext->current(), $this->user($request),
+            (bool) ($filters['upcoming'] ?? false), (int) ($filters['per_page'] ?? 20),
         )));
     }
 

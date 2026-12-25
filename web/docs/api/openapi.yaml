@@ -399,6 +399,10 @@ paths:
         - $ref: '#/components/parameters/TenantContext'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - name: upcoming
+          in: query
+          description: Only messages whose event has not started, including cancelled ones.
+          schema: { type: integer, enum: [0, 1], default: 0 }
       responses:
         '200':
           description: Success.
@@ -5439,6 +5443,7 @@ components:
         starts_at: { type: [string, 'null'], format: date-time }
         ends_at: { type: [string, 'null'], format: date-time }
         timezone: { type: string }
+        remind_at: { type: [string, 'null'], format: date-time }
         sender_name: { type: [string, 'null'] }
         cancelled_at: { type: [string, 'null'], format: date-time }
         created_at: { type: string, format: date-time }

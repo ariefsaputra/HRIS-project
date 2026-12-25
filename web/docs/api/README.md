@@ -473,8 +473,12 @@ start keeps it in the history and sends `announcement_cancelled`.
 
 `PATCH /me/announcements/{announcement}/read` returns the message, keeps the first
 read time, and marks its notifications read. Employees never see the audience,
-other recipients, or read counts. There are no push notifications and no Google
-Calendar integration.
+other recipients, or read counts. There are no push notifications.
+
+`GET /me/announcements?upcoming=1` returns only events that have not started,
+including cancelled ones. The Android app uses it to write events to the
+employee's Google Calendar on the phone, and to remove cancelled ones; see
+`mobile/README.md`. The server itself sends nothing to Google.
 
 ## Scope and reconciliation
 

@@ -4,6 +4,7 @@ import 'package:absensi/features/announcements/presentation/employee_announcemen
 import 'package:absensi/features/announcements/presentation/employee_announcements_screen.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,6 +97,84 @@ void main() {
     expect(find.byType(EmployeeAnnouncementScreen), findsOneWidget);
     expect(find.byType(EmployeeAnnouncementsScreen), findsNothing);
     expect(api.writes, contains('PATCH /notifications/n-1/read'));
+  });
+
+  testWidgets('events reach the phone calendar when the app opens', (
+    tester,
+  ) async {
+    const channel = MethodChannel('orvanta/calendar');
+    final calls = <Map<Object?, Object?>>[];
+    var answer = <String, Object?>{'status': 'denied'};
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.arguments as Map<Object?, Object?>);
+      return answer;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final start = DateTime.now().add(const Duration(days: 2));
+    final event = {
+      ..._announcement(),
+      'starts_at': start.toUtc().toIso8601String(),
+      'ends_at': null,
+      'remind_at': start
+          .subtract(const Duration(minutes: 30))
+          .toUtc()
+          .toIso8601String(),
+      'timezone': 'Asia/Jakarta',
+    };
+    final api = _api(event);
+    (api.responses['/me/announcements'] as Map)['data'] = [
+      event,
+      {..._announcement(timed: false), 'id': 'a-2'},
+      {...event, 'id': 'a-3', 'starts_at': '2020-01-01T00:00:00Z'},
+      {...event, 'id': 'a-4', 'cancelled_at': '2027-01-04T02:00:00Z'},
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: mainNavigation(
+          user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
+          tenant: _tenant,
+          api: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(calls.single['email'], 'ayu@example.test');
+    expect(calls.single['ask'], false);
+    final events = (calls.single['events'] as List).cast<Map>();
+    expect(events.map((item) => item['id']), ['a-1', 'a-4']);
+    expect(events.map((item) => item['cancelled']), [false, true]);
+    final sent = events.first;
+    expect(sent['start'], start.millisecondsSinceEpoch);
+    expect(sent['end'] - sent['start'], 60 * 60 * 1000);
+    expect(sent['start'] - sent['remind'], 30 * 60 * 1000);
+    expect(sent['timezone'], 'Asia/Jakarta');
+
+    await _tap(tester, find.text('Pengumuman'));
+    answer = {'status': 'synced', 'account': 'ayu@gmail.test'};
+    await _tap(tester, find.text('Izinkan'));
+    expect(calls.last['ask'], true);
+    expect(find.textContaining('Google Calendar ayu@gmail.test'), findsOne);
+
+    answer = {'status': 'no_account'};
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(3));
+    expect(find.textContaining('Tambahkan akun Google'), findsOne);
   });
 
   testWidgets('a cancelled message says so', (tester) async {

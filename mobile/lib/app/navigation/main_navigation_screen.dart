@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../features/announcements/data/announcement_repository.dart';
+import '../../features/announcements/data/calendar_sync.dart';
 import '../../features/announcements/presentation/employee_announcement_screen.dart';
 import '../../features/announcements/presentation/employee_announcements_screen.dart';
 import '../../features/auth/models/user_model.dart';
@@ -131,14 +132,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _historyRequestVersion = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late NotificationInbox _inbox;
+  late CalendarSync _calendar;
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _createInbox();
-    // Pesan dan pengingat baru terlihat begitu aplikasi dibuka lagi.
-    _lifecycle = AppLifecycleListener(onShow: () => _inbox.load());
+    _createCalendar();
+    // Pesan, pengingat, dan acara baru masuk begitu aplikasi dibuka lagi.
+    _lifecycle = AppLifecycleListener(
+      onShow: () {
+        _inbox.load();
+        _syncCalendar();
+      },
+    );
   }
 
   @override
@@ -149,12 +157,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _inbox.dispose();
       _createInbox();
     }
+    if (oldWidget.tenant.id != widget.tenant.id ||
+        oldWidget.user.email != widget.user.email ||
+        oldWidget.announcementRepository != widget.announcementRepository) {
+      _calendar.dispose();
+      _createCalendar();
+    }
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _inbox.dispose();
+    _calendar.dispose();
     super.dispose();
   }
 
@@ -164,6 +179,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       widget.tenant.id,
       onOpen: _openNotification,
     )..load();
+  }
+
+  void _createCalendar() {
+    _calendar = CalendarSync(
+      widget.announcementRepository,
+      widget.tenant.id,
+      widget.user.email,
+    );
+    _syncCalendar();
+  }
+
+  void _syncCalendar() {
+    if (widget.tenant.isEmployee) _calendar.sync();
   }
 
   void _openNotification(AppNotification notification) {
@@ -516,6 +544,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         builder: (routeContext) => EmployeeAnnouncementsScreen(
           tenant: widget.tenant,
           repository: widget.announcementRepository,
+          calendar: _calendar,
           onOpen: _openAnnouncement,
           appBar: _subpageAppBar(routeContext, 'Pengumuman'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),

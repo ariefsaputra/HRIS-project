@@ -76,7 +76,7 @@ function AnnouncementForm({ url, employees, timezone, reminderMinutes, onClose, 
             <label className={labelClass}>Ingatkan lagi<select disabled={!data.starts_at} value={data.remind_minutes_before} onChange={(event) => form.setData('remind_minutes_before', event.target.value)} className={`${inputClass} disabled:opacity-50`}><option value="">Tidak perlu</option>{reminderMinutes.map((minutes) => <option key={minutes} value={minutes}>{reminderLabel(minutes)}</option>)}</select></label>
             <label className={labelClass}>Lokasi atau tautan rapat<input maxLength={255} value={data.location} onChange={(event) => form.setData('location', event.target.value)} className={inputClass} /></label>
         </div>
-        <p className="mt-2 text-[11px] leading-5 text-[#8a9990]">Jam memakai zona waktu perusahaan, {timezone}.</p>
+        <p className="mt-2 text-[11px] leading-5 text-[#8a9990]">Jam memakai zona waktu perusahaan, {timezone}. Pesan yang punya waktu mulai otomatis masuk ke Google Calendar karyawan saat mereka membuka aplikasi di ponsel Android.</p>
         <fieldset className="mt-4"><legend className={labelClass}>Penerima</legend>
             <div className="mt-2 flex flex-wrap gap-5 text-xs text-[#52665a]">
                 <label className="flex items-center gap-2"><input type="radio" name="audience" checked={data.audience === 'all'} onChange={() => form.setData('audience', 'all')} className="accent-[#174e40]" />Semua karyawan aktif ({employees.length})</label>

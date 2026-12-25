@@ -12,6 +12,7 @@ use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -140,11 +141,14 @@ class AnnouncementService
     /**
      * @return LengthAwarePaginator<int, AnnouncementRecipient>
      */
-    public function mine(Tenant $tenant, User $user, int $perPage): LengthAwarePaginator
+    public function mine(Tenant $tenant, User $user, bool $upcoming, int $perPage): LengthAwarePaginator
     {
         return AnnouncementRecipient::query()
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $this->employeeId($tenant, $user))
+            ->when($upcoming, fn (Builder $query) => $query->whereHas(
+                'announcement', fn (Builder $announcement) => $announcement->where('starts_at', '>', now('UTC')),
+            ))
             ->with('announcement.createdBy')
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($perPage);
