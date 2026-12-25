@@ -89,6 +89,10 @@ On MySQL `REPEATABLE-READ`, the same-claimant replay checks for active membershi
 
 Implemented routes are owner-scoped invitation list/create/status/resend/cancel, invitation registration and acceptance, current employee profile/link status, owner-authorized account-link revocation, and schedule/location/shift management (documented in the attendance API spec). Link history list/detail and attendance occurrence, clock, recap, photo, and correction routes remain design-only. The canonical OpenAPI contract lists registered routes; this document's broader attendance design is not an implemented API promise.
 
+## Web activation page
+
+The emailed link opens `GET /employee-invitations/{invitation}` when `EMPLOYEE_INVITATION_URL` is empty (or set to `<APP_URL>/employee-invitations`). The page offers registration and, after email verification, activation. It calls the same services as the API, does not sign the employee in to the portal, and shows the same `410` page for unknown, expired, replaced and cancelled links. Activating with an unverified account requests at most one new verification email per five minutes.
+
 ## Tenant resolution exception
 
 The accept/register endpoints run before the invitee is a tenant member, so they cannot use the ordinary `ResolveTenantContext` membership middleware. Public registration has no tenant context and is scoped only by a valid invitation capability. Authenticated acceptance requires Sanctum and verified email, validates the capability first, and derives a one-operation tenant context from that exact invitation. It does not accept a client tenant ID as authority and cannot be used to call any general tenant endpoint. All other protected operations resolve `X-Tenant-ID` only through an active authenticated membership.

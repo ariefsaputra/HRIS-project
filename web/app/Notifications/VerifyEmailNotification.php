@@ -33,10 +33,11 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
         $url = app(EmailVerificationService::class)->verificationUrl($notifiable);
 
         return (new MailMessage)
-            ->subject('Verify your ORVANTA email address')
-            ->greeting('Verify your email address')
-            ->line('Confirm that you own this email address to activate access to your account.')
-            ->action('Verify email address', $url)
-            ->line('This link expires in 60 minutes and can only be used once.');
+            ->subject('Verifikasi email akun Orvanta')
+            ->greeting('Verifikasi email Anda')
+            ->line('Pastikan alamat email ini milik Anda agar akun Anda bisa dipakai.')
+            ->action('Verifikasi email', $url)
+            ->line('Tautan ini berlaku 60 menit dan hanya bisa dipakai sekali.')
+            ->salutation('Orvanta');
     }
 }
