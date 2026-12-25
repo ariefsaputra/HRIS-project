@@ -104,6 +104,25 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('password-forgot', function (Request $request): array {
+            $email = Str::lower(trim((string) $request->input('email')));
+            $emailKey = hash_hmac('sha256', $email, (string) config('app.key'));
+
+            return [
+                Limit::perMinute(10)->by('password-forgot-ip:'.$request->ip()),
+                Limit::perMinute(3)->by('password-forgot-email:'.$emailKey),
+                Limit::perHour(10)->by('password-forgot-email-hour:'.$emailKey),
+            ];
+        });
+
+        RateLimiter::for('password-reset', function (Request $request): Limit {
+            return Limit::perMinute(10)->by('password-reset-ip:'.$request->ip());
+        });
+
+        RateLimiter::for('password-change', function (Request $request): Limit {
+            return Limit::perMinute(5)->by('password-change-user:'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
+
         RateLimiter::for('email-verification-link', function (Request $request): Limit {
             return Limit::perMinute(10)->by('email-verification-ip:'.$request->ip());
         });

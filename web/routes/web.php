@@ -2,9 +2,12 @@
 
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\EmployeeActivationController;
+use App\Http\Controllers\HrInvitationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalEmployeeInvitationController;
+use App\Http\Controllers\PortalHrUserController;
 use App\Http\Controllers\PortalLeaveController;
 use App\Http\Controllers\PortalOvertimeController;
 use App\Http\Controllers\PortalWorkLocationController;
@@ -37,6 +40,8 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             Route::delete('/{employee}', [PortalEmployeeController::class, 'destroy'])->whereUuid('employee')->name('portal.employees.destroy');
             Route::post('/{employee}/lokasi-tambahan', [PortalEmployeeController::class, 'assignAdditionalLocation'])->whereUuid('employee')->name('portal.employees.additional-location');
             Route::delete('/{employee}/lokasi-tambahan/{assignment}', [PortalEmployeeController::class, 'archiveAdditionalLocation'])->whereUuid('employee')->whereUuid('assignment')->name('portal.employees.additional-location.archive');
+            Route::post('/{employee}/akun/nonaktifkan', [PortalEmployeeInvitationController::class, 'suspend'])->whereUuid('employee')->name('portal.employees.account.suspend');
+            Route::post('/{employee}/akun/aktifkan', [PortalEmployeeInvitationController::class, 'restore'])->whereUuid('employee')->name('portal.employees.account.restore');
             Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
                 Route::post('/{employee}/undangan', [PortalEmployeeInvitationController::class, 'store'])->name('portal.employees.invitations.store');
                 Route::post('/{employee}/undangan/{invitation}/kirim-ulang', [PortalEmployeeInvitationController::class, 'resend'])->name('portal.employees.invitations.resend');
@@ -82,6 +87,14 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner
         Route::post('/', [PortalWorkLocationController::class, 'store'])->middleware('throttle:hr-core')->name('portal.settings.work-location.store');
         Route::post('/alamat', [PortalWorkLocationController::class, 'reverseGeocode'])->middleware('throttle:30,1')->name('portal.settings.work-location.reverse');
     });
+Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:employee-invitations'])
+    ->prefix('/portal/pengaturan/{tenant}/pengguna-hr')
+    ->group(function (): void {
+        Route::post('/', [PortalHrUserController::class, 'invite'])->name('portal.settings.hr-users.invite');
+        Route::post('/undangan/{invitation}/kirim-ulang', [PortalHrUserController::class, 'resend'])->whereUuid('invitation')->name('portal.settings.hr-users.resend');
+        Route::delete('/undangan/{invitation}', [PortalHrUserController::class, 'cancel'])->whereUuid('invitation')->name('portal.settings.hr-users.cancel');
+        Route::delete('/{user}', [PortalHrUserController::class, 'revoke'])->whereNumber('user')->name('portal.settings.hr-users.revoke');
+    });
 Route::post('/portal/logout', [PortalController::class, 'logout'])
     ->middleware('auth')
     ->name('portal.logout');
@@ -107,3 +120,18 @@ Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'sh
 Route::post('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'confirm'])
     ->middleware(['signed', 'throttle:email-verification-link'])
     ->name('verification.confirmation');
+
+Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'request'])->name('password.request');
+Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'send'])
+    ->middleware('throttle:password-forgot')
+    ->name('password.email');
+Route::get('/atur-ulang-kata-sandi/selesai', [PasswordResetController::class, 'done'])->name('password.done');
+Route::get('/atur-ulang-kata-sandi/{token}', [PasswordResetController::class, 'show'])->name('password.reset');
+Route::post('/atur-ulang-kata-sandi', [PasswordResetController::class, 'update'])
+    ->middleware('throttle:password-reset')
+    ->name('password.update');
+
+Route::prefix('/undangan-hr/{invitation}/{token}')->whereUuid('invitation')->group(function (): void {
+    Route::get('/', [HrInvitationController::class, 'show'])->middleware('throttle:30,1')->name('hr-invitation.show');
+    Route::post('/', [HrInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('hr-invitation.accept');
+});

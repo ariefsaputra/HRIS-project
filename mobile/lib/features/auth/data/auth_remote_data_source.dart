@@ -28,4 +28,19 @@ class AuthRemoteDataSource {
   Future<void> logout() async {
     await dio.post('/auth/logout');
   }
+
+  Future<void> requestPasswordReset(String email) =>
+      dio.post<void>('/auth/password/forgot', data: {'email': email});
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => dio.put<void>(
+    '/auth/password',
+    data: {
+      'current_password': currentPassword,
+      'password': newPassword,
+      'password_confirmation': newPassword,
+    },
+  );
 }

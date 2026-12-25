@@ -185,8 +185,20 @@ class AccountScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => openChangePassword(context),
+                          icon: const Icon(AppIcons.lockOutlineRounded),
+                          label: const Text('Ubah Kata Sandi'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                        ),
+                      ),
                       if (onLogout != null) ...[
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(

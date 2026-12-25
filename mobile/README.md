@@ -5,8 +5,9 @@ Flutter application for ORVANTA HRIS.
 ## Current status
 
 The login screen submits credentials through the existing authentication flow.
-Forgot password and tenant-code actions show an unavailable message unless a
-handler is supplied. Users with multiple tenants choose one after login; to
+"Lupa kata sandi?" requests a reset link by email; the new password is set on the
+web page behind that link. "Ubah Kata Sandi" in the account tab changes it in the
+app. The tenant-code action shows an unavailable message. Users with multiple tenants choose one after login; to
 switch, they log out and log in again. Screens that block entry offer logout.
 Clearing "Ingat saya" keeps the session only until the app process ends. When the
 server rejects the session token, the app returns to the login screen.

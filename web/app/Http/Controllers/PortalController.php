@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
 use App\Models\EmployeeInvitation;
 use App\Models\EmployeeInvitationOutbox;
+use App\Models\HrInvitation;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\Tenant;
@@ -17,6 +18,7 @@ use App\Models\WorkLocation;
 use App\Services\Attendance\AttendanceDefaultConfigurationService;
 use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
+use App\Services\Authentication\HrUserService;
 use App\Services\HrCore\EmployeeService;
 use App\Services\Leave\LeaveRequestService;
 use App\Services\Leave\LeaveWorkflowService;
@@ -42,6 +44,7 @@ class PortalController extends Controller
 
         return Inertia::render('Portal/Login', [
             'loginUrl' => route('portal.authenticate'),
+            'forgotPasswordUrl' => route('password.request'),
         ]);
     }
 
@@ -251,7 +254,7 @@ class PortalController extends Controller
         return $this->renderPage($request, 'Reports');
     }
 
-    public function settings(Request $request, TenantContext $tenantContext, AttendanceDefaultConfigurationService $configurations, ScheduleTimeResolver $timeResolver): HttpResponse
+    public function settings(Request $request, TenantContext $tenantContext, AttendanceDefaultConfigurationService $configurations, ScheduleTimeResolver $timeResolver, HrUserService $hrUsers): HttpResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
@@ -301,11 +304,37 @@ class PortalController extends Controller
             'defaultLocations' => $locations,
             'defaultSchedules' => $schedules,
             'defaultUrl' => $canManage ? route('portal.settings.attendance-default', $tenant->id) : null,
+            'hrAccess' => $canManage ? $this->hrAccess($tenant, $hrUsers) : null,
             'workLocationUrl' => $canManage ? route('portal.settings.work-location.store', $tenant->id) : null,
             'reverseGeocodeUrl' => $canManage ? route('portal.settings.work-location.reverse', $tenant->id) : null,
             'mapsPublicKey' => $canManage ? config('services.overpass.maps_public_key') : null,
             'geocodingAvailable' => $canManage && filled(config('services.overpass.geocoding_key')),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function hrAccess(Tenant $tenant, HrUserService $hrUsers): array
+    {
+        return [
+            'invite_url' => route('portal.settings.hr-users.invite', $tenant->id),
+            'users' => collect($hrUsers->users($tenant, 100)->items())->map(fn (User $item): array => [
+                'id' => (string) $item->id,
+                'name' => $item->name,
+                'email' => $item->email,
+                'revoke_url' => route('portal.settings.hr-users.revoke', [$tenant->id, $item->id]),
+            ]),
+            'invitations' => $hrUsers->pendingInvitations($tenant)->map(fn (HrInvitation $item): array => [
+                'id' => $item->id,
+                'email' => $item->email,
+                'expired' => ! $item->isOpen(),
+                'sent' => $item->sent_at !== null,
+                'expires_at' => $item->expires_at->toIso8601String(),
+                'resend_url' => route('portal.settings.hr-users.resend', [$tenant->id, $item->id]),
+                'cancel_url' => route('portal.settings.hr-users.cancel', [$tenant->id, $item->id]),
+            ]),
+        ];
     }
 
     public function storeAttendanceDefault(AttendanceDefaultConfigurationRequest $request, string $tenant, AttendanceDefaultConfigurationService $configurations): RedirectResponse
@@ -339,10 +368,23 @@ class PortalController extends Controller
             'invite_url' => null,
             'resend_url' => null,
             'cancel_url' => null,
+            'suspend_url' => null,
+            'restore_url' => null,
         ];
 
-        if ($links->activeForEmployee($company, (string) $employee->id) !== null) {
-            return [...$account, 'status' => 'active'];
+        $link = $links->activeForEmployee($company, (string) $employee->id);
+
+        if ($link !== null) {
+            $suspended = $links->isSuspended($link);
+            $action = $suspended ? 'restore' : 'suspend';
+
+            return [
+                ...$account,
+                'status' => $suspended ? 'suspended' : 'active',
+                "{$action}_url" => $company->pivot->role === 'owner'
+                    ? route("portal.employees.account.{$action}", [$company->id, $employee->id])
+                    : null,
+            ];
         }
 
         $invitation = EmployeeInvitation::query()

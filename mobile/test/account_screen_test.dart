@@ -79,10 +79,11 @@ void main() {
       final menu = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
-      expect(menu.enabled, isFalse);
-      expect(menu.onTap, isNull);
+      final available = title == 'Ubah Kata Sandi';
+      expect(menu.enabled, available);
+      expect(menu.onTap, available ? isNotNull : isNull);
     }
-    expect(find.text('Menu akun belum tersedia.'), findsOneWidget);
+    expect(find.text('Menu yang redup belum tersedia.'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Keluar'));
     await tester.tap(find.text('Keluar'));

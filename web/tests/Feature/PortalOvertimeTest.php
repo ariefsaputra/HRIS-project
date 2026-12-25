@@ -46,7 +46,7 @@ class PortalOvertimeTest extends TestCase
     {
         $id = $this->submitOvertime();
 
-        $this->actingAs($this->owner)->get(route('portal.overtime'))
+        $this->actingAs($this->owner, 'web')->get(route('portal.overtime'))
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertInertia(fn (Assert $page) => $page
@@ -62,7 +62,7 @@ class PortalOvertimeTest extends TestCase
                 ->where('requests.data.0.end_at', '2027-01-04T12:30:00+00:00')
                 ->where('requests.data.0.decision_url', route('portal.overtime.decide', [$this->tenant->id, $id])));
 
-        $this->actingAs($this->owner)
+        $this->actingAs($this->owner, 'web')
             ->from(route('portal.overtime'))
             ->post(route('portal.overtime.decide', [$this->tenant->id, $id]), ['decision' => 'reject', 'reason' => 'Tidak mendesak'])
             ->assertRedirect(route('portal.overtime'))
@@ -80,12 +80,12 @@ class PortalOvertimeTest extends TestCase
         $id = $this->submitOvertime();
         $url = route('portal.overtime.decide', [$this->tenant->id, $id]);
 
-        $this->actingAs($this->member('owner'))->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
-        $this->actingAs($this->member('hr'))->post($url, ['decision' => 'approve'])->assertForbidden();
+        $this->actingAs($this->member('owner'), 'web')->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
+        $this->actingAs($this->member('hr'), 'web')->post($url, ['decision' => 'approve'])->assertForbidden();
         $this->assertSame('pending', OvertimeRequest::query()->findOrFail($id)->status);
 
-        $this->actingAs($this->owner)->post($url, ['decision' => 'approve'])->assertSessionHasNoErrors();
-        $this->actingAs($this->owner)->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'approve'])->assertSessionHasNoErrors();
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
         $this->assertSame('approved', OvertimeRequest::query()->findOrFail($id)->status);
     }
 
@@ -95,21 +95,21 @@ class PortalOvertimeTest extends TestCase
         $otherTenant = Tenant::factory()->create();
         $outsider = $this->member('owner', $otherTenant);
 
-        $this->actingAs($this->member('hr'))->get(route('portal.overtime', ['search' => 'EMP-001', 'status' => 'pending']))
+        $this->actingAs($this->member('hr'), 'web')->get(route('portal.overtime', ['search' => 'EMP-001', 'status' => 'pending']))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Portal/Overtime', false)
                 ->where('canDecide', false)
                 ->has('requests.data', 1)
                 ->where('requests.data.0.decision_url', null));
-        $this->actingAs($this->employeeUser)->get(route('portal.overtime'))->assertForbidden();
-        $this->actingAs($outsider)->get(route('portal.overtime', ['tenant' => $this->tenant->id]))->assertNotFound();
-        $this->actingAs($outsider)->get(route('portal.overtime'))
+        $this->actingAs($this->employeeUser, 'web')->get(route('portal.overtime'))->assertForbidden();
+        $this->actingAs($outsider, 'web')->get(route('portal.overtime', ['tenant' => $this->tenant->id]))->assertNotFound();
+        $this->actingAs($outsider, 'web')->get(route('portal.overtime'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Portal/Overtime', false)
                 ->has('requests.data', 0)
                 ->where('timezone', 'UTC')
                 ->where('missingSetup', ['alur persetujuan lembur']));
-        $this->actingAs($outsider)->post(route('portal.overtime.decide', [$otherTenant->id, $id]), ['decision' => 'approve'])
+        $this->actingAs($outsider, 'web')->post(route('portal.overtime.decide', [$otherTenant->id, $id]), ['decision' => 'approve'])
             ->assertNotFound();
         $this->assertSame('pending', OvertimeRequest::query()->findOrFail($id)->status);
     }
