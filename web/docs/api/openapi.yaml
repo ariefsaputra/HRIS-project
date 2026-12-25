@@ -12,13 +12,13 @@ info:
     invitation/account-linking operations are implemented. Schedule and shift
     management and the Attendance Engine employee clocking slice are
     implemented. Effective-dated tenant attendance defaults and their fallback
-    are implemented. Optional manually allocated leave balances are supported.
-    Overtime records planned intervals only; attendance verification and payroll
-    integration is not implemented. Minimal payroll produces individual monthly
-    payslips from salary history, confirmed workdays and manual components; it is
-    not full or statutory payroll. Accrual, carryover, holidays, attendance
-    integration, absence recaps, and employee correction requests
-    are not implemented.
+    are implemented. Leave balances are optional and can be manual or yearly.
+    Overtime records planned intervals only and is not verified against
+    attendance. Payroll produces individual monthly payslips from salary history,
+    confirmed workdays and manual components, with optional overtime pay, BPJS,
+    and PPh 21. Company holidays, yearly leave allocation with
+    carryover, absence summaries, and employee correction requests are
+    implemented; holidays affect payroll only through overtime factors.
     Owner and HR summary reports cover active employees, recorded attendance, leave requests, and published
     payslips. Operational notifications provide an API inbox and generic email.
 servers:
@@ -210,6 +210,102 @@ paths:
         '403': { $ref: '#/components/responses/HrForbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/payroll/statutory-settings:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+    get:
+      operationId: listStatutoryPayrollSettings
+      tags: [Payroll]
+      summary: List overtime, BPJS, and income tax settings, newest first
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/StatutoryPayrollSetting' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: createStatutoryPayrollSetting
+      tags: [Payroll]
+      summary: Add a settings revision that applies from a month
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatutoryPayrollSettingInput' }
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/StatutoryPayrollSetting' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/payroll/employees/{employee}/profile:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: showEmployeePayrollProfile
+      tags: [Payroll]
+      summary: Read an employee's tax status and BPJS participation; null when not set
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { oneOf: [{ $ref: '#/components/schemas/EmployeePayrollProfile' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      operationId: saveEmployeePayrollProfile
+      tags: [Payroll]
+      summary: Save an employee's tax status and BPJS participation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePayrollProfile' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/EmployeePayrollProfile' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/payroll/payslips:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -359,6 +455,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+  /api/v1/payroll/me/payslips/{payslip}/link:
+    post:
+      operationId: createMyPayslipLink
+      tags: [Payroll]
+      summary: Create a link that opens an own published payslip PDF in a browser
+      description: >-
+        Anyone holding the link can open the payslip until it expires. The
+        employee link and account status are checked again when it is opened.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/PayslipId'
+      responses:
+        '200':
+          description: A link valid for two minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/payroll/schedules/{schedule}/workday-versions:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -613,6 +740,75 @@ paths:
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
         '409': { $ref: '#/components/responses/LeaveDomainError' }
+  /api/v1/company-holidays:
+    get:
+      operationId: listCompanyHolidays
+      tags: [Organization]
+      summary: List company holidays of one year as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CompanyHoliday' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: saveCompanyHolidays
+      tags: [Organization]
+      summary: Add holidays, renaming dates that already have one, as an owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyHolidaysInput' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CompanyHoliday' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/company-holidays/{holiday}:
+    delete:
+      operationId: deleteCompanyHoliday
+      tags: [Organization]
+      summary: Delete a company holiday as an owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: holiday
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/company-profile:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -1368,6 +1564,44 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+  /api/v1/employees/{employee}/documents/{document}/link:
+    post:
+      operationId: createEmployeeDocumentLink
+      tags: [Employees]
+      summary: Create a link that opens an employee document in a browser as an owner
+      description: >-
+        Anyone holding the link can open the document until it expires. The
+        owner membership and account status are checked again when it is opened.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: employee
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A link valid for two minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/employees/{employee}/documents/{document}/archive:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -1389,6 +1623,130 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+  /api/v1/me/contracts:
+    get:
+      operationId: listMyContracts
+      tags: [Employees]
+      summary: List the authenticated employee's contracts without HR notes
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/EmployeeOwnContract' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/documents:
+    get:
+      operationId: listMyDocuments
+      tags: [Employees]
+      summary: List documents an owner shared with the authenticated employee
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/EmployeeOwnDocument' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/documents/{document}/download:
+    get:
+      operationId: downloadMyDocument
+      tags: [Employees]
+      summary: Download a shared document
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Private document bytes.
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/documents/{document}/link:
+    post:
+      operationId: createMyDocumentLink
+      tags: [Employees]
+      summary: Create a link that opens a shared document in a browser
+      description: >-
+        Anyone holding the link can open the document until it expires. Sharing,
+        membership, and account status are checked again when it is opened.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A link valid for two minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/employees/{employee}/documents/{document}/sharing:
+    put:
+      operationId: shareEmployeeDocument
+      tags: [Employees]
+      summary: Show a document to its employee or hide it again as an owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: employee
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareEmployeeDocumentInput' }
+      responses:
+        '200': { description: The updated document. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /api/v1/auth/register:
     post:
       operationId: register
@@ -1918,6 +2276,87 @@ paths:
         '404': { $ref: '#/components/responses/HrNotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/employees/{employee}/additional-locations:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listEmployeeAdditionalLocations
+      tags: [Attendance Scheduling]
+      summary: List current and future additional attendance locations as an owner or HR
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AdditionalLocation' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: addEmployeeAdditionalLocation
+      tags: [Attendance Scheduling]
+      summary: Record an additional location for an active employee, as an owner or HR
+      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged. This is a record only; clock-in and clock-out still validate against the primary location.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_location_id, effective_from]
+              properties:
+                work_location_id: { type: string, format: uuid }
+                effective_from: { type: string, format: date }
+                effective_to: { type: [string, 'null'], format: date }
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AdditionalLocation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/employees/{employee}/additional-locations/{assignment}:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: assignment
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: removeEmployeeAdditionalLocation
+      tags: [Attendance Scheduling]
+      summary: End an additional location; refused while the employee is clocked in
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409': { description: 'The employee has an open attendance record (`OPEN_OCCURRENCE_EXISTS`).' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/attendance/employee-invitations:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -2300,7 +2739,8 @@ paths:
       description: >-
         The expected approver prevents stale updates. The original workflow snapshot
         and completed approvals remain unchanged; an audit event is recorded.
-        Owner leave request responses include approver_user_id for each step.
+        Owner leave request responses include approver_user_id for each step and
+        can_decide, which is true when the caller is the current approver.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -2334,6 +2774,36 @@ paths:
         '200': { $ref: '#/components/responses/HrCollection' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/leave/me/day-count:
+    get:
+      operationId: countMyLeaveDays
+      tags: [Leave Management]
+      summary: Count the days a leave range would take from a balance
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: start_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: end_date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/LeaveDayCount' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/leave/me/balances:
     parameters:
@@ -2369,7 +2839,7 @@ paths:
       operationId: createMyLeaveRequest
       tags: [Leave Management]
       summary: Submit a full-day leave date range for approval
-      description: Employee and tenant identity are derived from authenticated membership. Balance-tracked requests reserve all calendar days and may not cross calendar years.
+      description: Employee and tenant identity are derived from authenticated membership. Balance-tracked requests reserve the employee's working days, excluding holidays, and may not cross calendar years.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -2609,6 +3079,285 @@ paths:
           schema: { type: string, enum: [scheduled, clocked_in, completed, absent, missing_clock_out] }
       responses:
         '200': { $ref: '#/components/responses/HrCollection' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/records/{record}:
+    get:
+      operationId: showMyAttendanceRecord
+      tags: [Employee Attendance]
+      summary: Show one of the authenticated employee's attendance records
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: record
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The attendance record. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/records/{record}/correction-requests:
+    post:
+      operationId: requestMyAttendanceCorrection
+      tags: [Employee Attendance]
+      summary: Ask the owner to record a forgotten clock-out
+      description: >-
+        The record itself changes only when an owner approves. Codes:
+        CORRECTION_REQUEST_PENDING, ATTENDANCE_STILL_OPEN,
+        ATTENDANCE_NOT_CORRECTABLE, INVALID_CORRECTION_TIME.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: record
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceCorrectionInput' }
+      responses:
+        '201':
+          description: Request stored as pending.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AttendanceCorrectionRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409':
+          description: Domain conflict, identified by code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/correction-requests:
+    get:
+      operationId: listMyAttendanceCorrectionRequests
+      tags: [Employee Attendance]
+      summary: List the authenticated employee's correction requests
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AttendanceCorrectionRequest' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/correction-requests/{correctionRequest}/cancel:
+    post:
+      operationId: cancelMyAttendanceCorrectionRequest
+      tags: [Employee Attendance]
+      summary: Cancel a pending correction request
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: correctionRequest
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AttendanceCorrectionRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409':
+          description: Domain conflict, identified by code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/schedule:
+    get:
+      operationId: showMySchedule
+      tags: [Employee Attendance]
+      summary: List the authenticated employee's shifts by local work date
+      description: >-
+        Covers 14 days starting today in the company time zone by default, and
+        at most 31 days. Holidays are named but do not change status.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/EmployeeScheduleDay' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/correction-requests:
+    get:
+      operationId: listAttendanceCorrectionRequests
+      tags: [Attendance Reports]
+      summary: List correction requests as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected, cancelled, superseded] }
+        - name: employee_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AttendanceCorrectionRequest' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/correction-requests/{correctionRequest}/decision:
+    post:
+      operationId: decideAttendanceCorrectionRequest
+      tags: [Attendance Reports]
+      summary: Approve or reject a correction request as an owner
+      description: >-
+        Approval applies the proposed clock-out through the same audited
+        correction as an owner correction. Code CORRECTION_REQUEST_CLOSED means
+        the request was already decided, cancelled, or superseded.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: correctionRequest
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceCorrectionDecisionInput' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AttendanceCorrectionRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409':
+          description: Domain conflict, identified by code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/summary:
+    get:
+      operationId: listAttendanceSummaries
+      tags: [Attendance Reports]
+      summary: Count presence, leave, and absence per active employee as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date, description: At most 93 calendar days. }
+        - name: employee_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 255 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AttendanceSummary' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/me/summary:
+    get:
+      operationId: showMyAttendanceSummary
+      tags: [Employee Attendance]
+      summary: Count the authenticated employee's attendance for one month
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: month
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', description: Defaults to the current month. }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AttendanceSummary' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -3498,6 +4247,80 @@ components:
         email_status: { type: string, enum: [skipped, failed] }
         error_code: { type: [string, 'null'] }
         created_at: { type: [string, 'null'], format: date-time }
+    AttendanceCorrectionRequest:
+      type: object
+      required: [id, attendance_record_id, employee, work_date, timezone, proposed_clocked_out_at, reason, status]
+      properties:
+        id: { type: string, format: uuid }
+        attendance_record_id: { type: string, format: uuid }
+        employee:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            employee_number: { type: string }
+            display_name: { type: string }
+        work_date: { type: string, format: date }
+        timezone: { type: string }
+        clocked_in_at: { type: [string, 'null'], format: date-time }
+        proposed_clocked_out_at: { type: string, format: date-time }
+        reason: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, rejected, cancelled, superseded]
+          description: Superseded means an owner corrected the record directly while the request was pending.
+        decision_reason: { type: [string, 'null'] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    AttendanceCorrectionDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        reason: { type: string, minLength: 5, maxLength: 2000, description: Required to reject. }
+    EmployeeScheduleDay:
+      type: object
+      required: [work_date, status, timezone, schedule, work_location, shift]
+      properties:
+        work_date: { type: string, format: date }
+        status: { type: string, enum: [working, day_off, unscheduled] }
+        timezone: { type: [string, 'null'] }
+        schedule: { type: [string, 'null'] }
+        work_location: { type: [string, 'null'] }
+        holiday: { type: [string, 'null'], description: Name of a company holiday on this date. }
+        shift:
+          type: [object, 'null']
+          properties:
+            name: { type: string }
+            kind: { type: string }
+            start_at: { type: [string, 'null'], format: date-time, description: Null for a flexible shift. }
+            end_at: { type: [string, 'null'], format: date-time }
+            earliest_start_time: { type: [string, 'null'] }
+            latest_start_time: { type: [string, 'null'] }
+            required_work_minutes: { type: [integer, 'null'] }
+    EmployeeOwnContract:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        contract_number: { type: string }
+        contract_type: { type: string, enum: [permanent, fixed_term, probation, internship, freelance] }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [active, completed, terminated] }
+    EmployeeOwnDocument:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        document_type: { type: string }
+        title: { type: string }
+        original_filename: { type: string }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+    ShareEmployeeDocumentInput:
+      type: object
+      required: [shared_with_employee]
+      properties:
+        shared_with_employee: { type: boolean }
     AttendanceCorrectionInput:
       type: object
       required: [clocked_out_at, reason]
@@ -3564,9 +4387,48 @@ components:
             id: { type: [string, 'null'], format: uuid }
             code: { type: [string, 'null'] }
             name: { type: [string, 'null'] }
+    StatutoryPayrollSettingInput:
+      type: object
+      required: [effective_month, overtime_enabled, bpjs_enabled, income_tax_enabled, jkk_rate, pension_wage_cap, health_wage_cap]
+      properties:
+        effective_month: { type: string, example: '2026-01' }
+        overtime_enabled: { type: boolean }
+        bpjs_enabled: { type: boolean }
+        income_tax_enabled: { type: boolean }
+        jkk_rate: { type: string, enum: ['0.24', '0.54', '0.89', '1.27', '1.74'] }
+        pension_wage_cap: { type: string, example: '11086300.00' }
+        health_wage_cap: { type: string, example: '12000000.00' }
+        health_wage_floor: { type: [string, 'null'], description: Local minimum wage. }
+    StatutoryPayrollSetting:
+      allOf:
+        - $ref: '#/components/schemas/StatutoryPayrollSettingInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            revision: { type: integer }
+            created_at: { type: string, format: date-time }
+    EmployeePayrollProfile:
+      type: object
+      required: [ptkp_status, bpjs_employment, bpjs_pension, bpjs_health]
+      properties:
+        ptkp_status: { type: string, enum: [TK/0, TK/1, TK/2, TK/3, K/0, K/1, K/2, K/3] }
+        bpjs_employment: { type: boolean, description: 'JHT, JKK, and JKM.' }
+        bpjs_pension: { type: boolean }
+        bpjs_health: { type: boolean }
+    PayslipAllowance:
+      allOf:
+        - $ref: '#/components/schemas/PayslipLine'
+        - type: object
+          properties:
+            is_fixed: { type: boolean, default: false, description: Included in the BPJS and overtime wage. }
+    PayslipStatutoryLine:
+      type: object
+      properties:
+        code: { type: string, enum: [jht, jp, health, jkk, jkm, pph21] }
+        name: { type: string }
+        amount: { type: string, description: Negative only for returned PPh 21. }
     PayslipLine:
       type: object
-      additionalProperties: false
       required: [name, amount]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
@@ -3585,11 +4447,19 @@ components:
         allowances:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/PayslipLine' }
+          items: { $ref: '#/components/schemas/PayslipAllowance' }
         deductions:
           type: array
           maxItems: 50
           items: { $ref: '#/components/schemas/PayslipLine' }
+        tax_opening:
+          type: [object, 'null']
+          description: Totals of this year's months without a published payslip; used only when the annual tax is settled.
+          required: [gross, pension, tax]
+          properties:
+            gross: { type: string }
+            pension: { type: string }
+            tax: { type: string }
     PayslipCreateInput:
       allOf:
         - $ref: '#/components/schemas/PayslipComponentsInput'
@@ -3626,9 +4496,24 @@ components:
         total_workdays: { type: integer }
         paid_workdays: { type: integer }
         base_amount: { type: string }
-        allowances: { type: array, items: { $ref: '#/components/schemas/PayslipLine' } }
-        gross_amount: { type: string }
+        allowances: { type: array, items: { $ref: '#/components/schemas/PayslipAllowance' } }
+        overtime:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              minutes: { type: integer }
+              rest_day: { type: boolean }
+              multiplied_hours: { type: string }
+              amount: { type: string }
+              request_ids: { type: array, items: { type: string, format: uuid } }
+        overtime_amount: { type: string }
+        gross_amount: { type: string, description: 'Base salary, allowances, and overtime.' }
         deductions: { type: array, items: { $ref: '#/components/schemas/PayslipLine' } }
+        statutory_deductions: { type: array, items: { $ref: '#/components/schemas/PayslipStatutoryLine' } }
+        employer_contributions: { type: array, items: { $ref: '#/components/schemas/PayslipStatutoryLine' } }
+        tax: { type: [object, 'null'], description: Income tax calculation details. }
         deduction_amount: { type: string }
         net_amount: { type: string }
         published_at: { type: [string, 'null'], format: date-time }
@@ -4275,6 +5160,59 @@ components:
             type: array
             items:
               type: string
+    CompanyHoliday:
+      type: object
+      required: [id, date, name]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        name: { type: string }
+    CompanyHolidaysInput:
+      type: object
+      required: [holidays]
+      properties:
+        holidays:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [date, name]
+            properties:
+              date: { type: string, format: date }
+              name: { type: string, maxLength: 120 }
+    AttendanceSummary:
+      type: object
+      properties:
+        employee: { type: object, description: Only in the owner and HR list. }
+        month: { type: string, description: Only in the employee's own summary. }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        scheduled_days: { type: integer, description: Working days without holidays. }
+        holiday_days: { type: integer }
+        present_days: { type: integer }
+        late_days: { type: integer }
+        missing_clock_out_days: { type: integer }
+        leave_days: { type: integer }
+        absent_days: { type: integer }
+        absent_dates: { type: array, items: { type: string, format: date } }
+        worked_minutes: { type: integer }
+    AdditionalLocation:
+      type: object
+      required: [id, employee_id, work_location_id, work_location_name, effective_from, effective_to]
+      properties:
+        id: { type: string, format: uuid }
+        employee_id: { type: string, format: uuid }
+        work_location_id: { type: string, format: uuid }
+        work_location_name: { type: string }
+        effective_from: { type: string, format: date }
+        effective_to: { type: [string, 'null'], format: date }
+    LeaveDayCount:
+      type: object
+      required: [calendar_days, charged_days]
+      properties:
+        calendar_days: { type: integer }
+        charged_days: { type: integer }
     LeaveType:
       type: object
       additionalProperties: false
@@ -4286,6 +5224,9 @@ components:
         description: { type: [string, 'null'] }
         is_active: { type: boolean }
         tracks_balance: { type: boolean }
+        annual_allocation_days: { type: [integer, 'null'] }
+        min_service_months: { type: integer }
+        max_carryover_days: { type: integer }
         created_at: { type: [string, 'null'], format: date-time }
         updated_at: { type: [string, 'null'], format: date-time }
     LeaveTypeRequest:
@@ -4297,6 +5238,9 @@ components:
         description: { type: [string, 'null'], maxLength: 2000 }
         is_active: { type: boolean }
         tracks_balance: { type: boolean, default: false }
+        annual_allocation_days: { type: [integer, 'null'], minimum: 1, maximum: 366, description: Yearly automatic allocation; null keeps balances manual. }
+        min_service_months: { type: integer, minimum: 0, maximum: 120, default: 12 }
+        max_carryover_days: { type: integer, minimum: 0, maximum: 366, default: 0 }
     LeaveBalance:
       type: object
       additionalProperties: false
@@ -4310,6 +5254,7 @@ components:
         reserved_days: { type: integer, minimum: 0 }
         used_days: { type: integer, minimum: 0 }
         available_days: { type: integer, minimum: 0 }
+        carried_over_days: { type: integer, minimum: 0, description: Part of allocated_days carried from last year. }
         created_at: { type: [string, 'null'], format: date-time }
         updated_at: { type: [string, 'null'], format: date-time }
     LeaveTypeCreateRequest:

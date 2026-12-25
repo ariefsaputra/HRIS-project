@@ -8,13 +8,17 @@ use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\Payslip;
 use App\Models\User;
+use App\Services\Attendance\ScheduleTimeResolver;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 class ReportSummaryService
 {
-    public function __construct(private readonly TenantContext $tenantContext) {}
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+        private readonly ScheduleTimeResolver $timeResolver,
+    ) {}
 
     /** @return array{active_employees: int, present_today: int, attendance_percentage: float, active_leave: int, pending_overtime: int} */
     public function dashboard(User $user): array
@@ -26,10 +30,11 @@ class ReportSummaryService
             'active_leave' => 0,
             'pending_overtime' => 0,
         ];
-        $today = today()->toDateString();
 
-        foreach ($user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->get() as $tenant) {
+        foreach ($user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->with('companyProfile')->get() as $tenant) {
             $this->tenantContext->set($tenant);
+            $timezone = $tenant->companyProfile?->timezone;
+            $today = Carbon::now(is_string($timezone) && $this->timeResolver->isValidIanaTimezone($timezone) ? $timezone : 'UTC')->toDateString();
             Gate::forUser($user)->authorize('view-report-summary');
 
             $summary['active_employees'] += Employee::query()

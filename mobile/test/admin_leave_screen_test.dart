@@ -40,13 +40,57 @@ void main() {
     expect(adapter.requests.single.path, '/leave/requests');
     expect(adapter.requests.single.headers['X-Tenant-ID'], tenant.id);
     expect(find.text('1 employee 1'), findsOneWidget);
-    expect(find.textContaining('EMP-1 · Annual'), findsOneWidget);
-    expect(find.textContaining('Persetujuan tidak tersedia'), findsOneWidget);
+    expect(find.text('EMP-1 · Menunggu'), findsOneWidget);
+    expect(find.text('Annual\n01/12/2026 – 02/12/2026'), findsOneWidget);
+    expect(find.textContaining('Keputusan hanya untuk owner'), findsOneWidget);
+    expect(find.text('Setujui'), findsNothing);
     await tester.ensureVisible(find.text('Berikutnya'));
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
     expect(adapter.requests.last.queryParameters['page'], 2);
     expect(find.text('1 employee 2'), findsOneWidget);
+  });
+
+  testWidgets('owner approves and rejects a leave request', (tester) async {
+    final adapter = _LeaveAdapter();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AdminLeaveScreen(
+          tenant: const TenantModel(id: '1', name: 'Contoh', role: 'owner'),
+          repository: AdminLeaveRepository(Dio()..httpClientAdapter = adapter),
+        ),
+      ),
+    );
+    Future<void> tap(String text) async {
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Setujui');
+    expect(adapter.requests, hasLength(1));
+    await tap('Ya, setujui');
+    final approval = adapter.requests[1];
+    expect(approval.path, '/leave/requests/leave-1/decision');
+    expect(approval.headers['X-Tenant-ID'], '1');
+    expect(approval.data, {'decision': 'approve'});
+    expect(adapter.requests, hasLength(3));
+
+    await tap('Tolak');
+    await tap('Ya, tolak');
+    expect(find.text('Alasan wajib diisi.'), findsOneWidget);
+    expect(adapter.requests, hasLength(3));
+    await tester.enterText(find.byType(TextField), ' Jadwal penuh ');
+    adapter.decisionCode = 'LEAVE_REQUEST_NOT_PENDING';
+    await tap('Ya, tolak');
+    expect(adapter.requests[3].data, {
+      'decision': 'reject',
+      'reason': 'Jadwal penuh',
+    });
+    expect(find.textContaining('sudah diputuskan'), findsOneWidget);
   });
 
   testWidgets('leave handles forbidden and invalid responses and retry', (
@@ -214,6 +258,7 @@ class _LeaveAdapter implements HttpClientAdapter {
   final waits = <String, Completer<void>>{};
   int status = 200;
   bool malformed = false;
+  String? decisionCode;
 
   @override
   Future<ResponseBody> fetch(
@@ -224,6 +269,15 @@ class _LeaveAdapter implements HttpClientAdapter {
     requests.add(options);
     final tenant = options.headers['X-Tenant-ID'] as String;
     if (waits[tenant] case final wait?) await wait.future;
+    if (options.method == 'POST') {
+      return ResponseBody.fromString(
+        jsonEncode({'code': decisionCode}),
+        decisionCode == null ? 200 : 409,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     final page = options.queryParameters['page'] as int;
     final body = status != 200
         ? {'message': 'denied'}
@@ -232,6 +286,13 @@ class _LeaveAdapter implements HttpClientAdapter {
         : {
             'data': [
               {
+                'id': 'leave-$page',
+                'reason': 'Acara keluarga',
+                'can_decide': true,
+                'current_approval_step': 1,
+                'approval_steps': [
+                  {'step_order': 1, 'status': 'pending'},
+                ],
                 'employee': {
                   'name': '$tenant employee $page',
                   'employee_number': 'EMP-$page',

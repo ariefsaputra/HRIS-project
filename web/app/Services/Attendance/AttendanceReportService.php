@@ -6,6 +6,7 @@ use App\Models\AttendanceRecord;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
 class AttendanceReportService
@@ -26,6 +27,10 @@ class AttendanceReportService
             if (isset($filters[$field])) {
                 $query->where($field, $filters[$field]);
             }
+        }
+
+        if (isset($filters['search'])) {
+            $query->whereHas('employee', fn (Builder $employee): Builder => $employee->withTrashed()->matchingIdentity($filters['search']));
         }
 
         return $query->orderByDesc('work_date')->orderBy('employee_id')->orderBy('id')

@@ -22,6 +22,7 @@ class LeaveBalanceResource extends JsonResource
             'allocated_days' => $this->allocated_days,
             'reserved_days' => $this->reserved_days,
             'used_days' => $this->used_days,
+            'carried_over_days' => $this->carried_over_days,
             'available_days' => $this->allocated_days - $this->reserved_days - $this->used_days,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

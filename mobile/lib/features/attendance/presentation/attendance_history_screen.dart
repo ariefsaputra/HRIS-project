@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/load_failure.dart';
 import '../data/attendance_history_repository.dart';
+import 'attendance_correction_form_screen.dart';
 import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
 
@@ -188,6 +190,13 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
               'Jam ditampilkan dalam zona waktu perangkat Anda.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
             ),
+            if (record.status == 'missing_clock_out' &&
+                record.clockedInAt != null)
+              _CorrectionSection(
+                tenantId: widget.tenantId,
+                repository: widget.repository,
+                record: record,
+              ),
             if (record.photoEventId != null) ...[
               TextButton(
                 onPressed: () => setState(() {
@@ -225,6 +234,105 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CorrectionSection extends StatefulWidget {
+  final String tenantId;
+  final AttendanceHistoryRepository repository;
+  final AttendanceHistoryRecord record;
+
+  const _CorrectionSection({
+    required this.tenantId,
+    required this.repository,
+    required this.record,
+  });
+
+  @override
+  State<_CorrectionSection> createState() => _CorrectionSectionState();
+}
+
+class _CorrectionSectionState extends State<_CorrectionSection> {
+  late Future<AttendanceCorrectionStatus?> _latest;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _latest = widget.repository.latestCorrection(
+      widget.tenantId,
+      widget.record.id,
+    );
+  }
+
+  Future<void> _request() async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AttendanceCorrectionFormScreen(
+          tenantId: widget.tenantId,
+          repository: widget.repository,
+          record: widget.record,
+        ),
+      ),
+    );
+    if (!mounted || sent != true) return;
+    setState(_load);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Pengajuan koreksi terkirim.')),
+    );
+  }
+
+  static String _describe(AttendanceCorrectionStatus request) {
+    final time = attendanceLocalTime(request.proposedClockOut);
+    return switch (request.status) {
+      'pending' => 'Koreksi menunggu persetujuan. Pulang diajukan: $time',
+      'approved' ||
+      'superseded' => 'Absensi ini sudah dikoreksi. Muat ulang riwayat.',
+      'rejected' =>
+        'Koreksi ditolak: ${request.decisionReason ?? 'tanpa alasan'}',
+      _ => 'Pengajuan koreksi terakhir dibatalkan.',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: FutureBuilder<AttendanceCorrectionStatus?>(
+        future: _latest,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return LoadFailure(
+              message: 'Status koreksi tidak dapat dimuat.',
+              onRetry: () => setState(_load),
+            );
+          }
+          final request = snapshot.data;
+          final canRequest =
+              request == null ||
+              const ['rejected', 'cancelled'].contains(request.status);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (request != null) Text(_describe(request)),
+              if (canRequest) ...[
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _request,
+                  child: const Text('Ajukan koreksi jam pulang'),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

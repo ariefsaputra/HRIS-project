@@ -35,6 +35,7 @@ class LeaveApprovalTest extends TestCase
                 ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
                 ->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.employee.id', $employee->id)
+                ->assertJsonPath('data.0.can_decide', $user->is($f['owner']))
                 ->assertJsonPath('data.0.employee.employee_number', $employee->employee_number);
             $this->asOwner($user, $f['tenant'])->getJson("/api/v1/leave/requests/{$id}")
                 ->assertOk()->assertHeader('Cache-Control', 'no-store, private')

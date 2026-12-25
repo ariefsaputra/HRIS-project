@@ -2,31 +2,51 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RendersPortalPages;
 use App\Http\Requests\Api\V1\AttendanceDefaultConfigurationRequest;
+use App\Models\AttendanceCorrectionRequest;
 use App\Models\AttendanceDefaultConfiguration;
+use App\Models\AttendanceRecord;
 use App\Models\AttendanceWorkSchedule;
+use App\Models\CompanyHoliday;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
+use App\Models\EmployeeDocument;
 use App\Models\EmployeeInvitation;
 use App\Models\EmployeeInvitationOutbox;
+use App\Models\EmployeeSalary;
+use App\Models\EmploymentContract;
 use App\Models\HrInvitation;
+use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
+use App\Services\Attendance\AttendanceCorrectionRequestService;
 use App\Services\Attendance\AttendanceDefaultConfigurationService;
+use App\Services\Attendance\AttendanceReportService;
 use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\Authentication\HrUserService;
+use App\Services\DashboardActivityService;
+use App\Services\HrCore\CompanyHolidayService;
+use App\Services\HrCore\EmployeeDocumentService;
 use App\Services\HrCore\EmployeeService;
+use App\Services\HrCore\EmploymentContractService;
+use App\Services\Leave\LeaveBalanceService;
 use App\Services\Leave\LeaveRequestService;
 use App\Services\Leave\LeaveWorkflowService;
 use App\Services\Overtime\OvertimeService;
+use App\Services\Payroll\EmployeeSalaryService;
+use App\Services\Payroll\StatutoryPayrollSettingService;
 use App\Services\ReportSummaryService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +56,8 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class PortalController extends Controller
 {
+    use RendersPortalPages;
+
     public function login(Request $request): Response|RedirectResponse
     {
         if ($request->user() instanceof User && $this->canAccessPortal($request->user())) {
@@ -77,6 +99,7 @@ class PortalController extends Controller
 
         return $this->renderPage($request, 'Dashboard', [
             'dashboard' => app(ReportSummaryService::class)->dashboard($user),
+            'activity' => app(DashboardActivityService::class)->forUser($user),
         ]);
     }
 
@@ -129,12 +152,16 @@ class PortalController extends Controller
             'selectedTenantId' => $tenant?->id,
             'canEdit' => $tenant?->pivot->role === 'owner',
             'createUrl' => $tenant ? route('portal.employees.store', $tenant->id) : null,
+            'import' => $tenant?->pivot->role === 'owner' ? [
+                'url' => route('portal.employees.import', $tenant->id),
+                'template_url' => route('portal.employees.import.template', $tenant->id),
+            ] : null,
             'employees' => $employees,
             'search' => $input['search'] ?? '',
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function employeeProfile(Request $request, string $tenant, string $employee, EmployeeService $service, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver, EmployeeUserLinkService $links): HttpResponse
+    public function employeeProfile(Request $request, string $tenant, string $employee, EmployeeService $service, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver, EmployeeUserLinkService $links, LeaveBalanceService $leaveBalances, LeaveWorkflowService $leaveWorkflow): HttpResponse
     {
         $company = $tenantContext->current();
         $employee = $service->employee($employee);
@@ -179,6 +206,9 @@ class PortalController extends Controller
                 'archive_url' => $canManage && $item->archived_at === null
                     ? route('portal.employees.additional-location.archive', [$company->id, $employee->id, $item->id]) : null,
             ]),
+            'payroll' => $this->employeePayroll($request, $company, $employee),
+            'files' => $this->employeeFiles($company, $employee),
+            'leave' => $this->employeeLeave($company, $employee, $leaveBalances, $leaveWorkflow),
             'account' => $this->employeeAccount($company, $employee, $links),
             'locations' => $canAssign ? $locations : [],
             'canAssign' => $canAssign,
@@ -187,14 +217,79 @@ class PortalController extends Controller
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function organization(Request $request): Response
+    public function attendance(Request $request, AttendanceReportService $service, AttendanceCorrectionRequestService $corrections, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver): HttpResponse
     {
-        return $this->renderPage($request, 'Organization');
+        $context = $this->approvalContext($request, 'clocked_in,completed,missing_clock_out', [
+            'from' => ['nullable', 'required_with:to', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $tenant = $context['tenant'];
+        $today = Carbon::now($this->companyTimezone($tenant, $timeResolver));
+        $from = $context['input']['from'] ?? $today->copy()->subDays(6)->toDateString();
+        $to = $context['input']['to'] ?? $today->toDateString();
+        if (Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 92) {
+            throw ValidationException::withMessages(['to' => 'Rentang tanggal paling lama 93 hari.']);
+        }
+
+        $records = null;
+        if ($tenant !== null) {
+            $tenantContext->set($tenant);
+            $records = $service->records($context['user'], array_filter([
+                'from' => $from, 'to' => $to, 'status' => $context['status'], 'search' => $context['search'],
+            ], fn (?string $value): bool => $value !== null))->through(fn (AttendanceRecord $record): array => [
+                'id' => $record->id,
+                ...$this->employeeIdentity($record->employee),
+                'work_date' => $record->work_date->toDateString(),
+                'timezone' => $record->timezone,
+                'shift' => $record->shift?->name,
+                'location' => $record->workLocation?->name,
+                'clocked_in_at' => $record->clocked_in_at?->utc()->toIso8601String(),
+                'clocked_out_at' => $record->clocked_out_at?->utc()->toIso8601String(),
+                'status' => $record->status,
+                'late_minutes' => $record->late_minutes,
+                'worked_minutes' => $record->worked_minutes,
+                'corrected' => $record->corrected_at !== null,
+            ]);
+        }
+
+        return $this->renderPage($request, 'Attendance', [
+            ...$context['props'],
+            'from' => $from,
+            'to' => $to,
+            'records' => $records,
+            'correctionsUrl' => route('portal.attendance.corrections', $tenant === null ? [] : ['tenant' => $tenant->id]),
+            'pendingCorrections' => $tenant === null ? 0 : ($corrections->statusCounts($tenant)[AttendanceCorrectionRequest::STATUS_PENDING] ?? 0),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function attendance(Request $request): Response
+    public function attendanceCorrections(Request $request, AttendanceCorrectionRequestService $service): HttpResponse
     {
-        return $this->renderPage($request, 'Attendance');
+        $context = $this->approvalContext($request);
+        $tenant = $context['tenant'];
+        $canDecide = $context['props']['canDecide'];
+
+        return $this->renderPage($request, 'AttendanceCorrections', [
+            ...$context['props'],
+            'pageUrl' => route('portal.attendance.corrections'),
+            'requests' => $tenant === null ? null : $service->list($tenant, ['status' => $context['status'], 'search' => $context['search']], 15)
+                ->through(fn (AttendanceCorrectionRequest $item): array => [
+                    'id' => $item->id,
+                    ...$this->employeeIdentity($item->employee),
+                    'reason' => $item->reason,
+                    'status' => $item->status,
+                    'current_step' => null,
+                    'step_count' => 1,
+                    'decision_reason' => $item->status === AttendanceCorrectionRequest::STATUS_REJECTED ? $item->decision_reason : null,
+                    'decision_url' => $canDecide && $item->status === AttendanceCorrectionRequest::STATUS_PENDING
+                        ? route('portal.attendance.corrections.decide', [$tenant->id, $item->id]) : null,
+                    'work_date' => $item->record->work_date->toDateString(),
+                    'timezone' => $item->record->timezone,
+                    'clocked_in_at' => $item->record->clocked_in_at?->utc()->toIso8601String(),
+                    'proposed_clocked_out_at' => $item->proposed_clocked_out_at->utc()->toIso8601String(),
+                ]),
+            'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'missingSetup' => [],
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function leave(Request $request, LeaveRequestService $service, LeaveWorkflowService $workflow): HttpResponse
@@ -214,6 +309,7 @@ class PortalController extends Controller
             ...$context['props'],
             'requests' => $requests,
             'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'settingsUrl' => $context['props']['canDecide'] ? route('portal.leave.settings', ['tenant' => $tenant->id]) : null,
             'missingSetup' => $tenant === null ? [] : array_values(array_filter([
                 $workflow->activeLeaveTypes($tenant, ['per_page' => 1])->isEmpty() ? 'jenis cuti' : null,
                 $workflow->workflow($tenant)->isEmpty() ? 'alur persetujuan cuti' : null,
@@ -221,12 +317,42 @@ class PortalController extends Controller
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
+    public function leaveSettings(Request $request, LeaveWorkflowService $workflow, CompanyHolidayService $holidays, ScheduleTimeResolver $timeResolver): HttpResponse
+    {
+        $context = $this->approvalContext($request, rules: ['year' => ['nullable', 'integer', 'between:2000,2100']]);
+        $tenant = $context['tenant'];
+        abort_if($tenant === null, 404);
+        abort_unless($context['props']['canDecide'], 403);
+        $year = (int) ($context['input']['year'] ?? Carbon::now($this->companyTimezone($tenant, $timeResolver))->year);
+
+        return $this->renderPage($request, 'LeaveSettings', [
+            'companyName' => $tenant->name,
+            'pageUrl' => route('portal.leave.settings'),
+            'tenantId' => $tenant->id,
+            'types' => collect($workflow->leaveTypes($tenant, ['per_page' => 100])->items())->map(fn (LeaveType $type): array => [
+                ...$type->only(['id', 'code', 'name', 'is_active', 'tracks_balance', 'annual_allocation_days', 'min_service_months', 'max_carryover_days']),
+                'update_url' => route('portal.leave.settings.types.update', [$tenant->id, $type->id]),
+            ]),
+            'typeStoreUrl' => route('portal.leave.settings.types.store', $tenant->id),
+            'owners' => $this->activeOwners($tenant),
+            'workflow' => $workflow->workflow($tenant)->pluck('approver_user_id')->map(fn (int|string $id): int => (int) $id),
+            'workflowUrl' => route('portal.leave.settings.workflow', $tenant->id),
+            'year' => $year,
+            'holidays' => $holidays->forYear($tenant, $year)->map(fn (CompanyHoliday $holiday): array => [
+                'id' => $holiday->id,
+                'date' => $holiday->date->toDateString(),
+                'name' => $holiday->name,
+                'delete_url' => route('portal.leave.settings.holidays.destroy', [$tenant->id, $holiday->id]),
+            ]),
+            'holidayStoreUrl' => route('portal.leave.settings.holidays.store', $tenant->id),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
     public function overtime(Request $request, OvertimeService $service, ScheduleTimeResolver $timeResolver): HttpResponse
     {
         $context = $this->approvalContext($request);
         $tenant = $context['tenant'];
-        $companyTimezone = $tenant?->companyProfile?->timezone;
-        $timezone = is_string($companyTimezone) && $timeResolver->isValidIanaTimezone($companyTimezone) ? $companyTimezone : 'UTC';
+        $timezone = $this->companyTimezone($tenant, $timeResolver);
         $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
             ->through(fn (OvertimeRequest $item): array => [
                 ...$this->approvalRow($item, $context['user'], $tenant, 'portal.overtime.decide'),
@@ -241,17 +367,12 @@ class PortalController extends Controller
             'counts' => $tenant === null ? null : $service->statusCounts($tenant),
             'missingSetup' => $tenant !== null && $service->workflow($tenant)->isEmpty() ? ['alur persetujuan lembur'] : [],
             'timezone' => $timezone,
+            'workflow' => $context['props']['canDecide'] ? [
+                'owners' => $this->activeOwners($tenant),
+                'approvers' => $service->workflow($tenant)->pluck('approver_user_id')->map(fn (int|string $id): int => (int) $id),
+                'url' => route('portal.overtime.workflow', $tenant->id),
+            ] : null,
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
-    }
-
-    public function payroll(Request $request): Response
-    {
-        return $this->renderPage($request, 'Payroll');
-    }
-
-    public function reports(Request $request): Response
-    {
-        return $this->renderPage($request, 'Reports');
     }
 
     public function settings(Request $request, TenantContext $tenantContext, AttendanceDefaultConfigurationService $configurations, ScheduleTimeResolver $timeResolver, HrUserService $hrUsers): HttpResponse
@@ -310,6 +431,15 @@ class PortalController extends Controller
             'mapsPublicKey' => $canManage ? config('services.overpass.maps_public_key') : null,
             'geocodingAvailable' => $canManage && filled(config('services.overpass.geocoding_key')),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * @return Collection<int, array{id: int, name: string}>
+     */
+    private function activeOwners(Tenant $tenant): Collection
+    {
+        return $tenant->users()->wherePivot('role', 'owner')->wherePivot('status', 'active')->orderBy('name')->get()
+            ->map(fn (User $owner): array => ['id' => $owner->id, 'name' => $owner->name]);
     }
 
     /**
@@ -433,6 +563,57 @@ class PortalController extends Controller
         return $account;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function employeePayroll(Request $request, Tenant $company, Employee $employee): ?array
+    {
+        if ($company->pivot->role !== 'owner') {
+            return null;
+        }
+        $profile = app(StatutoryPayrollSettingService::class)->profile($employee->id);
+
+        return [
+            'salaries' => collect(app(EmployeeSalaryService::class)->history($request->user(), $employee->id, 12)->items())
+                ->map(fn (EmployeeSalary $salary): array => [
+                    'id' => $salary->id,
+                    'effective_date' => $salary->effective_date->toDateString(),
+                    'monthly_amount' => $salary->monthly_amount,
+                ]),
+            'salary_url' => route('portal.payroll.employees.salary', [$company->id, $employee->id]),
+            'profile' => $profile?->only(['ptkp_status', 'bpjs_employment', 'bpjs_pension', 'bpjs_health']),
+            'profile_url' => route('portal.payroll.employees.profile', [$company->id, $employee->id]),
+            'ptkp_statuses' => array_keys(config('statutory_payroll.ptkp')),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function employeeFiles(Tenant $company, Employee $employee): array
+    {
+        $canManage = $company->pivot->role === 'owner';
+
+        return [
+            'contracts' => app(EmploymentContractService::class)->contracts($employee->id)->sortByDesc('start_date')->values()
+                ->map(fn (EmploymentContract $contract): array => [
+                    ...$contract->only(['id', 'contract_number', 'contract_type', 'status', 'notes']),
+                    'start_date' => $contract->start_date->toDateString(),
+                    'end_date' => $contract->end_date?->toDateString(),
+                    'update_url' => $canManage ? route('portal.employees.contracts.update', [$company->id, $employee->id, $contract->id]) : null,
+                ]),
+            'contract_url' => $canManage ? route('portal.employees.contracts.store', [$company->id, $employee->id]) : null,
+            'documents' => app(EmployeeDocumentService::class)->documents($employee->id)->sortByDesc('created_at')->values()
+                ->map(fn (EmployeeDocument $document): array => [
+                    ...$document->only(['id', 'document_type', 'title', 'original_filename', 'size_bytes', 'shared_with_employee']),
+                    'download_url' => $canManage ? route('portal.employees.documents.download', [$company->id, $employee->id, $document->id]) : null,
+                    'share_url' => $canManage ? route('portal.employees.documents.share', [$company->id, $employee->id, $document->id]) : null,
+                    'archive_url' => $canManage ? route('portal.employees.documents.archive', [$company->id, $employee->id, $document->id]) : null,
+                ]),
+            'document_url' => $canManage ? route('portal.employees.documents.store', [$company->id, $employee->id]) : null,
+        ];
+    }
+
     private function invitationsConfigured(): bool
     {
         foreach (['digest', 'signing'] as $ring) {
@@ -445,46 +626,6 @@ class PortalController extends Controller
         }
 
         return true;
-    }
-
-    private function canAccessPortal(User $user): bool
-    {
-        return $user->isActive()
-            && $user->hasVerifiedEmail()
-            && $user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->exists();
-    }
-
-    /**
-     * @return array{user: User, tenant: Tenant|null, status: string|null, search: string|null, props: array<string, mixed>}
-     */
-    private function approvalContext(Request $request): array
-    {
-        $user = $request->user();
-        abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
-        $input = $request->validate([
-            'tenant' => ['nullable', 'uuid'],
-            'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
-            'search' => ['nullable', 'string', 'max:255'],
-        ]);
-        $tenants = $user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])
-            ->orderBy('tenants.name')->get();
-        $tenantId = $input['tenant'] ?? ($tenants->count() === 1 ? $tenants->first()->id : null);
-        $tenant = $tenantId === null ? null : $tenants->firstWhere('id', $tenantId);
-        abort_if($tenantId !== null && $tenant === null, 404);
-
-        return [
-            'user' => $user,
-            'tenant' => $tenant,
-            'status' => $input['status'] ?? null,
-            'search' => $input['search'] ?? null,
-            'props' => [
-                'tenants' => $tenants->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'role' => $item->pivot->role]),
-                'selectedTenantId' => $tenant?->id,
-                'canDecide' => $tenant?->pivot->role === 'owner',
-                'status' => $input['status'] ?? '',
-                'search' => $input['search'] ?? '',
-            ],
-        ];
     }
 
     /**
@@ -500,8 +641,7 @@ class PortalController extends Controller
 
         return [
             'id' => $item->id,
-            'employee_name' => $item->employee->display_name ?: trim($item->employee->first_name.' '.$item->employee->last_name),
-            'employee_number' => $item->employee->employee_number,
+            ...$this->employeeIdentity($item->employee),
             'reason' => $item->reason,
             'status' => $item->status,
             'current_step' => $current === null ? null : (int) $current->step_order,
@@ -511,26 +651,24 @@ class PortalController extends Controller
         ];
     }
 
-    private function renderPage(Request $request, string $page, array $props = []): Response
+    /**
+     * @return array<string, mixed>
+     */
+    private function employeeLeave(Tenant $tenant, Employee $employee, LeaveBalanceService $balances, LeaveWorkflowService $workflow): array
     {
-        $user = $request->user();
-        abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
+        $types = collect($workflow->leaveTypes($tenant, ['per_page' => 100])->items());
 
-        return Inertia::render('Portal/'.$page, [
-            'name' => $user->name,
-            'logoutUrl' => route('portal.logout'),
-            'navigation' => [
-                'dashboard' => route('portal.dashboard'),
-                'employees' => route('portal.employees'),
-                'organization' => route('portal.organization'),
-                'attendance' => route('portal.attendance'),
-                'leave' => route('portal.leave'),
-                'overtime' => route('portal.overtime'),
-                'payroll' => route('portal.payroll'),
-                'reports' => route('portal.reports'),
-                'settings' => route('portal.settings'),
-            ],
-            ...$props,
-        ]);
+        return [
+            'balances' => collect($balances->ownerBalances($tenant, $employee->id)->items())->map(fn (LeaveBalance $balance): array => [
+                'id' => $balance->id,
+                'type' => $types->firstWhere('id', $balance->leave_type_id)?->name,
+                ...$balance->only(['year', 'allocated_days', 'carried_over_days', 'reserved_days', 'used_days']),
+                'available_days' => $balance->allocated_days - $balance->reserved_days - $balance->used_days,
+            ]),
+            'types' => $types->where('tracks_balance', true)->values()->map(fn (LeaveType $type): array => $type->only(['id', 'name'])),
+            // The page replaces the placeholders with the chosen type and year.
+            'allocateUrl' => $tenant->pivot->role === 'owner'
+                ? route('portal.employees.leave-balance', [$tenant->id, $employee->id, '00000000-0000-0000-0000-000000000000', 0]) : null,
+        ];
     }
 }

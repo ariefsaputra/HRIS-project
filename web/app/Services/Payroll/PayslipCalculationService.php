@@ -15,14 +15,17 @@ use Illuminate\Validation\ValidationException;
 
 class PayslipCalculationService
 {
+    public function __construct(private readonly StatutoryPayrollService $statutory) {}
+
     /**
      * The caller locks the employee row before invoking this method.
      *
-     * @param  list<array{name: string, amount: string}>  $allowances
+     * @param  list<array{name: string, amount: string, is_fixed?: bool}>  $allowances
      * @param  list<array{name: string, amount: string}>  $deductions
+     * @param  array{gross: string, pension: string, tax: string}|null  $taxOpening
      * @return array<string, mixed>
      */
-    public function calculate(Employee $employee, string $period, ?string $endDate, array $allowances, array $deductions): array
+    public function calculate(Employee $employee, string $period, ?string $endDate, array $allowances, array $deductions, ?array $taxOpening = null): array
     {
         $start = Carbon::createFromFormat('!Y-m-d', $period);
         $end = $start->copy()->endOfMonth()->startOfDay();
@@ -102,6 +105,19 @@ class PayslipCalculationService
         foreach ($deductions as $line) {
             $deduction = $deduction->plus($line['amount']);
         }
+        $statutory = $this->statutory->calculate($employee, $start, [
+            'first' => $first, 'last' => $last, 'final_month' => $start->month === 12 || ($endDate !== null && $employmentEnd->lte($end)),
+            'salary' => $this->salaryFor($salaries, $last)->monthly_amount, 'base' => $base, 'daily' => $daily,
+            'working_days_per_week' => $versions->flatten()->mapWithKeys(fn (PayrollWorkdayVersion $version): array => [
+                $version->id => collect($version->days)->filter(fn (array $day): bool => (bool) $day['is_working_day'])->count(),
+            ])->all(),
+        ], $allowances, $taxOpening);
+        if ($statutory !== null) {
+            $gross = $gross->plus($statutory['overtime_amount']);
+            foreach ($statutory['employee_deductions'] as $line) {
+                $deduction = $deduction->plus($line['amount']);
+            }
+        }
         $net = $gross->minus($deduction);
         if ($net->isNegative()) {
             throw ValidationException::withMessages(['deductions' => 'Deductions cannot exceed gross pay.']);
@@ -118,6 +134,7 @@ class PayslipCalculationService
                 'employee_status' => $employee->status, 'employment_first' => $first->toDateString(),
                 'employment_last' => $last->toDateString(), 'total_workdays' => $totalWorkdays,
                 'paid_workdays' => $paidWorkdays, 'days' => $daily,
+                ...($statutory === null ? [] : ['statutory' => $statutory]),
             ],
             'base_amount' => (string) $base->toScale(2), 'gross_amount' => (string) $gross->toScale(2),
             'deduction_amount' => (string) $deduction->toScale(2), 'net_amount' => (string) $net->toScale(2),

@@ -10,27 +10,48 @@ while the initial Phase 5 overtime slice is developed.
 Owners configure tenant leave types and an ordered workflow of verified,
 active tenant owners. An employee submits a full-day date range and a reason;
 pending and approved requests cannot overlap. Employees may cancel their own
-pending requests. A rejection requires a reason. Accrual, carryover, holiday
-calculation, and attendance integration are not implemented.
+pending requests. A rejection requires a reason. Leave never changes attendance
+records.
 
-## Manual leave balances
+## Leave balances
 
 Balance tracking is optional per leave type and is disabled by default.
 An active owner sets the total allocation for an employee, leave type and
 calendar year. Allocations cannot be reduced below the sum of reserved and
 used days; changes are recorded with the actor and old/new totals.
 
-For a tracked type, a request reserves every calendar day in its inclusive
-date range, including weekends and holidays. Missing or insufficient allocations
+For a tracked type, a request reserves the employee's working days in its
+inclusive date range: days off in their schedule and company holidays are free.
+Days without any schedule still count, so a company that has not set schedules
+keeps calendar-day counting. A range without a working day is rejected. Days are
+fixed at submission; later schedule or holiday changes do not recount a request.
+Missing or insufficient allocations
 are rejected, as are ranges crossing calendar years. Final approval converts
 the reservation to used days; rejection or pending cancellation releases it.
 Earlier approval steps do not consume it. Existing requests without a
 reservation remain untracked when balance tracking is enabled later. Disabling
 tracking does not change reservations already made.
 
-There is no automatic entitlement, accrual, carryover, holiday exclusion, or
-adjustment of attendance. Employees may read only their own balances; owners
-manage allocations within their tenant.
+Employees may read only their own balances; owners manage allocations within
+their tenant.
+
+## Yearly allocation and carryover
+
+A tracked type may set `annual_allocation_days`. The hourly
+`leave-balances:grant` command then creates the balance for the current year, in
+the company time zone, for each active employee who has completed
+`min_service_months` (default 12). The whole allocation is granted at once.
+
+Unused days from the previous year are added up to `max_carryover_days` (default
+0). Days still reserved by a pending request are not carried over, and carried
+days do not expire separately. An existing balance, including a manual one, is
+never changed by the command. Grants are recorded without an actor.
+
+## Company holidays
+
+Owners add, rename, and delete holidays by date; HR may read them. No national
+calendar is bundled, because the official list changes every year. Holidays do
+not block clocking and do not change payroll.
 
 ## Approval workflow and reassignment
 

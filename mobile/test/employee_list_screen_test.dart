@@ -106,15 +106,15 @@ void main() {
         await openAddMethod(tester, method);
 
         expect(find.byType(EmployeeAddScreen), findsOneWidget);
-        expect(find.textContaining('Pratinjau saja.'), findsOneWidget);
         expect(find.textContaining(tenant.name), findsOneWidget);
         expect(find.byTooltip('Notifikasi'), findsOneWidget);
         expect(find.byType(NavigationBar), findsOneWidget);
-        expect(
-          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-          isNull,
-        );
         if (method == EmployeeAddMethod.single) {
+          expect(find.textContaining('Pratinjau saja.'), findsOneWidget);
+          expect(
+            tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+            isNull,
+          );
           expect(find.byType(TextField), findsNWidgets(2));
           for (final field in tester.widgetList<TextField>(
             find.byType(TextField),
@@ -122,13 +122,8 @@ void main() {
             expect(field.enabled, isFalse);
           }
         } else {
-          expect(find.text('Belum ada berkas dipilih'), findsOneWidget);
-          for (final button in tester.widgetList<OutlinedButton>(
-            find.byType(OutlinedButton),
-          )) {
-            expect(button.onPressed, isNull);
-          }
-          expect(find.byType(OutlinedButton), findsNWidgets(2));
+          expect(find.textContaining('Impor CSV'), findsOneWidget);
+          expect(find.byType(FilledButton), findsNothing);
         }
 
         await tester.pageBack();

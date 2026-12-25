@@ -22,7 +22,15 @@ import '../../features/employee/data/employee_list_repository.dart';
 import '../../features/employee/data/employee_profile_repository.dart';
 import '../../features/employee/presentation/employee_profile_screen.dart';
 import '../../features/employee/presentation/employee_list_screen.dart';
+import '../../features/attendance/data/employee_schedule_repository.dart';
+import '../../features/attendance/presentation/employee_schedule_screen.dart';
+import '../../features/employee/data/employee_own_files_repository.dart';
+import '../../features/employee/presentation/employee_own_files_screen.dart';
 import '../../features/leave/presentation/admin_leave_screen.dart';
+import '../../features/notifications/data/notification_inbox.dart';
+import '../../features/notifications/data/notification_repository.dart';
+import '../../features/payroll/data/employee_payslip_repository.dart';
+import '../../features/payroll/presentation/employee_payslips_screen.dart';
 import '../../features/leave/presentation/employee_leave_screen.dart';
 import '../../features/leave/data/admin_leave_repository.dart';
 import '../../features/leave/data/employee_leave_repository.dart';
@@ -53,6 +61,10 @@ class MainNavigationScreen extends StatefulWidget {
   final AdminLeaveRepository? adminLeaveRepository;
   final EmployeeLeaveRepository? employeeLeaveRepository;
   final EmployeeOvertimeRepository? employeeOvertimeRepository;
+  final EmployeeScheduleRepository? employeeScheduleRepository;
+  final EmployeeOwnFilesRepository? employeeOwnFilesRepository;
+  final EmployeePayslipRepository? employeePayslipRepository;
+  final NotificationRepository? notificationRepository;
   final AdminOvertimeRepository? adminOvertimeRepository;
   final AdminSettingsRepository? adminSettingsRepository;
   final AdminPayrollRepository? adminPayrollRepository;
@@ -75,6 +87,10 @@ class MainNavigationScreen extends StatefulWidget {
     this.adminLeaveRepository,
     this.employeeLeaveRepository,
     this.employeeOvertimeRepository,
+    this.employeeScheduleRepository,
+    this.employeeOwnFilesRepository,
+    this.employeePayslipRepository,
+    this.notificationRepository,
     this.adminOvertimeRepository,
     this.adminSettingsRepository,
     this.adminPayrollRepository,
@@ -98,6 +114,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _attendanceRefreshVersion = 0;
   int _historyRequestVersion = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  NotificationInbox? _inbox;
+
+  @override
+  void initState() {
+    super.initState();
+    _createInbox();
+  }
+
+  @override
+  void didUpdateWidget(covariant MainNavigationScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tenant.id != widget.tenant.id ||
+        oldWidget.notificationRepository != widget.notificationRepository) {
+      _inbox?.dispose();
+      _createInbox();
+    }
+  }
+
+  @override
+  void dispose() {
+    _inbox?.dispose();
+    super.dispose();
+  }
+
+  void _createInbox() {
+    _inbox = switch (widget.notificationRepository) {
+      final repository? => NotificationInbox(
+        repository,
+        widget.tenant.id,
+        onOpen: _openNotification,
+      )..load(),
+      null => null,
+    };
+  }
+
+  void _openNotification(AppNotification notification) {
+    final navigator = Navigator.of(context);
+    final mainRoute = ModalRoute.of(context)!;
+    final open = switch (notification.eventType) {
+      'leave_approval_needed' when _isAdmin => _openLeave,
+      'leave_decided' when widget.employeeLeaveRepository != null =>
+        _openEmployeeLeave,
+      'payslip_published' when widget.employeePayslipRepository != null =>
+        _openEmployeePayslips,
+      'attendance_correction_decided'
+          when widget.attendanceHistoryRepository != null =>
+        _openAttendanceHistory,
+      _ => null,
+    };
+    if (open == null) return;
+    navigator.popUntil((route) => route == mainRoute);
+    open();
+  }
 
   bool get _isAdmin => widget.tenant.canAccessAdminDashboard;
 
@@ -214,6 +283,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               onOvertimePressed: widget.employeeOvertimeRepository == null
                   ? null
                   : _openEmployeeOvertime,
+              onSchedulePressed: widget.employeeScheduleRepository == null
+                  ? null
+                  : _openEmployeeSchedule,
+              onDocumentsPressed: widget.employeeOwnFilesRepository == null
+                  ? null
+                  : _openEmployeeOwnFiles,
+              onPayslipsPressed: widget.employeePayslipRepository == null
+                  ? null
+                  : _openEmployeePayslips,
               onAccountPressed: () => _selectTab(2),
             )
           : _DashboardPlaceholder(tenantName: widget.tenant.name),
@@ -367,6 +445,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
+  void _openEmployeeSchedule() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeScheduleScreen(
+          tenant: widget.tenant,
+          repository: widget.employeeScheduleRepository!,
+          appBar: _subpageAppBar(routeContext, 'Jadwal Shift'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeeOwnFiles() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeOwnFilesScreen(
+          tenant: widget.tenant,
+          repository: widget.employeeOwnFilesRepository!,
+          appBar: _subpageAppBar(routeContext, 'Dokumen Kerja'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeePayslips() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeePayslipsScreen(
+          tenant: widget.tenant,
+          repository: widget.employeePayslipRepository!,
+          appBar: _subpageAppBar(routeContext, 'Slip Gaji'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
   void _openAdminPreview(AdminPreviewPage page) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -387,6 +504,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               : null,
           appBar: page == AdminPreviewPage.settings
               ? GlobalAppBar(
+                  inbox: _inbox,
                   title: page.title,
                   companyName: widget.tenant.name,
                   centerTitle: false,
@@ -416,6 +534,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   PreferredSizeWidget _subpageAppBar(BuildContext routeContext, String title) {
     return GlobalAppBar(
+      inbox: _inbox,
       title: title,
       onMenuPressed: _showMenu,
       onBackPressed: () => Navigator.of(routeContext).pop(),
@@ -490,6 +609,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             : const [],
       ),
       appBar: GlobalAppBar(
+        inbox: _inbox,
         onMenuPressed: _showMenu,
         compact: _isAdmin && _selectedIndex == 1,
         onBackPressed: isEmployeeAttendance || isEmployeeAccount

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\PayslipResource;
 use App\Models\User;
+use App\Services\HrCore\PrivateFileLinkService;
 use App\Services\Payroll\PayslipPdfService;
 use App\Services\Payroll\PayslipService;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,12 @@ class EmployeePayslipController extends Controller
         $actor = $this->actor($request);
 
         return $this->pdf->download($actor, $this->service->employeeShow($actor, $payslip));
+    }
+
+    public function link(Request $request, string $payslip, PrivateFileLinkService $links): JsonResponse
+    {
+        return response()->json(['data' => $links->forOwnPayslip($this->actor($request), $payslip)])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     private function actor(Request $request): User

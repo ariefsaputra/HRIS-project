@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'storage_path',
     'mime_type',
     'size_bytes',
+    'shared_with_employee',
     'uploaded_by_user_id',
     'archived_at',
 ])]
@@ -43,6 +44,7 @@ class EmployeeDocument extends Model
     {
         return [
             'size_bytes' => 'integer',
+            'shared_with_employee' => 'boolean',
             'archived_at' => 'datetime',
         ];
     }

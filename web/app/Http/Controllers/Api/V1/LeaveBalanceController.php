@@ -11,6 +11,8 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class LeaveBalanceController extends Controller
 {
@@ -30,6 +32,23 @@ class LeaveBalanceController extends Controller
         abort_unless($user instanceof User, 401);
 
         return LeaveBalanceResource::collection($this->service->employeeBalances($this->tenantContext->current(), $user));
+    }
+
+    public function dayCount(Request $request): JsonResponse
+    {
+        $input = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        if (Carbon::parse($input['start_date'])->diffInDays(Carbon::parse($input['end_date'])) > 365) {
+            throw ValidationException::withMessages(['end_date' => 'The leave period may cover at most 366 days.']);
+        }
+
+        return response()->json(['data' => $this->service->dayCount(
+            $this->tenantContext->current(), $user, $input['start_date'], $input['end_date'],
+        )])->header('Cache-Control', 'private, no-store');
     }
 
     public function allocate(LeaveBalanceRequest $request, string $employee, string $leaveType, string $year): JsonResponse

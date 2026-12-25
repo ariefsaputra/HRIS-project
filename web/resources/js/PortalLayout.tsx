@@ -5,7 +5,6 @@ import { ChartBarIcon } from '@phosphor-icons/react/ChartBar';
 import { ClockIcon } from '@phosphor-icons/react/Clock';
 import { GearSixIcon } from '@phosphor-icons/react/GearSix';
 import { HouseIcon } from '@phosphor-icons/react/House';
-import { InfoIcon } from '@phosphor-icons/react/Info';
 import { SignOutIcon } from '@phosphor-icons/react/SignOut';
 import { SparkleIcon } from '@phosphor-icons/react/Sparkle';
 import { SquaresFourIcon } from '@phosphor-icons/react/SquaresFour';
@@ -22,10 +21,6 @@ export type PortalPageProps = {
 type PageKey = keyof PortalPageProps['navigation'];
 
 export const panelClass = 'min-w-0 rounded-2xl border border-[#e6e9e5] bg-white p-5 shadow-[0_2px_8px_rgba(27,52,40,0.025)]';
-
-export function PreviewNotice({ children }: { children: ReactNode }) {
-    return <div role="note" className="mt-6 flex items-start gap-2.5 rounded-xl border border-[#eadfbb] bg-[#fffbef] px-4 py-3 text-xs leading-5 text-[#856d35]"><InfoIcon size={17} className="mt-0.5 shrink-0" /><p><strong>Pratinjau.</strong> {children}</p></div>;
-}
 
 export default function PortalLayout({ name, logoutUrl, navigation, active, title, children }: PortalPageProps & { active: PageKey; title: string; children: ReactNode }) {
     const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();

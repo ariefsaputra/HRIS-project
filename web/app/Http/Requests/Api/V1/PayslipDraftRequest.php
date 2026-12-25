@@ -17,19 +17,26 @@ class PayslipDraftRequest extends FormRequest
         $creating = $this->isMethod('post');
         $amount = ['required', 'string', 'regex:/\A(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?\z/', 'not_regex:/\A0(?:\.0{1,2})?\z/'];
 
+        $money = 'regex:/\A(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?\z/';
+
         return [
             'employee_id' => $creating ? ['required', 'uuid'] : ['prohibited'],
             'period' => $creating ? ['required', 'date_format:Y-m', 'regex:/\A[1-9][0-9]{3}-(?:0[1-9]|1[0-2])\z/'] : ['prohibited'],
             'expected_version' => $creating ? ['prohibited'] : ['required', 'integer', 'min:1'],
             'employment_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'allowances' => ['present', 'array', 'list', 'max:50'],
-            'allowances.*' => ['required', 'array:name,amount'],
+            'allowances.*' => ['required', 'array:name,amount,is_fixed'],
             'allowances.*.name' => ['required', 'string', 'max:200'],
             'allowances.*.amount' => $amount,
+            'allowances.*.is_fixed' => ['sometimes', 'boolean:strict'],
             'deductions' => ['present', 'array', 'list', 'max:50'],
             'deductions.*' => ['required', 'array:name,amount'],
             'deductions.*.name' => ['required', 'string', 'max:200'],
             'deductions.*.amount' => $amount,
+            'tax_opening' => ['nullable', 'array:gross,pension,tax'],
+            'tax_opening.gross' => ['required_with:tax_opening', 'string', $money],
+            'tax_opening.pension' => ['required_with:tax_opening', 'string', $money],
+            'tax_opening.tax' => ['required_with:tax_opening', 'string', $money],
             'tenant_id' => ['prohibited'],
             'status' => ['prohibited'],
             'base_amount' => ['prohibited'],

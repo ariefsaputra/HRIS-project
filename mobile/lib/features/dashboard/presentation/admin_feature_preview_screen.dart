@@ -4,6 +4,7 @@ import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/approval_request_list.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/admin_overtime_repository.dart';
 import '../data/admin_settings_repository.dart';
@@ -190,8 +191,10 @@ class AdminFeaturePreviewScreen extends StatelessWidget {
                 const SizedBox(height: 28),
                 if (page == AdminPreviewPage.overtime &&
                     overtimeRepository != null)
-                  _OvertimeResults(
-                    tenant: tenant,
+                  ApprovalRequestList(
+                    tenantId: tenant.id,
+                    noun: 'lembur',
+                    isOwner: tenant.isOwner,
                     repository: overtimeRepository!,
                   )
                 else if (page == AdminPreviewPage.payroll &&
@@ -711,159 +714,6 @@ class _SettingsResultsState extends State<_SettingsResults> {
           ),
           TextButton.icon(
             onPressed: _load,
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _OvertimeResults extends StatefulWidget {
-  final TenantModel tenant;
-  final AdminOvertimeRepository repository;
-
-  const _OvertimeResults({required this.tenant, required this.repository});
-
-  @override
-  State<_OvertimeResults> createState() => _OvertimeResultsState();
-}
-
-class _OvertimeResultsState extends State<_OvertimeResults> {
-  AdminOvertimePage? _result;
-  String? _error;
-  bool _loading = false;
-  int _requestId = 0;
-  int _page = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _load(1);
-  }
-
-  @override
-  void didUpdateWidget(covariant _OvertimeResults oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.tenant.id != widget.tenant.id ||
-        oldWidget.repository != widget.repository) {
-      _load(1);
-    }
-  }
-
-  @override
-  void dispose() {
-    _requestId++;
-    super.dispose();
-  }
-
-  Future<void> _load(int page) async {
-    final requestId = ++_requestId;
-    setState(() {
-      _page = page;
-      _loading = true;
-      _result = null;
-      _error = null;
-    });
-    try {
-      final result = await widget.repository.list(
-        tenantId: widget.tenant.id,
-        page: page,
-      );
-      if (mounted && requestId == _requestId) {
-        setState(() => _result = result);
-      }
-    } on DioException catch (error) {
-      if (mounted && requestId == _requestId) {
-        setState(() {
-          _error = switch (error.response?.statusCode) {
-            401 => 'Sesi tidak berlaku. Silakan masuk kembali.',
-            403 => 'Anda tidak memiliki izin melihat lembur.',
-            400 || 404 => 'Tenant tidak tersedia. Periksa kembali akses Anda.',
-            429 => 'Terlalu banyak permintaan. Coba lagi nanti.',
-            _ => 'Lembur gagal dimuat. Periksa koneksi dan coba lagi.',
-          };
-        });
-      }
-    } on FormatException {
-      if (mounted && requestId == _requestId) {
-        setState(() => _error = 'Respons lembur tidak valid.');
-      }
-    } finally {
-      if (mounted && requestId == _requestId) {
-        setState(() => _loading = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final result = _result;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Pengajuan dan riwayat',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Waktu rencana dari server (UTC); persetujuan tidak tersedia di layar ini.',
-        ),
-        const SizedBox(height: 14),
-        if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
-        ] else if (result != null) ...[
-          if (result.requests.isEmpty)
-            const Text('Belum ada pengajuan lembur.')
-          else
-            for (final request in result.requests)
-              Card(
-                child: ListTile(
-                  title: Text(request.employeeName),
-                  subtitle: Text(
-                    '${request.employeeNumber} · ${request.status}\n'
-                    '${request.plannedStart} – ${request.plannedEnd}',
-                  ),
-                ),
-              ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} pengajuan · Halaman ${result.page}'),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: result.page > 1
-                        ? () => _load(result.page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  TextButton(
-                    onPressed: result.page < result.lastPage
-                        ? () => _load(result.page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: () => _load(1),
             icon: const Icon(AppIcons.refreshRounded),
             label: const Text('Muat ulang'),
           ),

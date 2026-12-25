@@ -10,6 +10,7 @@ use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\OperationalNotificationService;
 use App\Tenancy\TenantContext;
+use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,40 @@ class PayslipService
         Gate::forUser($actor)->authorize('listAny', Payslip::class);
 
         return $this->query()->orderByDesc('period')->orderBy('id')->paginate(min(max($perPage, 1), 100));
+    }
+
+    /**
+     * @param  array{month?: string|null, status?: string|null, search?: string|null}  $filters
+     */
+    public function portalList(User $actor, array $filters): LengthAwarePaginator
+    {
+        Gate::forUser($actor)->authorize('listAny', Payslip::class);
+
+        return $this->query()
+            ->when($filters['month'] ?? null, fn (Builder $query, string $month): Builder => $query->whereDate('period', $month.'-01'))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status): Builder => $query->where('status', $status))
+            ->when($filters['search'] ?? null, fn (Builder $query, string $search): Builder => $query->whereIn(
+                'employee_id',
+                Employee::withTrashed()->where('tenant_id', $this->tenantContext->current()->id)->matchingIdentity($search)->select('id'),
+            ))
+            ->orderByDesc('period')->orderBy('id')->paginate(15)->withQueryString();
+    }
+
+    /** @return array{draft: int, published: int, published_net: string} */
+    public function monthTotals(User $actor, string $month): array
+    {
+        Gate::forUser($actor)->authorize('listAny', Payslip::class);
+        $payslips = $this->query()->whereDate('period', $month.'-01')->get(['status', 'net_amount']);
+        $published = $payslips->where('status', 'published');
+
+        return [
+            'draft' => $payslips->where('status', 'draft')->count(),
+            'published' => $published->count(),
+            'published_net' => (string) $published->reduce(
+                fn (BigDecimal $total, Payslip $payslip): BigDecimal => $total->plus($payslip->net_amount),
+                BigDecimal::zero()->toScale(2),
+            ),
+        ];
     }
 
     public function ownerShow(User $actor, string $id): Payslip
@@ -77,7 +112,7 @@ class PayslipService
             $allowances = array_values($input['allowances']);
             $deductions = array_values($input['deductions']);
             $end = $input['employment_end_date'] ?? null;
-            $calculation = $this->calculations->calculate($employee, $period, $end, $allowances, $deductions);
+            $calculation = $this->calculations->calculate($employee, $period, $end, $allowances, $deductions, $input['tax_opening'] ?? null);
             $payslip = Payslip::query()->create([
                 'tenant_id' => $employee->tenant_id, 'employee_id' => $employee->id, 'period' => $period,
                 'employment_end_date' => $end, 'status' => 'draft', 'version' => 1,
@@ -100,7 +135,7 @@ class PayslipService
             $allowances = array_values($input['allowances']);
             $deductions = array_values($input['deductions']);
             $end = $input['employment_end_date'] ?? null;
-            $calculation = $this->calculations->calculate($employee, $payslip->period->toDateString(), $end, $allowances, $deductions);
+            $calculation = $this->calculations->calculate($employee, $payslip->period->toDateString(), $end, $allowances, $deductions, $input['tax_opening'] ?? null);
             $payslip->update([
                 'employment_end_date' => $end, 'version' => $payslip->version + 1,
                 'employee_snapshot' => $this->employeeSnapshot($employee),
@@ -119,7 +154,7 @@ class PayslipService
             $this->assertPeriodAllowed($payslip->period->toDateString());
             $calculation = $this->calculations->calculate(
                 $employee, $payslip->period->toDateString(), $payslip->employment_end_date?->toDateString(),
-                $payslip->allowances, $payslip->deductions,
+                $payslip->allowances, $payslip->deductions, $payslip->source_snapshot['statutory']['tax']['opening'] ?? null,
             );
             if ($this->canonicalSnapshot($calculation['source_snapshot']) !== $this->canonicalSnapshot($payslip->source_snapshot)
                 || $calculation['base_amount'] !== $payslip->base_amount

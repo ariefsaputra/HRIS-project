@@ -21,6 +21,7 @@ class EmployeeDocumentResource extends JsonResource
             'original_filename' => $this->original_filename,
             'mime_type' => $this->mime_type,
             'size_bytes' => $this->size_bytes,
+            'shared_with_employee' => (bool) $this->shared_with_employee,
             'archived_at' => $this->archived_at,
             'created_at' => $this->created_at,
         ];

@@ -481,10 +481,7 @@ void main() {
     expect(adapter.requests.single.path, '/overtime/requests');
     expect(adapter.requests.single.headers['X-Tenant-ID'], tenant.id);
     expect(find.text('1 employee 1'), findsOneWidget);
-    expect(
-      find.textContaining('Waktu rencana dari server (UTC)'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Keputusan hanya untuk owner'), findsOneWidget);
     await tester.ensureVisible(find.text('Berikutnya'));
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
@@ -695,6 +692,13 @@ class _OvertimeAdapter implements HttpClientAdapter {
         : {
             'data': [
               {
+                'id': 'overtime-$page',
+                'reason': 'Tutup buku',
+                'can_decide': false,
+                'current_approval_step': 1,
+                'approval_steps': [
+                  {'step_order': 1, 'status': 'pending'},
+                ],
                 'employee': {
                   'name': '$tenant employee $page',
                   'employee_number': 'EMP-$page',

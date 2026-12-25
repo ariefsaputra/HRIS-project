@@ -21,6 +21,9 @@ class LeaveTypeResource extends JsonResource
             'description' => $this->description,
             'is_active' => (bool) $this->is_active,
             'tracks_balance' => (bool) $this->tracks_balance,
+            'annual_allocation_days' => $this->annual_allocation_days,
+            'min_service_months' => $this->min_service_months,
+            'max_carryover_days' => $this->max_carryover_days,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

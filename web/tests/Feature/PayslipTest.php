@@ -72,6 +72,14 @@ class PayslipTest extends TestCase
         $this->assertDatabaseHas('employee_change_events', ['employee_id' => $f['employee']->id, 'actor_user_id' => $f['employee_user']->id, 'event_type' => 'payslip_downloaded']);
         $this->asUser($f['owner'], $f['tenant'])->putJson('/api/v1/payroll/payslips/'.$id, $this->updatePayload(2))->assertStatus(409);
         $this->asUser($f['owner'], $f['tenant'])->postJson('/api/v1/payroll/payslips', $this->payload($f['employee']))->assertStatus(409);
+
+        $this->asUser($f['owner'], $f['tenant'])->postJson('/api/v1/payroll/me/payslips/'.$id.'/link')->assertForbidden();
+        $url = $this->asUser($f['employee_user'], $f['tenant'])->postJson('/api/v1/payroll/me/payslips/'.$id.'/link')->assertOk()->json('data.url');
+        $this->actingAsGuest('web');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get(str_replace('/'.$f['employee_user']->id.'/', '/'.$f['owner']->id.'/', $url))->assertForbidden();
+        $this->travel(3)->minutes();
+        $this->get($url)->assertForbidden();
     }
 
     public function test_payslip_publication_records_missing_account_without_blocking_publication(): void

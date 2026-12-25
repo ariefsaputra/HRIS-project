@@ -59,6 +59,9 @@ class LeaveWorkflowService
                 'description' => $input['description'] ?? null,
                 'is_active' => $input['is_active'] ?? true,
                 'tracks_balance' => $input['tracks_balance'] ?? false,
+                'annual_allocation_days' => $input['annual_allocation_days'] ?? null,
+                'min_service_months' => $input['min_service_months'] ?? 12,
+                'max_carryover_days' => $input['max_carryover_days'] ?? 0,
             ]);
 
             $this->recordConfigurationEvent($tenant, $actor, 'leave_type_created', [

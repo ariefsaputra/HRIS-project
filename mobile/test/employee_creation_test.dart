@@ -121,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tambah satu'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Undangan email ditahan'), findsOneWidget);
+    expect(find.textContaining('belum membuat akun karyawan'), findsOneWidget);
     await _fill(tester);
     await _submit(tester);
     await tester.binding.handlePopRoute();
@@ -166,7 +166,7 @@ void main() {
     adapter.wait!.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('Karyawan tersimpan.'), findsOneWidget);
-    expect(find.textContaining('Undangan belum dibuat'), findsOneWidget);
+    expect(find.textContaining('Undangan belum dikirim'), findsOneWidget);
     expect(adapter.requests, hasLength(1));
   });
 

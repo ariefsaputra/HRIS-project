@@ -8,6 +8,7 @@ use App\Http\Resources\Api\V1\AttendanceRecordResource;
 use App\Http\Resources\Api\V1\AttendanceTodayResource;
 use App\Models\User;
 use App\Services\Attendance\AttendanceCommandService;
+use App\Services\Attendance\EmployeeScheduleService;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -104,6 +105,27 @@ class EmployeeAttendanceController extends Controller
                 $filters,
             ),
         )->response()->header('Cache-Control', 'private, no-store');
+    }
+
+    public function show(
+        Request $request,
+        TenantContext $tenantContext,
+        AttendanceCommandService $attendance,
+        string $record,
+    ): JsonResponse {
+        return (new AttendanceRecordResource($attendance->record($this->user($request), $tenantContext->current(), $record)))
+            ->response()->header('Cache-Control', 'private, no-store');
+    }
+
+    public function schedule(Request $request, EmployeeScheduleService $schedules): JsonResponse
+    {
+        $range = $request->validate([
+            'from' => ['sometimes', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'date_format:Y-m-d'],
+        ]);
+
+        return response()->json(['data' => $schedules->days($this->user($request), $range['from'] ?? null, $range['to'] ?? null)])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     private function user(Request $request): User

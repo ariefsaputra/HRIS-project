@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import '../../../core/network/private_file_link.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_list_repository.dart';
 import '../data/employee_profile_repository.dart';
+import 'employee_additional_locations.dart';
 import 'employee_edit_screen.dart';
 import 'employee_photo.dart';
 
@@ -26,6 +28,7 @@ class EmployeeProfileScreen extends StatefulWidget {
   final TenantModel tenant;
   final String employeeId;
   final EmployeeProfileRepository repository;
+  final OpenLink? openLink;
   final ValueChanged<EmployeeListItem>? onAttendanceAssignmentSelected;
   final Future<bool> Function(Uri)? launchUri;
   final VoidCallback? onProfileUpdated;
@@ -35,6 +38,7 @@ class EmployeeProfileScreen extends StatefulWidget {
     required this.tenant,
     required this.employeeId,
     required this.repository,
+    this.openLink,
     this.onAttendanceAssignmentSelected,
     this.launchUri,
     this.onProfileUpdated,
@@ -64,6 +68,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
   int _scheduleRequestId = 0;
   List<EmployeeContract>? _contracts;
   List<EmployeeDocument>? _documents;
+  String? _openingDocumentId;
   String? _recordsError;
   bool _recordsLoading = false;
   int _requestId = 0;
@@ -585,7 +590,12 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                 employee.number,
                 divider: true,
               ),
-              _Info(AppIcons.mailOutline, 'Email', employee.email, divider: true),
+              _Info(
+                AppIcons.mailOutline,
+                'Email',
+                employee.email,
+                divider: true,
+              ),
               _Info(
                 AppIcons.phoneOutlined,
                 'No. Telepon',
@@ -787,38 +797,16 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Lokasi Penugasan',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text('Lokasi kerja pada penugasan HR saat ini.'),
-              ],
-            ),
-            Tooltip(
-              message: 'Penambahan beberapa lokasi belum tersedia.',
-              child: FilledButton.icon(
-                onPressed: null,
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                icon: const Icon(AppIcons.add),
-                label: const Text('Tambah Lokasi'),
-              ),
-            ),
-          ],
+        const Text(
+          'Lokasi Penugasan',
+          style: TextStyle(
+            fontFamily: AppTypography.headingFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
         ),
+        const SizedBox(height: 4),
+        const Text('Lokasi kerja pada penugasan HR saat ini.'),
         const SizedBox(height: 14),
         if (_locationLoading)
           const Center(child: CircularProgressIndicator())
@@ -898,6 +886,13 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
         const Text(
           'Status menunjukkan status lokasi; kelayakan absensi ditentukan server.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 20),
+        EmployeeAdditionalLocations(
+          key: ValueKey('${widget.tenant.id}:${widget.employeeId}'),
+          tenantId: widget.tenant.id,
+          employeeId: widget.employeeId,
+          repository: widget.repository,
         ),
       ],
     );
@@ -991,6 +986,25 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     ],
   );
 
+  Future<void> _openDocument(EmployeeDocument document) async {
+    setState(() => _openingDocumentId = document.id);
+    final opened = await openPrivateFile(
+      () => widget.repository.documentLink(
+        widget.tenant.id,
+        widget.employeeId,
+        document.id,
+      ),
+      openLink: widget.openLink,
+    );
+    if (!mounted) return;
+    setState(() => _openingDocumentId = null);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Dokumen tidak dapat dibuka.')),
+      );
+    }
+  }
+
   Widget _records() {
     final contracts = _section == _ProfileSection.contracts;
     return Column(
@@ -1045,11 +1059,24 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                         ),
                         Text(item.type),
                         Text(item.filename),
+                        if (widget.tenant.isOwner)
+                          TextButton.icon(
+                            onPressed: _openingDocumentId == null
+                                ? () => _openDocument(item)
+                                : null,
+                            icon: const Icon(AppIcons.downloadOutlined),
+                            label: Text(
+                              _openingDocumentId == item.id
+                                  ? 'Membuka...'
+                                  : 'Buka dokumen',
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ),
-              if (!contracts) const Text('Unduhan dokumen belum tersedia.'),
+              if (!contracts && !widget.tenant.isOwner)
+                const Text('Hanya owner yang dapat membuka berkasnya.'),
             ],
           ),
         ),

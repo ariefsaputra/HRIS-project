@@ -575,6 +575,18 @@ class AttendanceCommandService
             ->paginate((int) ($filters['per_page'] ?? 20));
     }
 
+    public function record(User $user, Tenant $tenant, string $recordId): AttendanceRecord
+    {
+        [$employee, $link] = $this->readEmployee($user, $tenant);
+
+        return AttendanceRecord::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('employee_id', $employee->getKey())
+            ->whereDate('work_date', '>=', $link->effective_from->toDateString())
+            ->with(['shift', 'workLocation', 'events.photo'])
+            ->findOrFail($recordId);
+    }
+
     /**
      * @return array{0: User, 1: Employee, 2: object, 3: EmployeeUserLink}
      */

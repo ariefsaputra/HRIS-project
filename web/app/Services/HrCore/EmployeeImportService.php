@@ -313,7 +313,11 @@ class EmployeeImportService
         }
 
         try {
-            $headers = fgetcsv($stream, null, ',', '"', '');
+            // Spreadsheets in Indonesian locale separate CSV fields with semicolons.
+            $firstLine = (string) fgets($stream);
+            $separator = str_contains($firstLine, ';') && ! str_contains($firstLine, ',') ? ';' : ',';
+            rewind($stream);
+            $headers = fgetcsv($stream, null, $separator, '"', '');
             if (! is_array($headers)) {
                 return ['records' => [], 'error' => 'The CSV file is empty.', 'line' => 1];
             }
@@ -327,7 +331,7 @@ class EmployeeImportService
 
             $records = [];
             $line = 1;
-            while (($values = fgetcsv($stream, null, ',', '"', '')) !== false) {
+            while (($values = fgetcsv($stream, null, $separator, '"', '')) !== false) {
                 $line++;
                 if ($values === [null] || $values === []) {
                     continue;

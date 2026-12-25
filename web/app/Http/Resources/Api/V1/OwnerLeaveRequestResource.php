@@ -14,6 +14,11 @@ class OwnerLeaveRequestResource extends LeaveRequestResource
     public function toArray(Request $request): array
     {
         $data = parent::toArray($request);
+        $pendingStep = $this->status === 'pending'
+            ? $this->approvalSteps->first(fn ($step): bool => $step->status === 'pending')
+            : null;
+        $data['can_decide'] = $pendingStep !== null
+            && (int) $pendingStep->approver_user_id === (int) $request->user()?->getAuthIdentifier();
         if ($request->isMethod('GET')) {
             $data['employee'] = [
                 'id' => $this->employee->id,

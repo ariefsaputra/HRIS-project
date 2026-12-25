@@ -10,13 +10,18 @@ class PayslipResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $statutory = $this->source_snapshot['statutory'] ?? null;
+
         return [
             'id' => $this->id, 'period' => $this->period->format('Y-m'), 'status' => $this->status, 'version' => $this->version,
             'employee_id' => $this->employee_id, 'employee' => $this->employee_snapshot, 'currency' => 'IDR',
             'employment_end_date' => $this->employment_end_date?->toDateString(),
             'total_workdays' => $this->source_snapshot['total_workdays'], 'paid_workdays' => $this->source_snapshot['paid_workdays'],
             'base_amount' => $this->base_amount, 'allowances' => $this->allowances,
+            'overtime' => $statutory['overtime'] ?? [], 'overtime_amount' => $statutory['overtime_amount'] ?? '0.00',
             'gross_amount' => $this->gross_amount, 'deductions' => $this->deductions,
+            'statutory_deductions' => $statutory['employee_deductions'] ?? [],
+            'employer_contributions' => $statutory['employer_contributions'] ?? [], 'tax' => $statutory['tax'] ?? null,
             'deduction_amount' => $this->deduction_amount, 'net_amount' => $this->net_amount,
             'published_at' => $this->published_at, 'created_at' => $this->created_at, 'updated_at' => $this->updated_at,
         ];

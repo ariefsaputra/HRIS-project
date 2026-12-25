@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['tenant_id', 'code', 'name', 'description', 'is_active', 'tracks_balance'])]
+#[Fillable(['tenant_id', 'code', 'name', 'description', 'is_active', 'tracks_balance', 'annual_allocation_days', 'min_service_months', 'max_carryover_days'])]
 class LeaveType extends Model
 {
     /** @use HasFactory<LeaveTypeFactory> */
@@ -31,6 +31,9 @@ class LeaveType extends Model
         return [
             'is_active' => 'boolean',
             'tracks_balance' => 'boolean',
+            'annual_allocation_days' => 'integer',
+            'min_service_months' => 'integer',
+            'max_carryover_days' => 'integer',
         ];
     }
 }
