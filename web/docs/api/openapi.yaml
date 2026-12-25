@@ -2236,8 +2236,8 @@ paths:
     post:
       operationId: addEmployeeAdditionalLocation
       tags: [Attendance Scheduling]
-      summary: Let an active employee also clock at another location, as an owner or HR
-      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged.
+      summary: Record an additional location for an active employee, as an owner or HR
+      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged. This is a record only; clock-in and clock-out still validate against the primary location.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

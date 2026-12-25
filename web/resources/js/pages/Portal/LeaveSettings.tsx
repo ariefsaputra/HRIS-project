@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { formatDate } from '../../PortalApprovals';
+import { Errors, inputClass, labelClass, primaryClass, quietClass, WorkflowEditor } from '../../PortalForm';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
 import { PageHeading, StatusBadge } from '../../PortalPreview';
 
@@ -29,16 +30,6 @@ type Props = PortalPageProps & {
     holidays: { id: string; date: string; name: string; delete_url: string }[];
     holidayStoreUrl: string;
 };
-
-const inputClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#dfe8df] bg-white px-3 text-xs text-[#34473b] outline-none focus:border-[#6b9b7c] focus:ring-4 focus:ring-[#edf5ec]';
-const labelClass = 'text-xs font-semibold text-[#52665a]';
-const primaryClass = 'h-10 rounded-xl bg-[#174e40] px-5 text-xs font-semibold text-white hover:bg-[#103d32] disabled:opacity-60';
-const quietClass = 'rounded-xl border border-[#dfe8df] px-4 py-2 text-xs font-semibold text-[#28744d] disabled:opacity-60';
-
-function Errors({ errors }: { errors: Partial<Record<string, string>> }) {
-    const text = Object.values(errors).join(' ');
-    return text ? <p role="alert" className="mt-3 rounded-xl bg-[#fceceb] px-4 py-3 text-xs text-[#a64942]">{text}</p> : null;
-}
 
 function TypeForm({ type, url, onDone }: { type: LeaveType | null; url: string; onDone: () => void }) {
     const form = useForm({
@@ -80,10 +71,7 @@ function TypeForm({ type, url, onDone }: { type: LeaveType | null; url: string; 
 
 export default function LeaveSettings(props: Props) {
     const [editing, setEditing] = useState<string | null>(null);
-    const workflow = useForm({ approver_user_ids: props.workflow });
     const holiday = useForm({ date: '', name: '' });
-    const available = props.owners.filter((owner) => !workflow.data.approver_user_ids.includes(owner.id));
-    const ownerName = (id: number) => props.owners.find((owner) => owner.id === id)?.name ?? 'Owner tidak aktif';
 
     function addHoliday(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -105,14 +93,7 @@ export default function LeaveSettings(props: Props) {
             </li>)}{props.types.length === 0 && <li className="py-3 text-xs text-[#8a9990]">Belum ada jenis cuti.</li>}</ul>
         </section>
 
-        <section className={`${panelClass} mt-4`} aria-labelledby="workflow-title">
-            <h2 id="workflow-title" className="font-heading text-base font-bold">Alur Persetujuan</h2>
-            <p className="mt-1 text-xs text-[#8a9990]">Pengajuan harus disetujui berurutan. Perubahan hanya berlaku untuk pengajuan baru.</p>
-            <ol className="mt-3 divide-y divide-[#f0f3ef]">{workflow.data.approver_user_ids.map((id, index) => <li key={id} className="flex items-center justify-between gap-3 py-3 text-xs text-[#385a49]"><span>Tahap {index + 1}: <strong>{ownerName(id)}</strong></span><button type="button" onClick={() => workflow.setData('approver_user_ids', workflow.data.approver_user_ids.filter((item) => item !== id))} className="font-semibold text-[#ae514b]">Hapus</button></li>)}{workflow.data.approver_user_ids.length === 0 && <li className="py-3 text-xs text-[#8a9990]">Belum ada pemberi persetujuan. Karyawan belum bisa mengajukan cuti.</li>}</ol>
-            {available.length > 0 && <label className={`${labelClass} mt-2 block max-w-sm`}>Tambah tahap<select value="" onChange={(event) => workflow.setData('approver_user_ids', [...workflow.data.approver_user_ids, Number(event.target.value)])} className={inputClass}><option value="">Pilih owner</option>{available.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}</select></label>}
-            <Errors errors={workflow.errors} />
-            <button type="button" disabled={workflow.processing || workflow.data.approver_user_ids.length === 0 || !workflow.isDirty} onClick={() => workflow.put(props.workflowUrl, { preserveScroll: true, onSuccess: () => workflow.setDefaults() })} className={`${primaryClass} mt-4`}>Simpan alur</button>
-        </section>
+        <WorkflowEditor owners={props.owners} approvers={props.workflow} url={props.workflowUrl} emptyText="Belum ada pemberi persetujuan. Karyawan belum bisa mengajukan cuti." />
 
         <section className={`${panelClass} mt-4`} aria-labelledby="holidays-title">
             <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="holidays-title" className="font-heading text-base font-bold">Hari Libur {props.year}</h2><div className="flex gap-2">{[props.year - 1, props.year + 1].map((year) => <Link key={year} href={`${props.pageUrl}?tenant=${props.tenantId}&year=${year}`} preserveScroll className={quietClass}>{year}</Link>)}</div></div>

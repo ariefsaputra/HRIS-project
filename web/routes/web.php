@@ -7,11 +7,15 @@ use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalAttendanceCorrectionController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
+use App\Http\Controllers\PortalEmployeeFileController;
 use App\Http\Controllers\PortalEmployeeInvitationController;
 use App\Http\Controllers\PortalHrUserController;
 use App\Http\Controllers\PortalLeaveController;
 use App\Http\Controllers\PortalLeaveSettingsController;
+use App\Http\Controllers\PortalOrganizationController;
 use App\Http\Controllers\PortalOvertimeController;
+use App\Http\Controllers\PortalPayrollController;
+use App\Http\Controllers\PortalReportController;
 use App\Http\Controllers\PortalWorkLocationController;
 use App\Http\Controllers\PrivateFileController;
 use App\Http\Middleware\EnsureTenantOwner;
@@ -46,6 +50,14 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             Route::put('/{employee}/saldo-cuti/{leaveType}/{year}', [PortalLeaveSettingsController::class, 'allocate'])->whereUuid(['employee', 'leaveType'])->whereNumber('year')->name('portal.employees.leave-balance');
             Route::post('/{employee}/akun/nonaktifkan', [PortalEmployeeInvitationController::class, 'suspend'])->whereUuid('employee')->name('portal.employees.account.suspend');
             Route::post('/{employee}/akun/aktifkan', [PortalEmployeeInvitationController::class, 'restore'])->whereUuid('employee')->name('portal.employees.account.restore');
+            Route::whereUuid(['employee', 'contract', 'document'])->group(function (): void {
+                Route::post('/{employee}/kontrak', [PortalEmployeeFileController::class, 'storeContract'])->name('portal.employees.contracts.store');
+                Route::patch('/{employee}/kontrak/{contract}', [PortalEmployeeFileController::class, 'updateContract'])->name('portal.employees.contracts.update');
+                Route::post('/{employee}/dokumen', [PortalEmployeeFileController::class, 'storeDocument'])->middleware('throttle:hr-core-files')->name('portal.employees.documents.store');
+                Route::put('/{employee}/dokumen/{document}/bagikan', [PortalEmployeeFileController::class, 'shareDocument'])->name('portal.employees.documents.share');
+                Route::delete('/{employee}/dokumen/{document}', [PortalEmployeeFileController::class, 'archiveDocument'])->name('portal.employees.documents.archive');
+                Route::get('/{employee}/dokumen/{document}/unduh', [PortalEmployeeFileController::class, 'downloadDocument'])->name('portal.employees.documents.download');
+            });
             Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
                 Route::post('/{employee}/undangan', [PortalEmployeeInvitationController::class, 'store'])->name('portal.employees.invitations.store');
                 Route::post('/{employee}/undangan/{invitation}/kirim-ulang', [PortalEmployeeInvitationController::class, 'resend'])->name('portal.employees.invitations.resend');
@@ -53,9 +65,20 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             });
         });
     });
-Route::get('/portal/organisasi', [PortalController::class, 'organization'])
+Route::get('/portal/organisasi', [PortalOrganizationController::class, 'show'])
     ->middleware('auth')
     ->name('portal.organization');
+Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->prefix('/portal/organisasi/{tenant}')
+    ->whereUuid(['department', 'position', 'location'])
+    ->group(function (): void {
+        Route::put('/perusahaan', [PortalOrganizationController::class, 'updateCompany'])->name('portal.organization.company');
+        Route::post('/departemen', [PortalOrganizationController::class, 'storeDepartment'])->name('portal.organization.departments.store');
+        Route::patch('/departemen/{department}', [PortalOrganizationController::class, 'updateDepartment'])->name('portal.organization.departments.update');
+        Route::post('/jabatan', [PortalOrganizationController::class, 'storePosition'])->name('portal.organization.positions.store');
+        Route::patch('/jabatan/{position}', [PortalOrganizationController::class, 'updatePosition'])->name('portal.organization.positions.update');
+        Route::patch('/lokasi/{location}', [PortalOrganizationController::class, 'updateLocation'])->name('portal.organization.locations.update');
+    });
 Route::get('/portal/absensi', [PortalController::class, 'attendance'])
     ->middleware('auth')
     ->name('portal.attendance');
@@ -92,10 +115,30 @@ Route::post('/portal/lembur/{tenant}/{overtime}/keputusan', [PortalOvertimeContr
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->whereUuid('overtime')
     ->name('portal.overtime.decide');
-Route::get('/portal/penggajian', [PortalController::class, 'payroll'])
+Route::put('/portal/lembur/{tenant}/persetujuan', [PortalOvertimeController::class, 'updateWorkflow'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->name('portal.overtime.workflow');
+Route::get('/portal/penggajian', [PortalPayrollController::class, 'index'])
     ->middleware('auth')
     ->name('portal.payroll');
-Route::get('/portal/laporan', [PortalController::class, 'reports'])
+Route::get('/portal/penggajian/pengaturan', [PortalPayrollController::class, 'settings'])
+    ->middleware('auth')
+    ->name('portal.payroll.settings');
+Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->prefix('/portal/penggajian/{tenant}')
+    ->whereUuid(['tenant', 'payslip', 'schedule', 'employee'])
+    ->group(function (): void {
+        Route::post('/pengaturan', [PortalPayrollController::class, 'storeSettings'])->name('portal.payroll.settings.store');
+        Route::post('/hari-kerja/{schedule}', [PortalPayrollController::class, 'storeWorkdays'])->name('portal.payroll.settings.workdays');
+        Route::post('/karyawan/{employee}/gaji', [PortalPayrollController::class, 'storeSalary'])->name('portal.payroll.employees.salary');
+        Route::put('/karyawan/{employee}/profil', [PortalPayrollController::class, 'saveProfile'])->name('portal.payroll.employees.profile');
+        Route::post('/slip', [PortalPayrollController::class, 'store'])->name('portal.payroll.store');
+        Route::get('/slip/{payslip}', [PortalPayrollController::class, 'show'])->name('portal.payroll.show');
+        Route::put('/slip/{payslip}', [PortalPayrollController::class, 'update'])->name('portal.payroll.update');
+        Route::post('/slip/{payslip}/terbitkan', [PortalPayrollController::class, 'publish'])->name('portal.payroll.publish');
+        Route::get('/slip/{payslip}/pdf', [PortalPayrollController::class, 'pdf'])->name('portal.payroll.pdf');
+    });
+Route::get('/portal/laporan', [PortalReportController::class, 'show'])
     ->middleware('auth')
     ->name('portal.reports');
 Route::get('/portal/pengaturan', [PortalController::class, 'settings'])

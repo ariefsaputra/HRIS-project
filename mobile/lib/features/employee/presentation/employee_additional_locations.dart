@@ -9,7 +9,7 @@ import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/picker_form_field.dart';
 import '../data/employee_profile_repository.dart';
 
-/// Lokasi lain tempat karyawan boleh absen selain lokasi penugasannya.
+/// Catatan lokasi lain bagi karyawan. Absensi masih memeriksa lokasi utama saja.
 class EmployeeAdditionalLocations extends StatefulWidget {
   final String tenantId;
   final String employeeId;
@@ -69,7 +69,7 @@ class _EmployeeAdditionalLocationsState
       builder: (context) => AlertDialog(
         title: const Text('Hapus lokasi tambahan?'),
         content: Text(
-          'Karyawan tidak bisa lagi absen di ${location.locationName}. '
+          '${location.locationName} dihapus dari lokasi tambahan karyawan ini. '
           'Riwayat absensinya tetap tersimpan.',
         ),
         actions: [
@@ -157,7 +157,7 @@ class _EmployeeAdditionalLocationsState
             final locations = snapshot.requireData;
             if (locations.isEmpty) {
               return const Text(
-                'Karyawan hanya bisa absen di lokasi penugasannya.',
+                'Belum ada lokasi tambahan.',
                 style: TextStyle(color: AppColors.textSecondary),
               );
             }

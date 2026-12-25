@@ -20,7 +20,7 @@ class PayslipPdfService
         $options->setIsPhpEnabled(false);
         $options->setIsJavascriptEnabled(false);
         $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('payslip', ['payslip' => $payslip])->render(), 'UTF-8');
+        $pdf->loadHtml(view('payslip', ['payslip' => $payslip, 'rupiah' => $this->rupiah(...)])->render(), 'UTF-8');
         $pdf->render();
         $contents = $pdf->output();
         $this->payslips->auditDownload($actor, $payslip);
@@ -31,5 +31,15 @@ class PayslipPdfService
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /** Formats without floats, because amounts can exceed their precision. */
+    private function rupiah(string $amount): string
+    {
+        [$whole, $cents] = array_pad(explode('.', ltrim($amount, '-'), 2), 2, '');
+        $grouped = strrev(implode('.', str_split(strrev($whole), 3)));
+        $cents = rtrim($cents, '0') === '' ? '' : ','.str_pad($cents, 2, '0');
+
+        return (str_starts_with($amount, '-') ? '-' : '').'Rp '.$grouped.$cents;
     }
 }

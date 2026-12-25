@@ -1,4 +1,5 @@
 import PortalApprovals, { type ApprovalPageProps, type ApprovalRow } from '../../PortalApprovals';
+import { WorkflowEditor } from '../../PortalForm';
 import PortalLayout from '../../PortalLayout';
 import { PageHeading } from '../../PortalPreview';
 
@@ -8,7 +9,10 @@ type OvertimeRow = ApprovalRow & {
     end_at: string;
 };
 
-type Props = ApprovalPageProps<OvertimeRow> & { timezone: string };
+type Props = ApprovalPageProps<OvertimeRow> & {
+    timezone: string;
+    workflow: { owners: { id: number; name: string }[]; approvers: number[]; url: string } | null;
+};
 
 function duration(row: OvertimeRow) {
     const minutes = Math.round((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000);
@@ -38,5 +42,6 @@ export default function Overtime(props: Props) {
             cells={(row) => [<>{period(row).date}{row.source === 'owner' && <p className="mt-1 text-[11px] text-[#9aa79e]">Ditugaskan owner</p>}</>, period(row).time, duration(row)]}
             summary={(row) => `${period(row).date} · ${period(row).time} · ${duration(row)}`}
         />
+        {props.workflow && <WorkflowEditor key={props.workflow.url} {...props.workflow} emptyText="Belum ada pemberi persetujuan. Karyawan belum bisa mengajukan lembur." />}
     </PortalLayout>;
 }

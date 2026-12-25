@@ -5,6 +5,8 @@ import { useState, type FormEvent } from 'react';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
 import { PageHeading, StatusBadge } from '../../PortalPreview';
 import EmployeeLeave, { type EmployeeLeaveProps } from './EmployeeLeave';
+import EmployeeFiles, { type EmployeeFilesProps } from './EmployeeFiles';
+import EmployeePayroll, { type EmployeePayrollProps } from './EmployeePayroll';
 import EmployeeAccount, { type EmployeeAccountProps } from './EmployeeAccount';
 
 type Props = PortalPageProps & {
@@ -23,6 +25,8 @@ type Props = PortalPageProps & {
     };
     account: EmployeeAccountProps['account'];
     leave: EmployeeLeaveProps['leave'];
+    payroll: EmployeePayrollProps['payroll'] | null;
+    files: EmployeeFilesProps['files'];
     assignments: { id: string; location: string | null; effective_from: string; effective_to: string | null; archived: boolean; archive_url: string | null }[];
     locations: { id: string; name: string; timezone: string }[];
     canAssign: boolean;
@@ -83,7 +87,7 @@ export default function EmployeeProfile(props: Props) {
 
     return <PortalLayout {...props} active="employees" title="Profil Karyawan">
         <Link href={props.backUrl} className="inline-flex items-center gap-2 text-xs font-semibold text-[#28744d]"><ArrowLeftIcon size={16} /> Kembali ke karyawan</Link>
-        <div className="mt-5"><PageHeading eyebrow={props.companyName} title="Profil Karyawan" description="Informasi karyawan dan pencatatan lokasi kerja tambahan." /></div>
+        <div className="mt-5"><PageHeading eyebrow={props.companyName} title="Profil Karyawan" description="Data, akun, kontrak, dokumen, gaji, dan cuti karyawan." /></div>
         <section className={`${panelClass} mt-6`} aria-labelledby="employee-name">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-semibold text-[#91a095]">KARYAWAN</p><h2 id="employee-name" className="mt-1 font-heading text-xl font-bold">{employee.name}</h2><p className="mt-1 text-xs text-[#8a9990]">{employee.employee_number}</p></div>
@@ -94,6 +98,8 @@ export default function EmployeeProfile(props: Props) {
             </dl>
         </section>
         <EmployeeAccount account={props.account} email={employee.email} />
+        <EmployeeFiles files={props.files} />
+        {props.payroll && <EmployeePayroll payroll={props.payroll} />}
         <EmployeeLeave leave={props.leave} />
         <div role="note" className="mt-5 rounded-xl border border-[#eadfbb] bg-[#fffbef] px-4 py-3 text-xs leading-5 text-[#856d35]"><strong>Pencatatan percobaan.</strong> Lokasi tambahan yang dicatat belum dapat digunakan untuk absensi dan tidak mengubah lokasi utama. Penugasan saat ini atau mendatang juga membatasi perubahan geofence dan zona waktu lokasi.</div>
         {!props.isLocalEnvironment && <p role="note" className="mt-3 text-xs text-[#856d35]">Penugasan lokasi tambahan hanya tersedia di lingkungan lokal dan pengujian, bukan produksi.</p>}

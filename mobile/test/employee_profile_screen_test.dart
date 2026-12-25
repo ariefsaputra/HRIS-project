@@ -316,7 +316,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Karyawan hanya bisa absen di lokasi penugasannya.'),
+      find.text('Belum ada lokasi tambahan.'),
       findsOneWidget,
     );
     expect(

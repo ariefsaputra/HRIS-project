@@ -10,6 +10,7 @@ use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\OperationalNotificationService;
 use App\Tenancy\TenantContext;
+use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,40 @@ class PayslipService
         Gate::forUser($actor)->authorize('listAny', Payslip::class);
 
         return $this->query()->orderByDesc('period')->orderBy('id')->paginate(min(max($perPage, 1), 100));
+    }
+
+    /**
+     * @param  array{month?: string|null, status?: string|null, search?: string|null}  $filters
+     */
+    public function portalList(User $actor, array $filters): LengthAwarePaginator
+    {
+        Gate::forUser($actor)->authorize('listAny', Payslip::class);
+
+        return $this->query()
+            ->when($filters['month'] ?? null, fn (Builder $query, string $month): Builder => $query->whereDate('period', $month.'-01'))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status): Builder => $query->where('status', $status))
+            ->when($filters['search'] ?? null, fn (Builder $query, string $search): Builder => $query->whereIn(
+                'employee_id',
+                Employee::withTrashed()->where('tenant_id', $this->tenantContext->current()->id)->matchingIdentity($search)->select('id'),
+            ))
+            ->orderByDesc('period')->orderBy('id')->paginate(15)->withQueryString();
+    }
+
+    /** @return array{draft: int, published: int, published_net: string} */
+    public function monthTotals(User $actor, string $month): array
+    {
+        Gate::forUser($actor)->authorize('listAny', Payslip::class);
+        $payslips = $this->query()->whereDate('period', $month.'-01')->get(['status', 'net_amount']);
+        $published = $payslips->where('status', 'published');
+
+        return [
+            'draft' => $payslips->where('status', 'draft')->count(),
+            'published' => $published->count(),
+            'published_net' => (string) $published->reduce(
+                fn (BigDecimal $total, Payslip $payslip): BigDecimal => $total->plus($payslip->net_amount),
+                BigDecimal::zero()->toScale(2),
+            ),
+        ];
     }
 
     public function ownerShow(User $actor, string $id): Payslip

@@ -1,41 +1,11 @@
 import { router, useForm } from '@inertiajs/react';
-import { BuildingsIcon } from '@phosphor-icons/react/Buildings';
 import { ClockIcon } from '@phosphor-icons/react/Clock';
-import { GearSixIcon } from '@phosphor-icons/react/GearSix';
-import { ShieldCheckIcon } from '@phosphor-icons/react/ShieldCheck';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
-import PortalLayout, { panelClass, PreviewNotice, type PortalPageProps } from '../../PortalLayout';
-import { PageHeading, StatusBadge } from '../../PortalPreview';
+import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
+import { PageHeading } from '../../PortalPreview';
 import HrUsers, { type HrAccess } from './HrUsers';
 
 const WorkLocationForm = lazy(() => import('./WorkLocationForm'));
-
-const groups = [
-    {
-        title: 'Profil Perusahaan',
-        description: 'Informasi dasar organisasi.',
-        icon: BuildingsIcon,
-        fields: [{ label: 'Nama perusahaan', value: 'Perusahaan Contoh' }, { label: 'Lokasi', value: 'Jakarta, Indonesia' }],
-    },
-    {
-        title: 'Waktu & Kehadiran',
-        description: 'Preferensi waktu kerja perusahaan.',
-        icon: ClockIcon,
-        fields: [{ label: 'Zona waktu', value: 'WIB (Asia/Jakarta)' }, { label: 'Hari kerja', value: 'Senin–Jumat' }],
-    },
-    {
-        title: 'Akses & Keamanan',
-        description: 'Pengaturan akses pengguna portal.',
-        icon: ShieldCheckIcon,
-        fields: [{ label: 'Metode masuk', value: 'Email dan kata sandi' }, { label: 'Akses portal', value: 'Administrator' }],
-    },
-    {
-        title: 'Preferensi Umum',
-        description: 'Tampilan dan preferensi portal.',
-        icon: GearSixIcon,
-        fields: [{ label: 'Bahasa', value: 'Bahasa Indonesia' }, { label: 'Format mata uang', value: 'Rupiah (IDR)' }],
-    },
-];
 
 type DefaultVersion = { location: string; schedule: string; timezone: string; effective_from: string };
 type Props = PortalPageProps & {
@@ -122,16 +92,11 @@ export default function Settings(props: Props) {
             </Suspense>
             : <>
                 {creatingLocation && <p role="alert" className="mt-3 rounded-xl bg-[#fffbef] px-4 py-3 text-xs text-[#856d35]">Formulir lokasi tidak dapat dibuka untuk perusahaan ini.</p>}
-                <PageHeading eyebrow="Preferensi portal" title="Pengaturan" description="Lihat gambaran pengaturan perusahaan dan preferensi portal." />
+                <PageHeading eyebrow="Preferensi portal" title="Pengaturan" description="Atur absensi bawaan, lokasi kerja, dan pengguna HR." />
                 <div className={`${panelClass} mt-6`}><label className="block text-xs font-semibold text-[#52665a]">Perusahaan<select value={props.selectedTenantId ?? ''} onChange={(event) => changeTenant(event.target.value)} className="mt-1.5 w-full max-w-md rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#6b9b7c]"><option value="">Pilih perusahaan</option>{props.tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} ({tenant.role === 'owner' ? 'Owner' : 'HR'})</option>)}</select></label></div>
                 {props.workLocationUrl && props.reverseGeocodeUrl && <div className="mt-5"><button type="button" onClick={() => { setCreatingLocation(true); setLocationMessage(''); }} className="rounded-xl border border-[#dfe8df] bg-white px-4 py-2.5 text-xs font-semibold text-[#28744d]">Tambah lokasi kerja</button>{locationMessage && <p role="status" className="mt-3 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{locationMessage}</p>}</div>}
                 <AttendanceDefaults key={props.selectedTenantId ?? 'none'} props={props} />
                 {props.hrAccess && <HrUsers key={`hr-${props.selectedTenantId}`} access={props.hrAccess} />}
-                <PreviewNotice>Bagian contoh di bawah ini bukan konfigurasi aktif dan belum dapat diubah.</PreviewNotice>
-                <div className="mt-5 grid gap-4 xl:grid-cols-2">{groups.map(({ title, description, icon: Icon, fields }) => <section key={title} className={panelClass}>
-                    <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf7ed] text-[#40835b]"><Icon size={22} /></span><div className="min-w-0 flex-1"><h2 className="font-heading text-base font-bold tracking-[-0.03em]">{title}</h2><p className="mt-1 text-xs leading-5 text-[#9aa79e]">{description}</p></div><StatusBadge tone="neutral">Contoh</StatusBadge></div>
-                    <dl className="mt-5 divide-y divide-[#f0f3ef]">{fields.map((field) => <div key={field.label} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><dt className="text-[#91a095]">{field.label}</dt><dd className="font-semibold text-[#52665a]">{field.value}</dd></div>)}</dl>
-                </section>)}</div>
             </>}
     </PortalLayout>;
 }
