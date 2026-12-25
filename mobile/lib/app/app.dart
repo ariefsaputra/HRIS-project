@@ -21,6 +21,8 @@ import '../features/employee/data/employee_list_repository.dart';
 import '../features/employee/data/employee_profile_repository.dart';
 import '../features/organization/data/organization_repository.dart';
 import '../features/leave/data/admin_leave_repository.dart';
+import '../features/leave/data/employee_leave_repository.dart';
+import '../features/overtime/data/employee_overtime_repository.dart';
 import '../features/splash/presentation/splash_screen.dart';
 import '../features/tenant/presentation/tenant_selection_screen.dart';
 import '../features/tenant/providers/tenant_providers.dart';
@@ -174,6 +176,10 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
           adminAttendanceConfigurationRepositoryProvider,
         ),
         adminLeaveRepository: ref.read(adminLeaveRepositoryProvider),
+        employeeLeaveRepository: ref.read(employeeLeaveRepositoryProvider),
+        employeeOvertimeRepository: ref.read(
+          employeeOvertimeRepositoryProvider,
+        ),
         adminOvertimeRepository: ref.read(adminOvertimeRepositoryProvider),
         adminSettingsRepository: ref.read(adminSettingsRepositoryProvider),
         adminPayrollRepository: ref.read(adminPayrollRepositoryProvider),

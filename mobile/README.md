@@ -44,6 +44,13 @@ The status reloads when the app returns to the foreground, and the history
 shortcut opens the attendance history. Announcements and the other feature
 shortcuts remain unavailable.
 
+Employees can submit, follow, and cancel their own pending leave and overtime
+requests from the dashboard. Leave is counted in calendar days, as the server
+does, and the remaining balance is shown for balance-tracked types. Overtime is
+entered in the device's timezone and sent with an explicit offset; an end time
+earlier than the start time means the next day. If the result of a submission is
+unknown, check the request list before sending it again.
+
 The employee attendance screen reads the server's current attendance status
 and work date. Recorded clock-in/out times are shown on the dashboard and
 attendance screen in the device's timezone; the server's work date remains in
