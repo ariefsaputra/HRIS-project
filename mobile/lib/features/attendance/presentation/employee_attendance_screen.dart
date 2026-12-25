@@ -13,6 +13,7 @@ import '../data/attendance_history_repository.dart';
 import '../data/attendance_camera.dart';
 import '../data/attendance_clock_repository.dart';
 import 'attendance_history_screen.dart';
+import 'attendance_location_screen.dart';
 import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
 
@@ -124,6 +125,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   Future<void> _start(
     AttendanceClockSession session,
     AttendanceClockAction action,
+    AttendanceGeofence? geofence,
   ) async {
     if (_busy) return;
     final generation = _generation;
@@ -137,7 +139,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Selfie dan lokasi absensi'),
           content: const Text(
-            'Kamera digunakan untuk selfie dan GPS digunakan sekali untuk memeriksa lokasi absensi. '
+            'Kamera digunakan untuk selfie dan GPS digunakan untuk memeriksa lokasi absensi. '
             'Foto sementara diproses di perangkat sebelum dikirim ke server.',
           ),
           actions: [
@@ -175,14 +177,26 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
       );
       await preview.evict();
       if (approved != true || !mounted || generation != _generation) return;
-      final location = await _location.currentLocation();
-      if (!mounted || generation != _generation) return;
+      final confirmation = await Navigator.of(context)
+          .push<AttendanceLocationConfirmation>(
+            MaterialPageRoute(
+              builder: (context) => AttendanceLocationScreen(
+                locationService: _location,
+                geofence: geofence,
+                title: action == AttendanceClockAction.clockIn
+                    ? 'Lokasi absensi masuk'
+                    : 'Lokasi absensi pulang',
+              ),
+            ),
+          );
+      if (confirmation == null || !mounted || generation != _generation) return;
       final attempt = AttendanceClockAttempt(
         session: session,
         action: action,
-        location: location,
+        location: confirmation.location,
         selfie: selfie.bytes,
         mimeSubtype: selfie.mimeSubtype,
+        outsideGeofenceReason: confirmation.outsideReason,
       );
       await _send(attempt, generation);
     } on AttendanceClockException catch (error) {
@@ -481,7 +495,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             children: [
               FilledButton.icon(
                 onPressed: available && today?.canClockIn == true
-                    ? () => _start(session, AttendanceClockAction.clockIn)
+                    ? () => _start(
+                        session,
+                        AttendanceClockAction.clockIn,
+                        today!.geofence,
+                      )
                     : null,
                 icon: const Icon(AppIcons.cameraAltOutlined),
                 label: const Text('Absensi Masuk'),
@@ -492,7 +510,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: available && today?.canClockOut == true
-                    ? () => _start(session, AttendanceClockAction.clockOut)
+                    ? () => _start(
+                        session,
+                        AttendanceClockAction.clockOut,
+                        today!.geofence,
+                      )
                     : null,
                 icon: const Icon(AppIcons.logoutRounded),
                 label: const Text('Absensi Pulang'),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -125,3 +126,16 @@ bool validCoordinates(double latitude, double longitude) =>
     latitude <= 90 &&
     longitude >= -180 &&
     longitude <= 180;
+
+/// Jarak lingkaran besar, dengan jari-jari bumi yang sama seperti di server.
+double distanceMeters(GeoPoint a, GeoPoint b) {
+  double radians(double degrees) => degrees * pi / 180;
+  final latitudeDelta = radians(b.latitude - a.latitude);
+  final longitudeDelta = radians(b.longitude - a.longitude);
+  final haversine =
+      pow(sin(latitudeDelta / 2), 2) +
+      cos(radians(a.latitude)) *
+          cos(radians(b.latitude)) *
+          pow(sin(longitudeDelta / 2), 2);
+  return 2 * 6371008.8 * asin(min(1.0, sqrt(haversine)));
+}
