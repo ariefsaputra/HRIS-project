@@ -48,6 +48,7 @@ class AttendanceCalculationService
      *     worked_minutes: int,
      *     unpaid_break_minutes: int,
      *     core_hours_covered: ?bool,
+     *     on_time_from: ?DateTimeImmutable,
      *     closure_at: DateTimeImmutable
      * }
      */
@@ -118,6 +119,7 @@ class AttendanceCalculationService
             'worked_minutes' => max(0, (int) floor($elapsedSeconds / 60) - (int) floor($unpaidBreakSeconds / 60)),
             'unpaid_break_minutes' => (int) floor($unpaidBreakSeconds / 60),
             'core_hours_covered' => $coreHoursCovered,
+            'on_time_from' => $graceDeadline,
             'closure_at' => $closureAt,
         ];
     }

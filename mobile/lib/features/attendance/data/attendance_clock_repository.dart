@@ -29,6 +29,16 @@ class AttendanceOutsideGeofenceException extends AttendanceClockException {
     : super('Anda berada di luar area absensi yang diizinkan.');
 }
 
+class AttendanceEarlyDepartureException extends AttendanceClockException {
+  const AttendanceEarlyDepartureException()
+    : super('Belum jam pulang. Alasan pulang lebih awal wajib diisi.');
+}
+
+class AttendanceClockInReasonException extends AttendanceClockException {
+  const AttendanceClockInReasonException()
+    : super('Di luar jam absensi masuk. Alasan wajib diisi.');
+}
+
 class AttendanceClockSession {
   final String tenantId;
   final String employeeId;
@@ -57,6 +67,8 @@ class AttendanceClockAttempt {
   final Uint8List _selfie;
   final String mimeSubtype;
   final String? outsideGeofenceReason;
+  final String? earlyDepartureReason;
+  final String? outsideWindowReason;
   final String idempotencyKey;
   bool _started = false;
   bool _uncertain = false;
@@ -68,6 +80,8 @@ class AttendanceClockAttempt {
     required Uint8List selfie,
     required this.mimeSubtype,
     this.outsideGeofenceReason,
+    this.earlyDepartureReason,
+    this.outsideWindowReason,
   }) : _selfie = Uint8List.fromList(selfie),
        idempotencyKey = _newKey() {
     final accuracy = location.accuracy;
@@ -80,9 +94,9 @@ class AttendanceClockAttempt {
         selfie.isEmpty ||
         selfie.length > 5242880 ||
         !{'jpeg', 'png', 'webp'}.contains(mimeSubtype) ||
-        (outsideGeofenceReason != null &&
-            (outsideGeofenceReason!.trim().isEmpty ||
-                outsideGeofenceReason!.trim().length > 1000))) {
+        !_validReason(outsideGeofenceReason) ||
+        !_validReason(earlyDepartureReason) ||
+        !_validReason(outsideWindowReason)) {
       throw const AttendanceClockException(
         'Data lokasi atau selfie tidak valid. Ambil ulang dan coba lagi.',
       );
@@ -91,15 +105,33 @@ class AttendanceClockAttempt {
 
   bool get isPending => _started;
 
+  static bool _validReason(String? reason) =>
+      reason == null ||
+      (reason.trim().isNotEmpty && reason.trim().length <= 1000);
+
   AttendanceClockAttempt withOutsideReason(String reason) =>
-      AttendanceClockAttempt(
-        session: session,
-        action: action,
-        location: location,
-        selfie: _selfie,
-        mimeSubtype: mimeSubtype,
-        outsideGeofenceReason: reason.trim(),
-      );
+      _withReasons(outside: reason.trim());
+
+  AttendanceClockAttempt withEarlyDepartureReason(String reason) =>
+      _withReasons(early: reason.trim());
+
+  AttendanceClockAttempt withOutsideWindowReason(String reason) =>
+      _withReasons(window: reason.trim());
+
+  AttendanceClockAttempt _withReasons({
+    String? outside,
+    String? early,
+    String? window,
+  }) => AttendanceClockAttempt(
+    session: session,
+    action: action,
+    location: location,
+    selfie: _selfie,
+    mimeSubtype: mimeSubtype,
+    outsideGeofenceReason: outside ?? outsideGeofenceReason,
+    earlyDepartureReason: early ?? earlyDepartureReason,
+    outsideWindowReason: window ?? outsideWindowReason,
+  );
 
   static String _newKey() {
     final random = Random.secure();
@@ -228,6 +260,10 @@ class AttendanceClockRepository {
           'is_mock_location': attempt.location.isMocked! ? '1' : '0',
         if (attempt.outsideGeofenceReason != null)
           'outside_geofence_reason': attempt.outsideGeofenceReason,
+        if (attempt.earlyDepartureReason != null)
+          'early_departure_reason': attempt.earlyDepartureReason,
+        if (attempt.outsideWindowReason != null)
+          'outside_window_reason': attempt.outsideWindowReason,
         'selfie': MultipartFile.fromBytes(
           attempt._selfie,
           filename:
@@ -288,6 +324,13 @@ class AttendanceClockRepository {
           if (body is Map && body['code'] == 'OUTSIDE_GEOFENCE') {
             throw const AttendanceOutsideGeofenceException();
           }
+          if (body is Map &&
+              body['code'] == 'EARLY_DEPARTURE_REASON_REQUIRED') {
+            throw const AttendanceEarlyDepartureException();
+          }
+          if (body is Map && body['code'] == 'CLOCK_IN_REASON_REQUIRED') {
+            throw const AttendanceClockInReasonException();
+          }
           throw AttendanceClockException(_rejectionMessage(error));
         }
         if (!attempt._uncertain && status == 429) {
@@ -312,6 +355,7 @@ class AttendanceClockRepository {
       'OUTSIDE_GEOFENCE' => 'Anda berada di luar area absensi yang diizinkan.',
       'GPS_ACCURACY_TOO_LOW' => 'Akurasi GPS tidak memenuhi kebijakan absensi.',
       'STALE_CAPTURE' => 'Lokasi sudah kedaluwarsa. Ambil ulang lokasi.',
+      'OUTSIDE_WINDOW' => 'Batas absensi masuk untuk jadwal ini sudah lewat.',
       'NOT_SCHEDULED' => 'Tidak ada jadwal kerja yang berlaku.',
       'LOCATION_NOT_CONFIGURED' => 'Lokasi absensi belum dikonfigurasi.',
       'EMPLOYEE_NOT_ACTIVE' => 'Status karyawan tidak aktif.',

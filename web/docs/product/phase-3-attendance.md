@@ -58,6 +58,8 @@ Leave, holidays, approvals, overtime calculation, payroll, payslips, mobile UI, 
 
 - Arrival outcome: `on_time` or `late`, determined from the scheduled start, allowed grace, and server clock-in.
 - Departure outcome: `on_time` or `early`, determined from the scheduled end, allowed grace, and server clock-out.
+- A clock-in outside the clock-in window is allowed until the shift closes, but requires a reason that is kept in the clock-in event and shown to the owner and HR.
+- An early clock-out is allowed but requires a reason from the employee; the reason is kept in the clock-out event and shown to the owner and HR.
 - Processing state is separate: `scheduled`, `clocked_in`, `completed`, `absent`, or `missing_clock_out`.
 - Worked minutes are derived by the server from actual elapsed time less the overlap with scheduled unpaid breaks. Overtime is not computed or represented as a payable entitlement in Phase 3.
 - Flexible shifts use a permitted start window and required duration; the effective start is the server clock-in, subject to the configured window and core hours.

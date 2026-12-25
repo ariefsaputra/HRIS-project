@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AttendanceLocationSetting;
+use App\Models\AttendanceRecord;
 use App\Models\AttendanceShift;
 use App\Models\AttendanceShiftBreak;
 use App\Models\AttendanceWorkSchedule;
@@ -40,7 +41,7 @@ class AttendanceGeofencePreviewTest extends TestCase
     {
         $worker = $this->worker();
 
-        $this->at('2026-12-07 05:00');
+        $this->at('2026-12-07 19:01');
         $this->today($worker)
             ->assertJsonPath('data.can_clock_in', false)
             ->assertJsonPath('data.geofence', null);
@@ -51,10 +52,103 @@ class AttendanceGeofencePreviewTest extends TestCase
         $this->clock($worker, 'clock-in', '2026-12-07 09:00')->assertCreated();
         $this->assertGeofence($this->today($worker)->assertJsonPath('data.can_clock_out', true));
 
-        $this->clock($worker, 'clock-out', '2026-12-07 16:00')->assertOk();
+        $this->clock($worker, 'clock-out', '2026-12-07 17:00')->assertOk();
         $this->today($worker)
             ->assertJsonPath('data.can_clock_out', false)
             ->assertJsonPath('data.geofence', null);
+    }
+
+    public function test_today_names_the_clock_in_window_and_the_unmet_condition(): void
+    {
+        $worker = $this->worker();
+
+        $this->at('2026-12-07 15:37');
+        $this->today($worker)
+            ->assertJsonPath('data.can_clock_in', true)
+            ->assertJsonPath('data.reason', null)
+            ->assertJsonPath('data.reason_detail', null)
+            ->assertJsonPath('data.clock_in_opens_at', '2026-12-07T01:00:00.000000Z')
+            ->assertJsonPath('data.clock_in_closes_at', '2026-12-07T06:00:00.000000Z');
+
+        EmployeeAssignment::query()->where('employee_id', $worker['employee']->id)
+            ->update(['effective_from' => '2026-12-10']);
+        $this->today($worker)
+            ->assertJsonPath('data.reason', 'not_eligible')
+            ->assertJsonPath('data.reason_detail', 'hr_assignment_not_found')
+            ->assertJsonPath('data.clock_in_opens_at', null);
+    }
+
+    public function test_clock_in_outside_the_window_requires_a_reason_until_the_shift_closes(): void
+    {
+        $worker = $this->worker();
+        $this->clock($worker, 'clock-in', '2026-12-07 13:01')
+            ->assertUnprocessable()->assertJsonPath('code', 'CLOCK_IN_REASON_REQUIRED');
+        $this->clock($worker, 'clock-in', '2026-12-07 13:02', ['outside_window_reason' => '  '])
+            ->assertUnprocessable()->assertJsonPath('code', 'CLOCK_IN_REASON_REQUIRED');
+        $this->clock($worker, 'clock-in', '2026-12-07 13:03', ['outside_window_reason' => str_repeat('x', 1001)])
+            ->assertUnprocessable()->assertJsonValidationErrors('outside_window_reason');
+        $this->clock($worker, 'clock-in', '2026-12-07 19:01', ['outside_window_reason' => 'Ban bocor'])
+            ->assertUnprocessable()->assertJsonPath('code', 'OUTSIDE_WINDOW');
+        $this->assertDatabaseCount('attendance_records', 0);
+
+        $this->clock($worker, 'clock-in', '2026-12-07 15:37', ['outside_window_reason' => ' Ban bocor '])
+            ->assertCreated()
+            ->assertJsonPath('data.arrival_status', 'late')
+            ->assertJsonPath('data.work_date', '2026-12-07');
+        $record = AttendanceRecord::query()->sole();
+        $this->assertSame('Ban bocor', $record->outsideWindowReason());
+        $this->clock($worker, 'clock-in', '2026-12-07 15:40')->assertConflict();
+        $this->clock($worker, 'clock-out', '2026-12-07 17:00')->assertOk();
+        $this->today($worker)
+            ->assertJsonPath('data.can_clock_in', false)
+            ->assertJsonPath('data.reason', 'completed');
+
+        // Before the window opens, and without a reason stored inside it.
+        $this->clock($worker, 'clock-in', '2026-12-08 05:00', ['outside_window_reason' => 'Buka toko'])
+            ->assertCreated()->assertJsonPath('data.arrival_status', 'on_time');
+        $this->clock($worker, 'clock-out', '2026-12-08 17:00')->assertOk();
+        $this->clock($worker, 'clock-in', '2026-12-09 09:00', ['outside_window_reason' => 'Tidak perlu'])->assertCreated();
+        $this->assertNull(AttendanceRecord::query()->whereDate('work_date', '2026-12-09')->sole()->outsideWindowReason());
+    }
+
+    public function test_late_overnight_clock_in_uses_the_shift_that_already_started(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $shift = AttendanceShift::factory()->forTenant($tenant)->create([
+            'start_time' => '22:00:00', 'end_time' => '06:00:00', 'ends_next_day' => true,
+        ]);
+        $worker = $this->worker($tenant, $shift);
+
+        $this->at('2026-12-08 03:00');
+        $this->today($worker)
+            ->assertJsonPath('data.can_clock_in', true)
+            ->assertJsonPath('data.candidate_work_date', '2026-12-07');
+        $this->clock($worker, 'clock-in', '2026-12-08 03:00', ['outside_window_reason' => 'Motor mogok'])
+            ->assertCreated()->assertJsonPath('data.work_date', '2026-12-07');
+    }
+
+    public function test_a_non_working_day_is_not_opened_by_a_reason(): void
+    {
+        $worker = $this->worker();
+        DB::table('attendance_work_schedule_days')->where('day_of_week', 2)
+            ->update(['is_working_day' => false, 'shift_id' => null]);
+        $this->at('2026-12-08 09:00');
+        $this->today($worker)
+            ->assertJsonPath('data.can_clock_in', false)
+            ->assertJsonPath('data.reason', 'not_scheduled');
+        $this->clock($worker, 'clock-in', '2026-12-08 09:00', ['outside_window_reason' => 'Lembur'])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('attendance_records', 0);
+    }
+
+    public function test_an_old_open_record_does_not_block_a_later_day(): void
+    {
+        $worker = $this->worker();
+        $this->clock($worker, 'clock-in', '2026-12-03 09:00')->assertCreated();
+        $this->at('2026-12-25 15:37');
+        $this->today($worker)->assertJsonPath('data.can_clock_in', true);
+        $this->clock($worker, 'clock-in', '2026-12-25 15:37', ['outside_window_reason' => 'Ban bocor'])->assertCreated();
+        $this->assertSame('missing_clock_out', AttendanceRecord::query()->whereDate('work_date', '2026-12-03')->sole()->status);
     }
 
     public function test_clock_out_preview_keeps_the_area_recorded_at_clock_in(): void
@@ -151,7 +245,7 @@ class AttendanceGeofencePreviewTest extends TestCase
     }
 
     /** @param array{tenant: Tenant, user: User, employee: Employee} $worker */
-    private function clock(array $worker, string $command, string $localTime): TestResponse
+    private function clock(array $worker, string $command, string $localTime, array $extra = []): TestResponse
     {
         $this->at($localTime);
         Sanctum::actingAs($worker['user']);
@@ -165,6 +259,7 @@ class AttendanceGeofencePreviewTest extends TestCase
             'accuracy_meters' => 10,
             'captured_at' => now('UTC')->format('Y-m-d\TH:i:s\Z'),
             'selfie' => UploadedFile::fake()->image('selfie.jpg', 40, 40),
+            ...$extra,
         ]);
     }
 

@@ -51,6 +51,9 @@ class _Adapter implements HttpClientAdapter {
   bool clockedIn = false;
   bool completed = false;
   bool statusUnavailable = false;
+  DateTime? onTimeFrom;
+  DateTime? opensAt;
+  DateTime? closesAt;
 
   _Adapter(this.storage);
 
@@ -84,6 +87,11 @@ class _Adapter implements HttpClientAdapter {
           'can_clock_in': !clockedIn && !completed,
           'can_clock_out': clockedIn,
           'reason': completed ? 'completed' : null,
+          'clock_in_opens_at': opensAt?.toUtc().toIso8601String(),
+          'clock_in_closes_at': closesAt?.toUtc().toIso8601String(),
+          'clock_out_on_time_from': clockedIn
+              ? onTimeFrom?.toUtc().toIso8601String()
+              : null,
         },
       });
     }
@@ -104,6 +112,12 @@ class _Adapter implements HttpClientAdapter {
     }
     if (outcome == 422) {
       return _json({'code': 'OUTSIDE_GEOFENCE'}, status: 422);
+    }
+    if (outcome == 4222) {
+      return _json({'code': 'CLOCK_IN_REASON_REQUIRED'}, status: 422);
+    }
+    if (outcome == 4221) {
+      return _json({'code': 'EARLY_DEPARTURE_REASON_REQUIRED'}, status: 422);
     }
     if (outcome == 429) return _json({}, status: 429);
     if (outcome == 409) {
@@ -494,6 +508,181 @@ void main() {
     );
     expect(find.text('Sudah absensi masuk'), findsOneWidget);
     expect(storage.pending, isEmpty);
+  });
+
+  Future<void> openAttendance(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: employeeAttendance(
+            tenantId: 'tenant-1',
+            todayRepository: EmployeeDashboardRepository(dio),
+            clockRepository: repository,
+            camera: _Camera(),
+            locationService: _Location(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapClockOut(WidgetTester tester) async {
+    final button = find.widgetWithText(OutlinedButton, 'Absensi Pulang');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> sendSelfieAndLocation(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('clock-out before the end of work asks for a reason first', (
+    tester,
+  ) async {
+    adapter
+      ..clockedIn = true
+      ..onTimeFrom = DateTime.now().add(const Duration(hours: 2));
+    await openAttendance(tester);
+
+    await tapClockOut(tester);
+    expect(find.text('Belum jam pulang'), findsOneWidget);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Alasan wajib diisi.'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+
+    await tapClockOut(tester);
+    await tester.enterText(find.byType(TextFormField), ' Sakit ');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Selfie dan lokasi absensi'), findsOneWidget);
+    await sendSelfieAndLocation(tester);
+    await tester.pumpAndSettle();
+
+    expect(adapter.bodies, hasLength(1));
+    expect(
+      adapter.bodies.single,
+      contains('name="early_departure_reason"\r\n\r\nSakit\r\n'),
+    );
+    expect(find.text('Absensi selesai'), findsOneWidget);
+  });
+
+  testWidgets('clock-out after the end of work does not ask for a reason', (
+    tester,
+  ) async {
+    adapter
+      ..clockedIn = true
+      ..onTimeFrom = DateTime.now().subtract(const Duration(minutes: 1));
+    await openAttendance(tester);
+    await tapClockOut(tester);
+    expect(find.text('Belum jam pulang'), findsNothing);
+    await sendSelfieAndLocation(tester);
+    await tester.pumpAndSettle();
+    expect(adapter.bodies.single, isNot(contains('early_departure_reason')));
+    expect(find.text('Absensi selesai'), findsOneWidget);
+  });
+
+  testWidgets('server can still require both reasons, one after the other', (
+    tester,
+  ) async {
+    adapter
+      ..clockedIn = true
+      ..outcomes.addAll([422, 4221, 200]);
+    await openAttendance(tester);
+    await tapClockOut(tester);
+    await sendSelfieAndLocation(tester);
+    await tester.enterText(find.byType(TextFormField), 'Tugas luar');
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Belum jam pulang'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Sakit');
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
+
+    expect(adapter.bodies, hasLength(3));
+    expect(adapter.bodies.last, contains('Tugas luar'));
+    expect(adapter.bodies.last, contains('Sakit'));
+    expect(find.text('Absensi selesai'), findsOneWidget);
+    expect(storage.pending, isEmpty);
+  });
+
+  Future<void> tapClockIn(WidgetTester tester) async {
+    final button = find.widgetWithText(FilledButton, 'Absensi Masuk');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('clock-in outside the window asks for a reason first', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    adapter
+      ..opensAt = now.subtract(const Duration(hours: 7))
+      ..closesAt = now.subtract(const Duration(hours: 2));
+    await openAttendance(tester);
+    await tapClockIn(tester);
+    expect(find.text('Di luar jam absensi masuk'), findsOneWidget);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Alasan wajib diisi.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Ban bocor');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await sendSelfieAndLocation(tester);
+    await tester.pumpAndSettle();
+    expect(
+      adapter.bodies.single,
+      contains('name="outside_window_reason"\r\n\r\nBan bocor\r\n'),
+    );
+    expect(find.text('Sudah absensi masuk'), findsOneWidget);
+  });
+
+  testWidgets('clock-in inside the window asks only when the server does', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    adapter
+      ..opensAt = now.subtract(const Duration(hours: 1))
+      ..closesAt = now.add(const Duration(hours: 1))
+      ..outcomes.addAll([4222, 200]);
+    await openAttendance(tester);
+    await tapClockIn(tester);
+    expect(find.text('Di luar jam absensi masuk'), findsNothing);
+    await sendSelfieAndLocation(tester);
+    expect(find.text('Di luar jam absensi masuk'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Ban bocor');
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
+    expect(adapter.bodies, hasLength(2));
+    expect(adapter.bodies.first, isNot(contains('outside_window_reason')));
+    expect(adapter.bodies.last, contains('Ban bocor'));
+    expect(find.text('Sudah absensi masuk'), findsOneWidget);
+  });
+
+  testWidgets('explains why clock-out is unavailable before clock-in', (
+    tester,
+  ) async {
+    const hint = 'Absensi pulang bisa ditekan setelah absensi masuk tercatat.';
+    await openAttendance(tester);
+    expect(find.text(hint), findsOneWidget);
+
+    adapter.clockedIn = true;
+    await tester.tap(find.text('Muat ulang status'));
+    await tester.pumpAndSettle();
+    expect(find.text(hint), findsNothing);
   });
 
   testWidgets('recorded punches remain visible when the screen is reopened', (

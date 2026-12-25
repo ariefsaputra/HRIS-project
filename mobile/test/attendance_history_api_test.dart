@@ -220,4 +220,39 @@ void main() {
       'Absen pulang tidak tercatat',
     );
   });
+
+  test('names a passed clock-in limit and the unmet condition', () {
+    EmployeeAttendanceToday today(Map<String, Object?> extra) =>
+        EmployeeAttendanceToday.fromJson({
+          'occurrence': null,
+          'candidate_work_date': null,
+          'timezone': null,
+          'can_clock_in': false,
+          'can_clock_out': false,
+          ...extra,
+        });
+    expect(
+      attendanceTodayStatus(
+        today({
+          'reason': 'outside_window',
+          'clock_in_opens_at': '2026-12-25T01:00:00.000000Z',
+          'clock_in_closes_at': '2026-12-25T06:00:00.000000Z',
+        }),
+      ),
+      'Batas absensi masuk hari ini sudah lewat',
+    );
+    expect(
+      attendanceTodayStatus(
+        today({
+          'reason': 'not_eligible',
+          'reason_detail': 'hr_assignment_not_found',
+        }),
+      ),
+      contains('Penempatan kerja Anda belum aktif'),
+    );
+    expect(
+      attendanceTodayStatus(today({'reason': 'not_eligible'})),
+      'Tidak memenuhi syarat absensi. Hubungi HR',
+    );
+  });
 }

@@ -63,6 +63,15 @@ class EmployeeAttendanceToday {
   final bool canClockIn;
   final bool canClockOut;
   final String? reason;
+
+  /// Syarat yang tidak terpenuhi di balik [reason]; null dari server lama.
+  final String? reasonDetail;
+  final DateTime? clockInOpensAt;
+  final DateTime? clockInClosesAt;
+
+  /// Mulai waktu ini absensi pulang tidak dihitung lebih awal. Null bila belum
+  /// bisa absensi pulang atau server lama belum mengirimnya.
+  final DateTime? clockOutOnTimeFrom;
   final AttendanceGeofence? geofence;
 
   const EmployeeAttendanceToday({
@@ -76,6 +85,10 @@ class EmployeeAttendanceToday {
     required this.canClockIn,
     required this.canClockOut,
     required this.reason,
+    this.reasonDetail,
+    this.clockInOpensAt,
+    this.clockInClosesAt,
+    this.clockOutOnTimeFrom,
     this.geofence,
   });
 
@@ -95,6 +108,18 @@ class EmployeeAttendanceToday {
         json['can_clock_out'] is! bool) {
       throw const FormatException('Invalid attendance today response.');
     }
+
+    // Server lama belum mengirim waktu ini.
+    DateTime? optionalInstant(String key) {
+      final value = json[key];
+      final parsed = value is String ? DateTime.tryParse(value) : null;
+      if (value != null && parsed == null) {
+        throw FormatException('Invalid attendance time: $key.');
+      }
+      return parsed;
+    }
+
+    final detail = json['reason_detail'];
 
     String? shiftName;
     String? locationName;
@@ -131,6 +156,10 @@ class EmployeeAttendanceToday {
       canClockIn: json['can_clock_in'] as bool,
       canClockOut: json['can_clock_out'] as bool,
       reason: nullableString(json, 'reason'),
+      reasonDetail: detail is String ? detail : null,
+      clockInOpensAt: optionalInstant('clock_in_opens_at'),
+      clockInClosesAt: optionalInstant('clock_in_closes_at'),
+      clockOutOnTimeFrom: optionalInstant('clock_out_on_time_from'),
       geofence: AttendanceGeofence.fromJson(json['geofence']),
     );
   }

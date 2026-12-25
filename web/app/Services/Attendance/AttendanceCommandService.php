@@ -129,7 +129,6 @@ class AttendanceCommandService
                     (float) $input['accuracy_meters'],
                     $input['outside_geofence_reason'] ?? null,
                 );
-                $this->assertClockInWindow($resolution, $policy, $now);
 
                 $record = AttendanceRecord::query()
                     ->where('tenant_id', $tenant->getKey())
@@ -169,6 +168,12 @@ class AttendanceCommandService
                         'An open attendance occurrence must be completed before another clock-in.',
                     );
                 }
+                $windowReason = $this->assertClockInTime(
+                    $resolution,
+                    $policy,
+                    $now,
+                    $input['outside_window_reason'] ?? null,
+                );
 
                 $shift = $resolution['shift'];
                 if (! $shift instanceof AttendanceShift) {
@@ -254,6 +259,7 @@ class AttendanceCommandService
                         ...($gps['result'] === 'outside'
                             ? ['outside_geofence_reason' => trim($input['outside_geofence_reason'])]
                             : []),
+                        ...($windowReason !== null ? ['outside_window_reason' => $windowReason] : []),
                     ],
                 ]);
 
@@ -366,6 +372,14 @@ class AttendanceCommandService
                         'The attendance occurrence is closed for clocking.',
                     );
                 }
+                $earlyReason = trim((string) ($input['early_departure_reason'] ?? ''));
+                if ($departure['status'] === 'early' && $earlyReason === '') {
+                    throw new AttendanceCommandException(
+                        'EARLY_DEPARTURE_REASON_REQUIRED',
+                        422,
+                        'A reason is required to clock out before the scheduled end of work.',
+                    );
+                }
 
                 $record->forceFill([
                     'status' => 'completed',
@@ -394,6 +408,9 @@ class AttendanceCommandService
                         'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
                         ...($gps['result'] === 'outside'
                             ? ['outside_geofence_reason' => trim($input['outside_geofence_reason'])]
+                            : []),
+                        ...($departure['status'] === 'early'
+                            ? ['early_departure_reason' => $earlyReason]
                             : []),
                     ],
                 ]);
@@ -425,6 +442,10 @@ class AttendanceCommandService
      *     can_clock_in: bool,
      *     can_clock_out: bool,
      *     reason: ?string,
+     *     reason_detail?: ?string,
+     *     clock_in_opens_at?: ?DateTimeImmutable,
+     *     clock_in_closes_at?: ?DateTimeImmutable,
+     *     clock_out_on_time_from?: ?DateTimeImmutable,
      *     geofence?: ?array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
      * }
      */
@@ -454,6 +475,10 @@ class AttendanceCommandService
                 'reason' => ! $locationActive
                     ? 'location_not_configured'
                     : ($canClockOut ? null : 'not_eligible'),
+                'reason_detail' => $locationActive && ! $canClockOut ? 'employee_link_not_effective' : null,
+                'clock_out_on_time_from' => $canClockOut
+                    ? $this->closures->departure($openRecord, $now)['on_time_from']?->setTimezone(new DateTimeZone('UTC'))
+                    : null,
                 'geofence' => $canClockOut
                     ? $this->geofencePreview(
                         $this->snapshotLocation($openRecord, $openRecord->workLocation),
@@ -463,7 +488,16 @@ class AttendanceCommandService
             ];
         }
 
+        $policy = $this->policies->forTenant($tenant);
         $resolution = $this->scheduleResolution->resolveForUser($user, $now);
+        try {
+            $target = $this->resolveClockInSchedule($user, $tenant, $now);
+        } catch (AttendanceCommandException) {
+            $target = null;
+        }
+        if ($target !== null && $this->canClockInAt($target, $policy, $now)) {
+            $resolution = $target;
+        }
         if (! $resolution['eligible']) {
             return [
                 'occurrence' => null,
@@ -477,6 +511,7 @@ class AttendanceCommandService
                     'non_working_day',
                     'shift_inactive',
                 ], true) ? 'not_scheduled' : 'not_eligible',
+                'reason_detail' => $resolution['reason'],
             ];
         }
 
@@ -505,28 +540,31 @@ class AttendanceCommandService
                 'can_clock_in' => false,
                 'can_clock_out' => false,
                 'reason' => 'not_eligible',
+                'reason_detail' => 'missing_clock_out',
             ];
         }
 
-        $policy = $this->policies->forTenant($tenant);
         $location = $resolution['work_location'];
         $configured = $location instanceof WorkLocation
             && $location->is_active
             && $location->latitude !== null
             && $location->longitude !== null
             && $location->geofence_radius_meters !== null;
-        $withinWindow = $this->isWithinClockInWindow($resolution, $policy, $now);
+        $accepted = $this->canClockInAt($resolution, $policy, $now);
+        $window = $configured && $record === null ? $this->clockInWindow($resolution, $policy) : null;
 
         return [
             'occurrence' => $record,
             'candidate_work_date' => $workDate,
             'timezone' => $resolution['timezone'],
-            'can_clock_in' => $configured && $withinWindow && $record === null,
+            'can_clock_in' => $configured && $accepted && $record === null,
             'can_clock_out' => false,
             'reason' => ! $configured
                 ? 'location_not_configured'
-                : ($record === null && ! $withinWindow ? 'outside_window' : null),
-            'geofence' => $configured && $withinWindow && $record === null
+                : ($record === null && ! $accepted ? 'outside_window' : null),
+            'clock_in_opens_at' => $window['opens_at'] ?? null,
+            'clock_in_closes_at' => $window['closes_at'] ?? null,
+            'geofence' => $configured && $accepted && $record === null
                 ? $this->geofencePreview($location, $policy)
                 : null,
         ];
@@ -724,24 +762,85 @@ class AttendanceCommandService
             );
         }
 
-        return $matches[0] ?? $candidates[0] ?? null;
+        return $matches[0] ?? $this->outsideWindowCandidate($tenant, $candidates, $now) ?? $candidates[0] ?? null;
+    }
+
+    /**
+     * An occurrence without a record can still be clocked in to outside its
+     * window. A shift that has already started wins over one that has not.
+     *
+     * @param  array<int, array<string, mixed>>  $candidates
+     * @return array<string, mixed>|null
+     */
+    private function outsideWindowCandidate(Tenant $tenant, array $candidates, DateTimeImmutable $now): ?array
+    {
+        $policy = $this->policies->forTenant($tenant);
+
+        return collect($candidates)
+            ->filter(fn (array $candidate): bool => $this->canClockInAt($candidate, $policy, $now)
+                && ! AttendanceRecord::query()
+                    ->where('tenant_id', $tenant->getKey())
+                    ->where('employee_id', $candidate['employee']->getKey())
+                    ->whereDate('work_date', $candidate['work_date'])
+                    ->exists())
+            ->sortBy('work_date')
+            ->first();
     }
 
     /**
      * @param  array<string, mixed>  $resolution
+     * @return ?string The reason to record, or null inside the clock-in window.
      */
-    private function assertClockInWindow(
+    private function assertClockInTime(
         array $resolution,
         AttendancePolicy $policy,
         DateTimeImmutable $now,
-    ): void {
-        if (! $this->isWithinClockInWindow($resolution, $policy, $now)) {
+        ?string $reason,
+    ): ?string {
+        if ($this->isWithinClockInWindow($resolution, $policy, $now)) {
+            return null;
+        }
+        if (! $this->canClockInAt($resolution, $policy, $now)) {
             throw new AttendanceCommandException(
                 'OUTSIDE_WINDOW',
                 422,
-                'The current time is outside the permitted clock-in window.',
+                'The scheduled occurrence no longer accepts a clock-in.',
             );
         }
+        $reason = trim((string) $reason);
+        if ($reason === '') {
+            throw new AttendanceCommandException(
+                'CLOCK_IN_REASON_REQUIRED',
+                422,
+                'A reason is required to clock in outside the clock-in window.',
+            );
+        }
+
+        return $reason;
+    }
+
+    /**
+     * Whether an occurrence accepts a clock-in, with a reason when outside its
+     * window. A fixed shift stops at its closure instant, because no clock-out
+     * would be possible afterwards; a flexible shift stops with its work date.
+     *
+     * @param  array<string, mixed>  $resolution
+     */
+    private function canClockInAt(array $resolution, AttendancePolicy $policy, DateTimeImmutable $now): bool
+    {
+        if ($this->isWithinClockInWindow($resolution, $policy, $now)) {
+            return true;
+        }
+        if ($this->clockInWindow($resolution, $policy) === null) {
+            return false;
+        }
+        $scheduledEnd = $resolution['scheduled_end_at'];
+        $localDate = $now->setTimezone(new DateTimeZone((string) $resolution['timezone']))->format('Y-m-d');
+
+        return $scheduledEnd instanceof DateTimeImmutable
+            ? $localDate >= $resolution['work_date'] && $now->getTimestamp() <= $scheduledEnd->getTimestamp()
+                + (int) $policy->missing_clock_out_grace_minutes * 60
+            : $localDate === $resolution['work_date'];
     }
 
     /**
@@ -752,41 +851,47 @@ class AttendanceCommandService
         AttendancePolicy $policy,
         DateTimeImmutable $now,
     ): bool {
+        $window = $this->clockInWindow($resolution, $policy);
+
+        return $window !== null
+            && $now->getTimestamp() >= $window['opens_at']->getTimestamp()
+            && $now->getTimestamp() <= $window['closes_at']->getTimestamp();
+    }
+
+    /**
+     * @param  array<string, mixed>  $resolution
+     * @return array{opens_at: DateTimeImmutable, closes_at: DateTimeImmutable}|null
+     */
+    private function clockInWindow(array $resolution, AttendancePolicy $policy): ?array
+    {
         $shift = $resolution['shift'] ?? null;
         if (! $shift instanceof AttendanceShift) {
-            return false;
+            return null;
         }
 
         if ($shift->kind === AttendanceShift::KIND_FIXED) {
-            $start = $resolution['scheduled_start_at'];
-            if (! $start instanceof DateTimeImmutable) {
-                return false;
+            $earliest = $latest = $resolution['scheduled_start_at'];
+            if (! $earliest instanceof DateTimeImmutable) {
+                return null;
             }
         } else {
             if ($shift->earliest_start_time === null || $shift->latest_start_time === null) {
-                return false;
+                return null;
             }
-            $start = $this->timeResolver->localDateTimeToUtc(
-                (string) $resolution['work_date'],
-                (string) $shift->earliest_start_time,
-                (string) $resolution['timezone'],
-            )->modify('-'.(int) $policy->early_clock_in_minutes.' minutes');
-            $latest = $this->timeResolver->localDateTimeToUtc(
-                (string) $resolution['work_date'],
-                (string) $shift->latest_start_time,
-                (string) $resolution['timezone'],
+            [$earliest, $latest] = array_map(
+                fn (string $time): DateTimeImmutable => $this->timeResolver->localDateTimeToUtc(
+                    (string) $resolution['work_date'],
+                    $time,
+                    (string) $resolution['timezone'],
+                ),
+                [(string) $shift->earliest_start_time, (string) $shift->latest_start_time],
             );
-            $latestCutoff = $latest->modify('+'.(int) $policy->late_clock_in_cutoff_minutes.' minutes');
-
-            return $now->getTimestamp() >= $start->getTimestamp()
-                && $now->getTimestamp() <= $latestCutoff->getTimestamp();
         }
 
-        $earliest = $start->modify('-'.(int) $policy->early_clock_in_minutes.' minutes');
-        $latest = $start->modify('+'.(int) $policy->late_clock_in_cutoff_minutes.' minutes');
-
-        return $now->getTimestamp() >= $earliest->getTimestamp()
-            && $now->getTimestamp() <= $latest->getTimestamp();
+        return [
+            'opens_at' => $earliest->modify('-'.(int) $policy->early_clock_in_minutes.' minutes'),
+            'closes_at' => $latest->modify('+'.(int) $policy->late_clock_in_cutoff_minutes.' minutes'),
+        ];
     }
 
     private function assertCaptureFreshness(
@@ -851,8 +956,10 @@ class AttendanceCommandService
             'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'selfie_sha256' => $photo['source_sha256'],
         ];
-        if (isset($input['outside_geofence_reason']) && trim($input['outside_geofence_reason']) !== '') {
-            $canonical['outside_geofence_reason'] = trim($input['outside_geofence_reason']);
+        foreach (['outside_geofence_reason', 'early_departure_reason', 'outside_window_reason'] as $field) {
+            if (isset($input[$field]) && trim($input[$field]) !== '') {
+                $canonical[$field] = trim($input[$field]);
+            }
         }
 
         return hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR));

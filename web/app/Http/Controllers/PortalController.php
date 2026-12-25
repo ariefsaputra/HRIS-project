@@ -247,6 +247,9 @@ class PortalController extends Controller
                 'clocked_out_at' => $record->clocked_out_at?->utc()->toIso8601String(),
                 'status' => $record->status,
                 'late_minutes' => $record->late_minutes,
+                'outside_window_reason' => $record->outsideWindowReason(),
+                'early_departure_minutes' => $record->early_departure_minutes,
+                'early_departure_reason' => $record->earlyDepartureReason(),
                 'worked_minutes' => $record->worked_minutes,
                 'corrected' => $record->corrected_at !== null,
             ]);
