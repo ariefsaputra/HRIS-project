@@ -1,6 +1,6 @@
 # Phase 3 — Attendance Calculation Rules
 
-Status: partial. Schedule timezone resolution, occurrence materialization, clock-in/out, late/early outcomes, work-minute calculations, and break deductions are implemented. Scheduler-driven absent/missing-clock-out transitions, recap aggregation, and corrections remain design-only.
+Status: partial. Schedule timezone resolution, occurrence materialization, clock-in/out, late/early outcomes, work-minute calculations, and break deductions are implemented. Missing-clock-out closure and owner clock-out correction are implemented; see the [attendance API](../api/v1-attendance.md#missing-clock-out-and-owner-correction). Scheduler-driven absence, recap aggregation, and employee correction requests remain design-only.
 
 ## Time sources and boundaries
 

@@ -1,6 +1,6 @@
 # Proposed API v1 — Attendance
 
-Status: partial implementation. Employee invitation/account-linking, Schedule & Shift Management, tenant default attendance configuration and fallback, employee clocking, the owner report of recorded clock-ins, and bounded recorded-clock-in summaries are implemented in the canonical OpenAPI contract. Absence recaps and correction workflows remain design-only.
+Status: partial implementation. Employee invitation/account-linking, Schedule & Shift Management, tenant default attendance configuration and fallback, employee clocking, the owner report of recorded clock-ins, and bounded recorded-clock-in summaries are implemented in the canonical OpenAPI contract. Overdue open attendance is closed automatically and an owner can supply the missing clock-out. Absence recaps and employee correction requests remain design-only.
 
 Base path: `/api/v1`. Unless an operation returns binary image bytes, send and receive JSON. All examples use `Accept: application/json`.
 
@@ -43,6 +43,8 @@ The invitation lifecycle, current employee profile/link status, owner link revoc
 | `POST` | `/attendance/me/clock-out` | Linked employee | Submit online clock-out with location observation and selfie |
 | `GET` | `/attendance/me/records` | Linked employee | Own paginated history |
 | `GET` | `/attendance/records` | Owner or HR | Paginated report of recorded clock-ins in the selected tenant |
+| `POST` | `/attendance/records/{record}/corrections` | Owner | Supply or revise the clock-out of a record closed without one |
+| `GET` | `/attendance/records/{record}/corrections` | Owner or HR | Paginated closure and correction audit trail of one record |
 | `GET` | `/reports/attendance/daily`, `/reports/attendance/monthly` | Owner or HR | Bounded summaries of recorded clock-ins |
 | `GET` | `/attendance/records/{record}/events/{event}/photo` | Owner or subject employee | Authorized private selfie download |
 | — | `/attendance/me/records/{record}` and correction/absence-recap routes | Not registered | **Design only:** future read/report/approval scope |
@@ -374,7 +376,8 @@ most 93 calendar days. It accepts `employee_id`, `work_location_id`, `status`,
 then employee ID and record ID ascending. Dates are the recorded location's
 local work dates; overnight shifts retain their start date. Only records with
 a recorded clock-in appear. An empty result does not mean an employee was
-absent, and no absence, leave, holiday, or missing-clock-out inference is made.
+absent, and no absence, leave, or holiday inference is made. Filter by
+`status=missing_clock_out` to find records that need an owner correction.
 The response omits selfie, coordinates, and rule snapshots; names reflect current
 employee, location, and shift data rather than historical name snapshots.
 The employee number is also current data, not a historical snapshot.
@@ -592,8 +595,8 @@ distance and decides, and clients must not send a distance or an
 
 Employee history uses the existing Laravel pagination shape `{data, links, meta}` with an explicit resource allowlist. A record resource includes record ID, local work date/timezone, schedule and location display identifiers, processing and arrival/departure states, server punch timestamps, calculated minute values, selfie availability, and a private authorized download route. The latest accepted punch's geofence result and distance are returned to the subject; raw latitude/longitude and storage paths are omitted. Every successful photo download is recorded in the append-only `attendance_photo_access_events` audit table.
 
-The following correction request is a **design-only example**; no correction
-endpoint is registered:
+The following employee correction request is a **design-only example**; no
+employee request endpoint is registered:
 
 ```json
 {
@@ -603,12 +606,49 @@ endpoint is registered:
 }
 ```
 
-The proposed response would be `201` with a pending request resource. Proposed times are claims, not accepted attendance. There is no implemented correction submission or approve/reject/apply operation.
+The proposed response would be `201` with a pending request resource. Proposed times are claims, not accepted attendance. There is no implemented employee submission or approve/reject operation.
 
 The broader proposed daily and per-employee monthly recaps are not implemented.
 The existing summaries count recorded clock-ins, current clocked-in/completed
 states, late arrivals, and recorded worked minutes; they do not infer absence,
 holidays, or leave. See [reports](README.md#reports-and-operational-notifications).
+
+## Missing clock-out and owner correction
+
+An open record is overdue once the server time passes its snapshotted closure
+instant (scheduled or flexible target end plus `missing_clock_out_grace_minutes`).
+`attendance:close-overdue` runs every fifteen minutes and changes such records to
+`missing_clock_out`; the employee's next clock-in performs the same closure in its
+own transaction, so it does not depend on the scheduler. `clocked_out_at` stays
+null and `worked_minutes` stays 0: no clock-out time is inferred. Each closure
+appends one `marked_missing_clock_out` system event. `/attendance/me/today` ignores
+an overdue record when it evaluates the next occurrence and never closes it.
+
+`POST /attendance/records/{record}/corrections`:
+
+```json
+{
+  "clocked_out_at": "2026-12-07T17:00:00+07:00",
+  "reason": "Employee forgot to clock out; confirmed by the shift lead."
+}
+```
+
+`clocked_out_at` needs an RFC 3339 offset, must be after the clock-in, not in the
+future, and no later than the closure instant. `reason` has 5 to 2000 characters.
+Results are recalculated from the rules snapshotted at clock-in, the record becomes
+`completed`, and `corrected_at` is set. A corrected record may be corrected again.
+Records completed by an employee's own clock-out cannot be corrected. Punch events
+are never changed: each correction appends a `clock_out_corrected` event with the
+actor, reason, and the results before and after it.
+
+| Condition | HTTP | Code |
+|---|---:|---|
+| The employee can still clock out | `409` | `ATTENDANCE_STILL_OPEN` |
+| Record was not closed without a clock-out | `409` | `ATTENDANCE_NOT_CORRECTABLE` |
+| Time outside the accepted interval | `422` | `INVALID_CORRECTION_TIME` |
+| Record belongs to another tenant | `404` | None |
+
+Payslips do not read attendance, so closures and corrections do not change pay.
 
 ## Error behavior
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ORVANTA API
-  version: 1.12.0
+  version: 1.13.0
   summary: Implemented authentication, HR Core, attendance, leave, overtime, minimal payslips, reports, and notifications
   description: >-
     API v1 contract based on registered Laravel routes. HR Core is
@@ -17,7 +17,7 @@ info:
     integration is not implemented. Minimal payroll produces individual monthly
     payslips from salary history, confirmed workdays and manual components; it is
     not full or statutory payroll. Accrual, carryover, holidays, attendance
-    integration, absence recaps, and correction workflows
+    integration, absence recaps, and employee correction requests
     are not implemented.
     Owner and HR summary reports cover active employees, recorded attendance, leave requests, and published
     payslips. Operational notifications provide an API inbox and generic email.
@@ -2582,6 +2582,55 @@ paths:
         '404': { $ref: '#/components/responses/HrNotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/attendance/records/{record}/corrections:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: record
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listAttendanceCorrections
+      tags: [Attendance Reports]
+      summary: List the closure and correction audit trail of one record as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200': { $ref: '#/components/responses/AttendanceCorrectionCollection' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: correctAttendanceClockOut
+      tags: [Attendance Reports]
+      summary: Supply the clock-out of a record closed without one as an owner
+      description: >-
+        Recalculates the result from the rules snapshotted at clock-in and appends
+        an audit event. Punch events are never changed. Domain errors return code
+        ATTENDANCE_STILL_OPEN, ATTENDANCE_NOT_CORRECTABLE, or INVALID_CORRECTION_TIME.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceCorrectionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CorrectedAttendanceRecord' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409':
+          description: The record is still open, or was not closed without a clock-out.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid fields (message, errors) or a time outside the accepted interval (message, code).
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/attendance/records/{record}/events/{event}/photo:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -3140,6 +3189,33 @@ components:
         email_status: { type: string, enum: [skipped, failed] }
         error_code: { type: [string, 'null'] }
         created_at: { type: [string, 'null'], format: date-time }
+    AttendanceCorrectionInput:
+      type: object
+      required: [clocked_out_at, reason]
+      properties:
+        clocked_out_at: { type: string, format: date-time, description: Must include a UTC offset. }
+        reason: { type: string, minLength: 5, maxLength: 2000 }
+    AttendanceCorrectionResult:
+      type: [object, 'null']
+      properties:
+        status: { type: string }
+        clocked_out_at: { type: [string, 'null'], format: date-time }
+        departure_status: { type: [string, 'null'] }
+        core_hours_covered: { type: [boolean, 'null'] }
+        early_departure_minutes: { type: integer }
+        worked_minutes: { type: integer }
+        unpaid_break_minutes: { type: integer }
+    AttendanceCorrectionEvent:
+      type: object
+      required: [id, event_type, actor_user_id, occurred_at, reason, before, after]
+      properties:
+        id: { type: string, format: uuid }
+        event_type: { type: string, enum: [marked_missing_clock_out, clock_out_corrected] }
+        actor_user_id: { type: [integer, 'null'], description: Null for an automatic closure. }
+        occurred_at: { type: string, format: date-time }
+        reason: { type: [string, 'null'] }
+        before: { $ref: '#/components/schemas/AttendanceCorrectionResult' }
+        after: { $ref: '#/components/schemas/AttendanceCorrectionResult' }
     OwnerAttendanceReportRecord:
       type: object
       required: [id, employee, work_date, timezone, status, default_configuration_id, clocked_in_at, clocked_out_at, arrival_status, departure_status, core_hours_covered, late_minutes, early_departure_minutes, worked_minutes, unpaid_break_minutes, work_location, shift]
@@ -3165,6 +3241,7 @@ components:
         early_departure_minutes: { type: integer }
         worked_minutes: { type: integer }
         unpaid_break_minutes: { type: integer }
+        corrected_at: { type: [string, 'null'], format: date-time, description: Set when an owner supplied the clock-out. }
         work_location:
           type: object
           required: [id, name]
@@ -4063,6 +4140,26 @@ components:
               data: { type: array, items: { $ref: '#/components/schemas/NotificationDeliveryIssue' } }
               links: { type: object }
               meta: { type: object }
+    AttendanceCorrectionCollection:
+      description: Paginated private audit trail, oldest first; Cache-Control is private, no-store.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, links, meta]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/AttendanceCorrectionEvent' } }
+              links: { type: object }
+              meta: { type: object }
+    CorrectedAttendanceRecord:
+      description: The recalculated record; Cache-Control is private, no-store.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/OwnerAttendanceReportRecord' }
     OwnerAttendanceReportCollection:
       description: Paginated private report; only materialized records with a clock-in are included.
       headers:

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttendanceCorrectionController;
 use App\Http\Controllers\Api\V1\AttendanceDefaultConfigurationController;
 use App\Http\Controllers\Api\V1\AttendanceLocationSettingsController;
 use App\Http\Controllers\Api\V1\AttendancePhotoController;
@@ -101,6 +102,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
             ->whereNumber('stepOrder');
 
         Route::put('/attendance/settings', [AttendancePolicyController::class, 'update']);
+        Route::post('/attendance/records/{record}/corrections', [AttendanceCorrectionController::class, 'store']);
 
         Route::patch('/attendance/shifts/{shift}', [AttendanceShiftController::class, 'update']);
 
@@ -173,6 +175,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
         Route::get('/departments', [DepartmentController::class, 'index']);
         Route::get('/positions', [PositionController::class, 'index']);
         Route::get('/attendance/records', [AttendanceReportController::class, 'index']);
+        Route::get('/attendance/records/{record}/corrections', [AttendanceCorrectionController::class, 'index']);
         Route::get('/leave/requests', [LeaveApprovalController::class, 'index']);
         Route::get('/leave/requests/{leaveRequest}', [LeaveApprovalController::class, 'show']);
         Route::get('/overtime/requests', [OvertimeController::class, 'index']);
