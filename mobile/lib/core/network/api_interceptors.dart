@@ -3,8 +3,9 @@ import '../storage/secure_storage.dart';
 
 class ApiInterceptors extends Interceptor {
   final SecureStorage storage;
+  final void Function()? onSessionExpired;
 
-  ApiInterceptors(this.storage);
+  ApiInterceptors(this.storage, {this.onSessionExpired});
 
   @override
   Future<void> onRequest(
@@ -33,5 +34,25 @@ class ApiInterceptors extends Interceptor {
     } catch (error) {
       handler.reject(DioException(requestOptions: options, error: error));
     }
+  }
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    if (err.response?.statusCode == 401 && onSessionExpired != null) {
+      try {
+        // Jawaban untuk token lama tidak boleh mengakhiri sesi yang baru.
+        final token = await storage.getToken();
+        if (token != null &&
+            err.requestOptions.headers['Authorization'] == 'Bearer $token') {
+          onSessionExpired!();
+        }
+      } catch (_) {
+        // Kegagalan penyimpanan tidak boleh menutupi kesalahan aslinya.
+      }
+    }
+    handler.next(err);
   }
 }

@@ -22,6 +22,8 @@ String attendanceTodayError(Object? error) {
 
 String attendanceTodayStatus(EmployeeAttendanceToday today) =>
     switch (today.reason) {
+      _ when today.occurrenceStatus == 'missing_clock_out' =>
+        'Absen pulang tidak tercatat. Hubungi administrator untuk koreksi',
       'not_scheduled' => 'Tidak ada jadwal kerja',
       'outside_window' => 'Di luar waktu absensi masuk',
       'already_clocked_in' => 'Sudah absensi masuk',
@@ -34,3 +36,12 @@ String attendanceTodayStatus(EmployeeAttendanceToday today) =>
       null when today.canClockOut => 'Absensi pulang tersedia',
       _ => 'Status absensi belum dapat ditampilkan',
     };
+
+String attendanceRecordStatus(String status) => switch (status) {
+  'scheduled' => 'Terjadwal',
+  'clocked_in' => 'Sudah masuk',
+  'completed' => 'Selesai',
+  'absent' => 'Tidak hadir',
+  'missing_clock_out' => 'Absen pulang tidak tercatat',
+  _ => 'Status tidak dikenal',
+};

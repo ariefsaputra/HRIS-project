@@ -18,6 +18,7 @@ class AttendanceTodayResource extends JsonResource
             'can_clock_in' => $this->resource['can_clock_in'],
             'can_clock_out' => $this->resource['can_clock_out'],
             'reason' => $this->resource['reason'],
+            'geofence' => $this->resource['geofence'] ?? null,
         ];
     }
 }

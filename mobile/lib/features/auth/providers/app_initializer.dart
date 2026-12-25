@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_providers.dart';
 import 'auth_state.dart';
 import '../../tenant/providers/tenant_providers.dart';
-import '../../tenant/providers/tenant_state.dart';
 
 final appInitializerProvider = FutureProvider<void>((ref) async {
   // Beri kesempatan Riverpod menyelesaikan proses build provider.
@@ -22,11 +21,8 @@ final appInitializerProvider = FutureProvider<void>((ref) async {
 
   // 2. Muat daftar tenant.
   final tenantController = ref.read(tenantControllerProvider.notifier);
+
+  // Kegagalan ditampilkan lewat status tenant. Melempar kesalahan di sini
+  // membuat Riverpod mengulang diam-diam sambil menahan layar pembuka.
   await tenantController.loadTenants();
-
-  final tenantState = ref.read(tenantControllerProvider);
-
-  if (tenantState.status == TenantStatus.error) {
-    throw Exception(tenantState.errorMessage ?? 'Gagal memuat tenant.');
-  }
 });

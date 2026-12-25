@@ -1,12 +1,56 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/location/device_location_service.dart';
 import '../../auth/providers/auth_providers.dart';
 
 final employeeDashboardRepositoryProvider =
     Provider<EmployeeDashboardRepository>(
       (ref) => EmployeeDashboardRepository(ref.watch(apiClientProvider).dio),
     );
+
+/// Area absensi yang berlaku saat ini. Hanya untuk ditampilkan; server tetap
+/// memeriksa setiap lokasi yang dikirim.
+class AttendanceGeofence {
+  final GeoPoint center;
+  final double radiusMeters;
+  final double maxAccuracyMeters;
+
+  const AttendanceGeofence({
+    required this.center,
+    required this.radiusMeters,
+    required this.maxAccuracyMeters,
+  });
+
+  static AttendanceGeofence? fromJson(Object? value) {
+    // Server lama belum mengirim area; absensi tetap berjalan tanpa pratinjau.
+    if (value == null) return null;
+    if (value is! Map<String, dynamic> ||
+        value['latitude'] is! num ||
+        value['longitude'] is! num ||
+        value['radius_meters'] is! num ||
+        value['max_accuracy_meters'] is! num) {
+      throw const FormatException('Invalid attendance geofence.');
+    }
+    final center = GeoPoint(
+      (value['latitude'] as num).toDouble(),
+      (value['longitude'] as num).toDouble(),
+    );
+    final radius = (value['radius_meters'] as num).toDouble();
+    if (!validCoordinates(center.latitude, center.longitude) || radius <= 0) {
+      throw const FormatException('Invalid attendance geofence.');
+    }
+    return AttendanceGeofence(
+      center: center,
+      radiusMeters: radius,
+      maxAccuracyMeters: (value['max_accuracy_meters'] as num).toDouble(),
+    );
+  }
+
+  double distanceTo(GeoPoint point) => distanceMeters(center, point);
+
+  bool contains(GeoPoint point) => distanceTo(point) <= radiusMeters;
+}
 
 class EmployeeAttendanceToday {
   final String? workDate;
@@ -19,6 +63,7 @@ class EmployeeAttendanceToday {
   final bool canClockIn;
   final bool canClockOut;
   final String? reason;
+  final AttendanceGeofence? geofence;
 
   const EmployeeAttendanceToday({
     required this.workDate,
@@ -31,6 +76,7 @@ class EmployeeAttendanceToday {
     required this.canClockIn,
     required this.canClockOut,
     required this.reason,
+    this.geofence,
   });
 
   factory EmployeeAttendanceToday.fromJson(Map<String, dynamic> json) {
@@ -85,6 +131,7 @@ class EmployeeAttendanceToday {
       canClockIn: json['can_clock_in'] as bool,
       canClockOut: json['can_clock_out'] as bool,
       reason: nullableString(json, 'reason'),
+      geofence: AttendanceGeofence.fromJson(json['geofence']),
     );
   }
 }

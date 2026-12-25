@@ -370,6 +370,9 @@ void main() {
     expect(find.text('Periksa selfie'), findsOneWidget);
     await tester.tap(find.text('Gunakan selfie'));
     await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
     expect(find.text('Sudah absensi masuk'), findsOneWidget);
     expect(
       find.textContaining('Absensi masuk berhasil dikirim'),
@@ -394,6 +397,9 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    await tester.tap(find.text('Kirim absensi'));
     await tester.pumpAndSettle();
     expect(find.text('Absensi selesai'), findsOneWidget);
     expect(
@@ -463,6 +469,9 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Absensi di luar area'), findsOneWidget);
     await tester.tap(find.text('Kirim absensi'));

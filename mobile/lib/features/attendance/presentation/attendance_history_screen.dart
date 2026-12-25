@@ -3,7 +3,10 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../data/attendance_history_repository.dart';
+import 'attendance_punch_info.dart';
+import 'attendance_today_text.dart';
 
 class AttendanceHistoryScreen extends StatefulWidget {
   final String tenantId;
@@ -91,7 +94,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                             return ListTile(
                               title: Text(record.workDate),
                               subtitle: Text(
-                                '${record.shiftName ?? 'Shift tidak tersedia'} · ${record.status}',
+                                '${record.shiftName ?? 'Shift tidak tersedia'} · ${attendanceRecordStatus(record.status)}',
                               ),
                               trailing: const Icon(
                                 AppIcons.chevronRightRounded,
@@ -128,6 +131,8 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     );
   }
 }
+
+String _time(String? value) => value == null ? '-' : attendanceLocalTime(value);
 
 class _AttendanceDetailScreen extends StatefulWidget {
   final String tenantId;
@@ -174,11 +179,15 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             Text('Tanggal kerja: ${record.workDate} (${record.timezone})'),
-            Text('Status: ${record.status}'),
+            Text('Status: ${attendanceRecordStatus(record.status)}'),
             Text('Shift: ${record.shiftName ?? '-'}'),
             Text('Lokasi: ${record.locationName ?? '-'}'),
-            Text('Masuk (UTC): ${record.clockedInAt ?? '-'}'),
-            Text('Pulang (UTC): ${record.clockedOutAt ?? '-'}'),
+            Text('Masuk: ${_time(record.clockedInAt)}'),
+            Text('Pulang: ${_time(record.clockedOutAt)}'),
+            const Text(
+              'Jam ditampilkan dalam zona waktu perangkat Anda.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
             if (record.photoEventId != null) ...[
               TextButton(
                 onPressed: () => setState(() {
