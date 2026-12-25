@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\EmployeeActivationController;
 use App\Http\Controllers\HrInvitationController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PortalAttendanceCorrectionController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalEmployeeInvitationController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\PortalHrUserController;
 use App\Http\Controllers\PortalLeaveController;
 use App\Http\Controllers\PortalOvertimeController;
 use App\Http\Controllers\PortalWorkLocationController;
+use App\Http\Controllers\PrivateFileController;
 use App\Http\Middleware\EnsureTenantOwner;
 use App\Http\Middleware\ResolvePortalEmployeeTenant;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +57,13 @@ Route::get('/portal/organisasi', [PortalController::class, 'organization'])
 Route::get('/portal/absensi', [PortalController::class, 'attendance'])
     ->middleware('auth')
     ->name('portal.attendance');
+Route::get('/portal/absensi/koreksi', [PortalController::class, 'attendanceCorrections'])
+    ->middleware('auth')
+    ->name('portal.attendance.corrections');
+Route::post('/portal/absensi/koreksi/{tenant}/{correctionRequest}/keputusan', [PortalAttendanceCorrectionController::class, 'decide'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->whereUuid('correctionRequest')
+    ->name('portal.attendance.corrections.decide');
 Route::get('/portal/cuti', [PortalController::class, 'leave'])
     ->middleware('auth')
     ->name('portal.leave');
@@ -120,6 +129,12 @@ Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'sh
 Route::post('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'confirm'])
     ->middleware(['signed', 'throttle:email-verification-link'])
     ->name('verification.confirmation');
+
+Route::get('/berkas/dokumen/{tenant}/{user}/{document}', [PrivateFileController::class, 'employeeDocument'])
+    ->middleware(['signed:relative', 'throttle:30,1'])
+    ->whereUuid(['tenant', 'document'])
+    ->whereNumber('user')
+    ->name('employee-documents.open');
 
 Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'request'])->name('password.request');
 Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'send'])

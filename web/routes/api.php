@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AttendanceCorrectionController;
+use App\Http\Controllers\Api\V1\AttendanceCorrectionRequestController;
 use App\Http\Controllers\Api\V1\AttendanceDefaultConfigurationController;
 use App\Http\Controllers\Api\V1\AttendanceLocationSettingsController;
 use App\Http\Controllers\Api\V1\AttendancePhotoController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Api\V1\EmployeeInvitationController;
 use App\Http\Controllers\Api\V1\EmployeeInvitationRegistrationController;
 use App\Http\Controllers\Api\V1\EmployeeLeaveRequestController;
 use App\Http\Controllers\Api\V1\EmployeeOvertimeController;
+use App\Http\Controllers\Api\V1\EmployeeOwnFilesController;
 use App\Http\Controllers\Api\V1\EmployeePayslipController;
 use App\Http\Controllers\Api\V1\EmployeeSalaryController;
 use App\Http\Controllers\Api\V1\EmployeeScheduleAssignmentController;
@@ -122,6 +124,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
 
         Route::put('/attendance/settings', [AttendancePolicyController::class, 'update']);
         Route::post('/attendance/records/{record}/corrections', [AttendanceCorrectionController::class, 'store']);
+        Route::post('/attendance/correction-requests/{correctionRequest}/decision', [AttendanceCorrectionRequestController::class, 'decide'])->whereUuid('correctionRequest');
 
         Route::patch('/attendance/shifts/{shift}', [AttendanceShiftController::class, 'update']);
 
@@ -177,6 +180,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::get('/employees/{employee}/documents/{document}', [EmployeeDocumentController::class, 'show']);
         Route::get('/employees/{employee}/documents/{document}/download', [EmployeeDocumentController::class, 'download']);
         Route::post('/employees/{employee}/documents/{document}/archive', [EmployeeDocumentController::class, 'archive']);
+        Route::put('/employees/{employee}/documents/{document}/sharing', [EmployeeDocumentController::class, 'share']);
 
         Route::post('/company-profile/logo', [CompanyProfileController::class, 'storeLogo'])
             ->middleware('throttle:hr-core-files');
@@ -195,6 +199,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
         Route::get('/positions', [PositionController::class, 'index']);
         Route::get('/attendance/records', [AttendanceReportController::class, 'index']);
         Route::get('/attendance/records/{record}/corrections', [AttendanceCorrectionController::class, 'index']);
+        Route::get('/attendance/correction-requests', [AttendanceCorrectionRequestController::class, 'index']);
         Route::get('/leave/requests', [LeaveApprovalController::class, 'index']);
         Route::get('/leave/requests/{leaveRequest}', [LeaveApprovalController::class, 'show']);
         Route::get('/overtime/requests', [OvertimeController::class, 'index']);
@@ -267,6 +272,15 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::get('/attendance/me/account-link', [EmployeeSelfServiceController::class, 'accountLinkStatus']);
         Route::get('/attendance/me/today', [EmployeeAttendanceController::class, 'today']);
         Route::get('/attendance/me/records', [EmployeeAttendanceController::class, 'index']);
+        Route::get('/attendance/me/records/{record}', [EmployeeAttendanceController::class, 'show'])->whereUuid('record');
+        Route::post('/attendance/me/records/{record}/correction-requests', [AttendanceCorrectionRequestController::class, 'store'])->whereUuid('record');
+        Route::get('/attendance/me/correction-requests', [AttendanceCorrectionRequestController::class, 'mine']);
+        Route::post('/attendance/me/correction-requests/{correctionRequest}/cancel', [AttendanceCorrectionRequestController::class, 'cancel'])->whereUuid('correctionRequest');
+        Route::get('/attendance/me/schedule', [EmployeeAttendanceController::class, 'schedule']);
+        Route::get('/me/contracts', [EmployeeOwnFilesController::class, 'contracts']);
+        Route::get('/me/documents', [EmployeeOwnFilesController::class, 'documents']);
+        Route::post('/me/documents/{document}/link', [EmployeeOwnFilesController::class, 'link'])->whereUuid('document');
+        Route::get('/me/documents/{document}/download', [EmployeeOwnFilesController::class, 'download'])->whereUuid('document');
         Route::post('/attendance/me/clock-in', [EmployeeAttendanceController::class, 'clockIn'])
             ->middleware(['throttle:attendance-clock', 'throttle:attendance-photos']);
         Route::post('/attendance/me/clock-out', [EmployeeAttendanceController::class, 'clockOut'])

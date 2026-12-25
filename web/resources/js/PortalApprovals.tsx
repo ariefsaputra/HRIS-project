@@ -7,7 +7,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { panelClass, type PortalPageProps } from './PortalLayout';
 import { PreviewStats, SearchField, StatusBadge } from './PortalPreview';
 
-type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'superseded';
 
 export type ApprovalRow = {
     id: string;
@@ -37,9 +37,14 @@ const statuses: Record<RequestStatus, { label: string; tone: 'green' | 'amber' |
     approved: { label: 'Disetujui', tone: 'green' },
     rejected: { label: 'Ditolak', tone: 'red' },
     cancelled: { label: 'Dibatalkan', tone: 'neutral' },
+    superseded: { label: 'Dikoreksi langsung', tone: 'neutral' },
 };
 
 const inputClass = 'mt-1.5 w-full rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm text-[#34473b] outline-none focus:border-[#6b9b7c] focus:ring-4 focus:ring-[#edf5ec]';
+
+export function formatDateTime(value: string, timeZone: string) {
+    return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone, timeZoneName: 'short' }).format(new Date(value));
+}
 
 export function formatDate(date: string) {
     return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -123,7 +128,7 @@ export default function PortalApprovals<Row extends ApprovalRow>({ page, url, ti
         {reviewing?.decision_url && <DecisionForm key={reviewing.id} row={{ ...reviewing, decision_url: reviewing.decision_url }} summary={summary(reviewing)} onClose={() => { setReviewingId(null); setActionError(''); }} onStart={() => setActionError('')} onError={setActionError} onSaved={(text) => { setReviewingId(null); setMessage(text); }} />}
         {requests && <section className={`${panelClass} mt-4 !p-0`}>
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#edf1ed] p-5"><div><h2 className="font-heading text-base font-bold tracking-[-0.03em]">{title}</h2><p className="mt-1 text-xs text-[#9aa79e]">{requests.total} pengajuan · Halaman {requests.current_page} dari {requests.last_page}</p></div>
-                <form onSubmit={(event) => { event.preventDefault(); filter(status); }} className="flex w-full flex-wrap items-end gap-2 sm:w-auto"><select aria-label="Status pengajuan" value={status} onChange={(event) => filter(event.target.value)} className="h-10 rounded-xl border border-[#e4eae4] bg-white px-3 text-xs text-[#52665a]"><option value="">Semua status</option>{Object.entries(statuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}</select><SearchField value={search} onChange={setSearch} label="Cari nama atau nomor karyawan" /><button type="submit" className="h-10 rounded-xl border border-[#dfe8df] px-4 text-xs font-semibold text-[#52665a] hover:bg-[#f5f8f4]">Cari</button></form></div>
+                <form onSubmit={(event) => { event.preventDefault(); filter(status); }} className="flex w-full flex-wrap items-end gap-2 sm:w-auto"><select aria-label="Status pengajuan" value={status} onChange={(event) => filter(event.target.value)} className="h-10 rounded-xl border border-[#e4eae4] bg-white px-3 text-xs text-[#52665a]"><option value="">Semua status</option>{Object.entries(statuses).filter(([value]) => value !== 'superseded').map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}</select><SearchField value={search} onChange={setSearch} label="Cari nama atau nomor karyawan" /><button type="submit" className="h-10 rounded-xl border border-[#dfe8df] px-4 text-xs font-semibold text-[#52665a] hover:bg-[#f5f8f4]">Cari</button></form></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-xs"><thead className="bg-[#f8faf8] text-[10px] font-semibold tracking-wider text-[#91a095] uppercase"><tr>{headings.map((heading) => <th key={heading} scope="col" className="px-5 py-3">{heading}</th>)}</tr></thead><tbody className="divide-y divide-[#f0f3ef]">{requests.data.map((row) => <tr key={row.id} className="align-top text-[#74847a] hover:bg-[#fafcf9]">
                 <td className="px-5 py-4"><p className="font-semibold text-[#34473b]">{row.employee_name}</p><p className="mt-1 text-[11px] text-[#9aa79e]">{row.employee_number}</p></td>
                 {cells(row).map((cell, index) => <td key={columns[index]} className="px-5 py-4">{cell}</td>)}

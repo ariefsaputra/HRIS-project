@@ -24,6 +24,7 @@ class EmployeeDocumentRequest extends FormRequest
         return [
             'document_type' => ['required', 'in:employment_contract,identity,certificate,supporting,other'],
             'title' => ['required', 'string', 'max:255'],
+            'shared_with_employee' => ['sometimes', 'boolean'],
             'file' => ['required', 'file', 'max:10240', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'extensions:pdf,jpg,jpeg,png,webp,doc,docx'],
         ];
     }

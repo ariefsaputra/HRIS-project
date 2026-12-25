@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/api_timestamp.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/self_service_request_list.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -8,17 +9,6 @@ import '../../auth/providers/auth_providers.dart';
 final employeeOvertimeRepositoryProvider = Provider<EmployeeOvertimeRepository>(
   (ref) => EmployeeOvertimeRepository(ref.watch(apiClientProvider).dio),
 );
-
-/// Waktu lokal beserta selisih UTC, misalnya `2027-01-04T17:00:00+07:00`.
-String overtimeApiTimestamp(DateTime value) {
-  String two(int number) => number.toString().padLeft(2, '0');
-  final offset = value.timeZoneOffset;
-  final minutes = offset.inMinutes.abs();
-  return '${value.year.toString().padLeft(4, '0')}-${two(value.month)}-'
-      '${two(value.day)}T${two(value.hour)}:${two(value.minute)}:00'
-      '${offset.isNegative ? '-' : '+'}${two(minutes ~/ 60)}:'
-      '${two(minutes % 60)}';
-}
 
 String formatOvertimePeriod(DateTime start, DateTime end) {
   String time(DateTime value) =>
@@ -66,8 +56,8 @@ class EmployeeOvertimeRepository {
     final response = await _dio.post<Object?>(
       '/overtime/me/requests',
       data: {
-        'planned_start_at': overtimeApiTimestamp(start),
-        'planned_end_at': overtimeApiTimestamp(end),
+        'planned_start_at': apiTimestamp(start),
+        'planned_end_at': apiTimestamp(end),
         'reason': reason,
       },
       options: _tenant(tenantId),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/api_timestamp.dart';
 import '../../auth/providers/auth_providers.dart';
 
 final attendanceHistoryRepositoryProvider =
@@ -31,6 +32,18 @@ class AttendanceHistoryRecord {
       clockedInAt = _optionalString(json, 'clocked_in_at'),
       clockedOutAt = _optionalString(json, 'clocked_out_at'),
       photoEventId = _photoEventId(json);
+}
+
+class AttendanceCorrectionStatus {
+  final String status;
+  final String proposedClockOut;
+  final String? decisionReason;
+
+  const AttendanceCorrectionStatus({
+    required this.status,
+    required this.proposedClockOut,
+    required this.decisionReason,
+  });
 }
 
 String _requiredString(Map<String, dynamic> json, String key) {
@@ -116,6 +129,48 @@ class AttendanceHistoryRepository {
       page: meta['current_page'] as int,
       lastPage: meta['last_page'] as int,
     );
+  }
+
+  /// Pengajuan koreksi terbaru untuk satu absensi, bila ada.
+  Future<AttendanceCorrectionStatus?> latestCorrection(
+    String tenantId,
+    String recordId,
+  ) async {
+    final response = await _dio.get<Object?>(
+      '/attendance/me/correction-requests',
+      queryParameters: {'per_page': 100},
+      options: Options(headers: {'X-Tenant-ID': tenantId}),
+    );
+    final body = response.data;
+    if (body is! Map<String, dynamic> || body['data'] is! List) {
+      throw const FormatException('Invalid correction request list.');
+    }
+    for (final item in (body['data'] as List).cast<Map<String, dynamic>>()) {
+      if (item['attendance_record_id'] == recordId) {
+        return AttendanceCorrectionStatus(
+          status: item['status'] as String,
+          proposedClockOut: item['proposed_clocked_out_at'] as String,
+          decisionReason: item['decision_reason'] as String?,
+        );
+      }
+    }
+    return null;
+  }
+
+  Future<void> requestCorrection({
+    required String tenantId,
+    required String recordId,
+    required DateTime clockedOutAt,
+    required String reason,
+  }) async {
+    final response = await _dio.post<Object?>(
+      '/attendance/me/records/$recordId/correction-requests',
+      data: {'clocked_out_at': apiTimestamp(clockedOutAt), 'reason': reason},
+      options: Options(headers: {'X-Tenant-ID': tenantId}),
+    );
+    if (response.statusCode != 201) {
+      throw const FormatException('Invalid correction submission response.');
+    }
   }
 
   Future<Uint8List> photo(

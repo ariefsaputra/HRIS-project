@@ -256,6 +256,19 @@ No Swagger UI route or runtime dependency is installed. Open `openapi.yaml` in a
 - Verification links are signed and expire after 60 minutes. GET displays a form; only a CSRF-protected POST verifies the address.
 - Detailed provider, queue, and deployment constraints remain in [the Phase 1 outbox operations documentation](../development/email-outbox-operations.md) and [release readiness checklist](../development/phase-1-release-readiness.md).
 
+## Employee self-service files, schedule, and corrections
+
+- `GET /me/contracts` lists the caller's own contracts without HR notes.
+- `GET /me/documents` lists only documents an owner shared with
+  `PUT /employees/{employee}/documents/{document}/sharing`. Documents, including
+  those uploaded before this setting existed, are hidden until shared.
+- `POST /me/documents/{document}/link` returns a signed two-minute link for the
+  phone's browser, which has no API token. Anyone holding the link can use it
+  until it expires, so never log it. Access is checked again on opening.
+- `GET /attendance/me/schedule` resolves shifts with the clocking rules.
+- An employee can propose the clock-out of a record closed without one. The
+  record changes only when an owner approves; HR can read the requests.
+
 ## Monthly salary history
 
 Active, verified tenant owners can record and list monthly base salary in IDR.

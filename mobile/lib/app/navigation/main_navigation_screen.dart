@@ -22,6 +22,10 @@ import '../../features/employee/data/employee_list_repository.dart';
 import '../../features/employee/data/employee_profile_repository.dart';
 import '../../features/employee/presentation/employee_profile_screen.dart';
 import '../../features/employee/presentation/employee_list_screen.dart';
+import '../../features/attendance/data/employee_schedule_repository.dart';
+import '../../features/attendance/presentation/employee_schedule_screen.dart';
+import '../../features/employee/data/employee_own_files_repository.dart';
+import '../../features/employee/presentation/employee_own_files_screen.dart';
 import '../../features/leave/presentation/admin_leave_screen.dart';
 import '../../features/leave/presentation/employee_leave_screen.dart';
 import '../../features/leave/data/admin_leave_repository.dart';
@@ -53,6 +57,8 @@ class MainNavigationScreen extends StatefulWidget {
   final AdminLeaveRepository? adminLeaveRepository;
   final EmployeeLeaveRepository? employeeLeaveRepository;
   final EmployeeOvertimeRepository? employeeOvertimeRepository;
+  final EmployeeScheduleRepository? employeeScheduleRepository;
+  final EmployeeOwnFilesRepository? employeeOwnFilesRepository;
   final AdminOvertimeRepository? adminOvertimeRepository;
   final AdminSettingsRepository? adminSettingsRepository;
   final AdminPayrollRepository? adminPayrollRepository;
@@ -75,6 +81,8 @@ class MainNavigationScreen extends StatefulWidget {
     this.adminLeaveRepository,
     this.employeeLeaveRepository,
     this.employeeOvertimeRepository,
+    this.employeeScheduleRepository,
+    this.employeeOwnFilesRepository,
     this.adminOvertimeRepository,
     this.adminSettingsRepository,
     this.adminPayrollRepository,
@@ -214,6 +222,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               onOvertimePressed: widget.employeeOvertimeRepository == null
                   ? null
                   : _openEmployeeOvertime,
+              onSchedulePressed: widget.employeeScheduleRepository == null
+                  ? null
+                  : _openEmployeeSchedule,
+              onDocumentsPressed: widget.employeeOwnFilesRepository == null
+                  ? null
+                  : _openEmployeeOwnFiles,
               onAccountPressed: () => _selectTab(2),
             )
           : _DashboardPlaceholder(tenantName: widget.tenant.name),
@@ -361,6 +375,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           tenant: widget.tenant,
           repository: widget.employeeOvertimeRepository!,
           appBar: _subpageAppBar(routeContext, 'Lembur'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeeSchedule() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeScheduleScreen(
+          tenant: widget.tenant,
+          repository: widget.employeeScheduleRepository!,
+          appBar: _subpageAppBar(routeContext, 'Jadwal Shift'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeeOwnFiles() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeOwnFilesScreen(
+          tenant: widget.tenant,
+          repository: widget.employeeOwnFilesRepository!,
+          appBar: _subpageAppBar(routeContext, 'Dokumen Kerja'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
       ),

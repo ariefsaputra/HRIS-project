@@ -1,0 +1,239 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:absensi/app/navigation/main_navigation_screen.dart';
+import 'package:absensi/core/theme/app_theme.dart';
+import 'package:absensi/features/attendance/data/attendance_history_repository.dart';
+import 'package:absensi/features/attendance/data/employee_schedule_repository.dart';
+import 'package:absensi/features/attendance/presentation/attendance_history_screen.dart';
+import 'package:absensi/features/auth/models/user_model.dart';
+import 'package:absensi/features/employee/data/employee_own_files_repository.dart';
+import 'package:absensi/features/employee/presentation/employee_own_files_screen.dart';
+import 'package:absensi/features/tenant/models/tenant_model.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _tenant = TenantModel(
+  id: 'tenant-1',
+  name: 'Perusahaan Contoh',
+  role: 'employee',
+);
+
+void main() {
+  testWidgets('employee opens the schedule and moves two weeks ahead', (
+    tester,
+  ) async {
+    final adapter = _Adapter({
+      '/attendance/me/schedule': {
+        'data': [
+          {
+            'work_date': '2026-12-25',
+            'status': 'working',
+            'timezone': 'Asia/Jakarta',
+            'work_location': 'Kantor Pusat',
+            'shift': {
+              'name': 'Pagi',
+              'start_at': DateTime(2026, 12, 25, 9).toUtc().toIso8601String(),
+              'end_at': DateTime(2026, 12, 25, 17).toUtc().toIso8601String(),
+              'required_work_minutes': null,
+            },
+          },
+          {
+            'work_date': '2026-12-26',
+            'status': 'day_off',
+            'timezone': 'Asia/Jakarta',
+            'work_location': null,
+            'shift': null,
+          },
+        ],
+      },
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MainNavigationScreen(
+          user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
+          tenant: _tenant,
+          employeeScheduleRepository: EmployeeScheduleRepository(adapter.dio()),
+        ),
+      ),
+    );
+    await _tap(tester, 'Jadwal Shift');
+    expect(find.text('Jumat, 25/12/2026'), findsOneWidget);
+    expect(find.text('Pagi · 09.00–17.00'), findsOneWidget);
+    expect(find.text('Kantor Pusat'), findsOneWidget);
+    expect(find.text('Libur'), findsOneWidget);
+    expect(adapter.requests.single.queryParameters, isEmpty);
+
+    await _tap(tester, 'Berikutnya');
+    expect(adapter.requests.last.queryParameters, {'from': '2027-01-08'});
+    expect(adapter.requests.last.headers['X-Tenant-ID'], 'tenant-1');
+  });
+
+  testWidgets('employee asks to correct a forgotten clock-out', (tester) async {
+    final adapter = _Adapter({
+      '/attendance/me/records': {
+        'data': [_record()],
+        'meta': {'current_page': 1, 'last_page': 1},
+      },
+      '/attendance/me/correction-requests': {'data': <Object>[]},
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AttendanceHistoryScreen(
+          tenantId: 'tenant-1',
+          repository: AttendanceHistoryRepository(adapter.dio()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, '2026-12-07');
+    await _tap(tester, 'Ajukan koreksi jam pulang');
+    await _tap(tester, 'Kirim pengajuan');
+    expect(find.text('Pilih jam pulang.'), findsOneWidget);
+    expect(find.text('Alasan minimal 5 karakter.'), findsOneWidget);
+
+    await _tap(tester, 'Jam pulang');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Lupa absen');
+    adapter.failure = (409, 'CORRECTION_REQUEST_PENDING');
+    await _tap(tester, 'Kirim pengajuan');
+    expect(find.textContaining('masih menunggu'), findsOneWidget);
+
+    adapter.failure = null;
+    adapter.responses['/attendance/me/correction-requests'] = {
+      'data': [
+        {
+          'attendance_record_id': 'record-1',
+          'status': 'pending',
+          'proposed_clocked_out_at': '2026-12-07T10:00:00.000000Z',
+          'decision_reason': null,
+        },
+      ],
+    };
+    await _tap(tester, 'Kirim pengajuan');
+    final sent =
+        adapter.requests.lastWhere((r) => r.method == 'POST').data as Map;
+    expect(
+      DateTime.parse(sent['clocked_out_at'] as String).toLocal(),
+      DateTime(2026, 12, 7, 17),
+    );
+    expect(sent['reason'], 'Lupa absen');
+    expect(find.textContaining('Koreksi menunggu persetujuan'), findsOneWidget);
+    expect(find.text('Ajukan koreksi jam pulang'), findsNothing);
+  });
+
+  testWidgets('employee sees contracts and opens a shared document', (
+    tester,
+  ) async {
+    final adapter = _Adapter({
+      '/me/contracts': {
+        'data': [
+          {
+            'contract_number': 'K-001',
+            'contract_type': 'permanent',
+            'start_date': '2026-12-01',
+            'end_date': null,
+            'status': 'active',
+          },
+        ],
+      },
+      '/me/documents': {
+        'data': [
+          {
+            'id': 'doc-1',
+            'title': 'Surat Keputusan',
+            'original_filename': 'sk.pdf',
+            'size_bytes': 2048,
+          },
+        ],
+      },
+      '/me/documents/doc-1/link': {
+        'data': {'url': 'https://hris.example.test/berkas/1?signature=x'},
+      },
+    });
+    final opened = <Uri>[];
+    var result = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: EmployeeOwnFilesScreen(
+          tenant: _tenant,
+          repository: EmployeeOwnFilesRepository(adapter.dio()),
+          openLink: (link) async {
+            opened.add(link);
+            return result;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('K-001'), findsOneWidget);
+    expect(find.textContaining('Karyawan tetap · Aktif'), findsOneWidget);
+    await _tap(tester, 'Surat Keputusan');
+    expect(opened.single.host, 'hris.example.test');
+    expect(find.text('Dokumen tidak dapat dibuka.'), findsNothing);
+
+    result = false;
+    await _tap(tester, 'Surat Keputusan');
+    expect(find.text('Dokumen tidak dapat dibuka.'), findsOneWidget);
+  });
+}
+
+Map<String, dynamic> _record() => {
+  'id': 'record-1',
+  'work_date': '2026-12-07',
+  'timezone': 'Asia/Jakarta',
+  'status': 'missing_clock_out',
+  'shift': {'name': 'Pagi'},
+  'work_location': {'name': 'Kantor Pusat'},
+  'clocked_in_at': DateTime(2026, 12, 7, 9).toUtc().toIso8601String(),
+  'clocked_out_at': null,
+  'selfie': {'available': false, 'event_id': null},
+};
+
+Future<void> _tap(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
+
+class _Adapter implements HttpClientAdapter {
+  final Map<String, Object> responses;
+  final requests = <RequestOptions>[];
+  (int, String)? failure;
+
+  _Adapter(this.responses);
+
+  Dio dio() => Dio()..httpClientAdapter = this;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    final post = options.method == 'POST';
+    final failed = post ? failure : null;
+    final link = options.path.endsWith('/link');
+    return ResponseBody.fromString(
+      jsonEncode(
+        failed != null
+            ? {'code': failed.$2}
+            : responses[options.path] ?? {'data': <String, Object>{}},
+      ),
+      failed?.$1 ?? (post && !link ? 201 : 200),
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}

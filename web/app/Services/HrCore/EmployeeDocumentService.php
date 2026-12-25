@@ -48,6 +48,7 @@ class EmployeeDocumentService
                 $document->uploaded_by_user_id = $actorId;
                 $document->document_type = $attributes['document_type'];
                 $document->title = $attributes['title'];
+                $document->shared_with_employee = (bool) ($attributes['shared_with_employee'] ?? false);
                 $originalFilename = basename(str_replace('\\', '/', $file->getClientOriginalName()));
                 $document->original_filename = Str::limit(
                     preg_replace('/[\x00-\x1F\x7F]/u', '', $originalFilename) ?? '',
@@ -65,6 +66,15 @@ class EmployeeDocumentService
             $this->fileStorage->delete($path);
             throw $exception;
         }
+    }
+
+    public function share(string $employeeId, string $documentId, bool $shared): EmployeeDocument
+    {
+        $document = $this->document($employeeId, $documentId);
+        $document->shared_with_employee = $shared;
+        $document->save();
+
+        return $document;
     }
 
     public function archive(string $employeeId, string $documentId): void

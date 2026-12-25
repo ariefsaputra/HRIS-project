@@ -19,6 +19,8 @@ class EmployeeDashboardScreen extends StatefulWidget {
   final VoidCallback? onAttendancePressed;
   final VoidCallback? onLeavePressed;
   final VoidCallback? onOvertimePressed;
+  final VoidCallback? onSchedulePressed;
+  final VoidCallback? onDocumentsPressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
@@ -31,6 +33,8 @@ class EmployeeDashboardScreen extends StatefulWidget {
     this.onAttendancePressed,
     this.onLeavePressed,
     this.onOvertimePressed,
+    this.onSchedulePressed,
+    this.onDocumentsPressed,
     this.refreshVersion = 0,
   });
 
@@ -193,6 +197,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.eventNoteOutlined,
                                 label: 'Jadwal Shift',
+                                onPressed: widget.onSchedulePressed,
                               ),
                               _MenuTile(
                                 width: width,
@@ -204,6 +209,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.folderOpenOutlined,
                                 label: 'Dokumen Kerja',
+                                onPressed: widget.onDocumentsPressed,
                               ),
                               _MenuTile(
                                 width: width,

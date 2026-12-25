@@ -585,7 +585,12 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                 employee.number,
                 divider: true,
               ),
-              _Info(AppIcons.mailOutline, 'Email', employee.email, divider: true),
+              _Info(
+                AppIcons.mailOutline,
+                'Email',
+                employee.email,
+                divider: true,
+              ),
               _Info(
                 AppIcons.phoneOutlined,
                 'No. Telepon',

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
+import 'package:absensi/core/utils/api_timestamp.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/overtime/data/employee_overtime_repository.dart';
 import 'package:absensi/features/overtime/presentation/employee_overtime_form_screen.dart';
@@ -20,7 +21,7 @@ const _tenant = TenantModel(
 void main() {
   test('timestamps carry an explicit offset and keep the same instant', () {
     final value = DateTime(2027, 1, 4, 17, 5);
-    final text = overtimeApiTimestamp(value);
+    final text = apiTimestamp(value);
     expect(text, matches(RegExp(r'^2027-01-04T17:05:00[+-]\d{2}:\d{2}$')));
     expect(DateTime.parse(text).isAtSameMomentAs(value), isTrue);
   });

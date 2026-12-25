@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/attendance/data/employee_schedule_repository.dart';
+import '../features/employee/data/employee_own_files_repository.dart';
 import '../features/auth/providers/app_initializer.dart';
 import '../features/auth/providers/auth_providers.dart';
 import '../features/auth/providers/auth_state.dart';
@@ -179,6 +181,12 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
         employeeLeaveRepository: ref.read(employeeLeaveRepositoryProvider),
         employeeOvertimeRepository: ref.read(
           employeeOvertimeRepositoryProvider,
+        ),
+        employeeScheduleRepository: ref.read(
+          employeeScheduleRepositoryProvider,
+        ),
+        employeeOwnFilesRepository: ref.read(
+          employeeOwnFilesRepositoryProvider,
         ),
         adminOvertimeRepository: ref.read(adminOvertimeRepositoryProvider),
         adminSettingsRepository: ref.read(adminSettingsRepositoryProvider),

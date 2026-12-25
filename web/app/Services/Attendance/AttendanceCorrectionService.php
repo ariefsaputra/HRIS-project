@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Models\AttendanceCorrectionRequest;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
@@ -43,32 +44,8 @@ class AttendanceCorrectionService
             $record = $this->query($tenant)->whereKey($recordId)->lockForUpdate()->firstOrFail();
 
             $this->closures->closeIfOverdue($record, $now, AttendanceClosureService::TRIGGER_CORRECTION);
-            if ($record->status === 'clocked_in') {
-                throw new AttendanceCommandException(
-                    'ATTENDANCE_STILL_OPEN',
-                    409,
-                    'The employee can still clock out of this attendance occurrence.',
-                );
-            }
-            if ($record->status !== 'missing_clock_out' && $record->corrected_at === null) {
-                throw new AttendanceCommandException(
-                    'ATTENDANCE_NOT_CORRECTABLE',
-                    409,
-                    'Only an attendance occurrence closed without a clock-out can be corrected.',
-                );
-            }
-
             $clockedOutAt = $clockedOutAt->setTimezone(new DateTimeZone('UTC'));
-            $departure = $this->closures->departure($record, $clockedOutAt);
-            if ($clockedOutAt <= $record->clocked_in_at
-                || $clockedOutAt > $departure['closure_at']
-                || $clockedOutAt > $now) {
-                throw new AttendanceCommandException(
-                    'INVALID_CORRECTION_TIME',
-                    422,
-                    'The clock-out must be after the clock-in and no later than the end of the clock-out window.',
-                );
-            }
+            $departure = $this->assertCorrectable($record, $clockedOutAt, $now);
 
             $before = $this->result($record);
             $record->forceFill([
@@ -95,12 +72,51 @@ class AttendanceCorrectionService
                 ],
             ]);
 
+            AttendanceCorrectionRequest::query()
+                ->where('attendance_record_id', $record->getKey())
+                ->where('status', AttendanceCorrectionRequest::STATUS_PENDING)
+                ->update(['status' => AttendanceCorrectionRequest::STATUS_SUPERSEDED, 'updated_at' => $now]);
+
             return $record->load([
                 'employee' => fn ($query) => $query->withTrashed(),
                 'workLocation',
                 'shift',
             ]);
         }, 3);
+    }
+
+    /**
+     * @return array<string, mixed> The departure outcome at the given clock-out.
+     */
+    public function assertCorrectable(AttendanceRecord $record, DateTimeImmutable $clockedOutAt, DateTimeImmutable $now): array
+    {
+        if ($record->status === 'clocked_in' && ! $this->closures->isOverdue($record, $now)) {
+            throw new AttendanceCommandException(
+                'ATTENDANCE_STILL_OPEN',
+                409,
+                'The employee can still clock out of this attendance occurrence.',
+            );
+        }
+        if (! in_array($record->status, ['clocked_in', 'missing_clock_out'], true) && $record->corrected_at === null) {
+            throw new AttendanceCommandException(
+                'ATTENDANCE_NOT_CORRECTABLE',
+                409,
+                'Only an attendance occurrence closed without a clock-out can be corrected.',
+            );
+        }
+
+        $departure = $this->closures->departure($record, $clockedOutAt);
+        if ($clockedOutAt <= $record->clocked_in_at
+            || $clockedOutAt > $departure['closure_at']
+            || $clockedOutAt > $now) {
+            throw new AttendanceCommandException(
+                'INVALID_CORRECTION_TIME',
+                422,
+                'The clock-out must be after the clock-in and no later than the end of the clock-out window.',
+            );
+        }
+
+        return $departure;
     }
 
     /**

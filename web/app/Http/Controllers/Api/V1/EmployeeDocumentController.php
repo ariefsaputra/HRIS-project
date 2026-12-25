@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\EmployeeDocumentRequest;
+use App\Http\Requests\Api\V1\ShareEmployeeDocumentRequest;
 use App\Http\Resources\Api\V1\EmployeeDocumentResource;
 use App\Services\HrCore\EmployeeDocumentService;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,13 @@ class EmployeeDocumentController extends Controller
     public function show(string $employee, string $document): EmployeeDocumentResource
     {
         return new EmployeeDocumentResource($this->service->document($employee, $document));
+    }
+
+    public function share(ShareEmployeeDocumentRequest $request, string $employee, string $document): EmployeeDocumentResource
+    {
+        return new EmployeeDocumentResource(
+            $this->service->share($employee, $document, $request->boolean('shared_with_employee')),
+        );
     }
 
     public function download(string $employee, string $document): StreamedResponse

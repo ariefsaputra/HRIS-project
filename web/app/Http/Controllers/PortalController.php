@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Api\V1\AttendanceDefaultConfigurationRequest;
+use App\Models\AttendanceCorrectionRequest;
 use App\Models\AttendanceDefaultConfiguration;
+use App\Models\AttendanceRecord;
 use App\Models\AttendanceWorkSchedule;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
@@ -15,7 +17,9 @@ use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
+use App\Services\Attendance\AttendanceCorrectionRequestService;
 use App\Services\Attendance\AttendanceDefaultConfigurationService;
+use App\Services\Attendance\AttendanceReportService;
 use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\Authentication\HrUserService;
@@ -27,6 +31,7 @@ use App\Services\ReportSummaryService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -192,9 +197,79 @@ class PortalController extends Controller
         return $this->renderPage($request, 'Organization');
     }
 
-    public function attendance(Request $request): Response
+    public function attendance(Request $request, AttendanceReportService $service, AttendanceCorrectionRequestService $corrections, TenantContext $tenantContext, ScheduleTimeResolver $timeResolver): HttpResponse
     {
-        return $this->renderPage($request, 'Attendance');
+        $context = $this->approvalContext($request, 'clocked_in,completed,missing_clock_out', [
+            'from' => ['nullable', 'required_with:to', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $tenant = $context['tenant'];
+        $today = Carbon::now($this->companyTimezone($tenant, $timeResolver));
+        $from = $context['input']['from'] ?? $today->copy()->subDays(6)->toDateString();
+        $to = $context['input']['to'] ?? $today->toDateString();
+        if (Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 92) {
+            throw ValidationException::withMessages(['to' => 'Rentang tanggal paling lama 93 hari.']);
+        }
+
+        $records = null;
+        if ($tenant !== null) {
+            $tenantContext->set($tenant);
+            $records = $service->records($context['user'], array_filter([
+                'from' => $from, 'to' => $to, 'status' => $context['status'], 'search' => $context['search'],
+            ], fn (?string $value): bool => $value !== null))->through(fn (AttendanceRecord $record): array => [
+                'id' => $record->id,
+                ...$this->employeeIdentity($record->employee),
+                'work_date' => $record->work_date->toDateString(),
+                'timezone' => $record->timezone,
+                'shift' => $record->shift?->name,
+                'location' => $record->workLocation?->name,
+                'clocked_in_at' => $record->clocked_in_at?->utc()->toIso8601String(),
+                'clocked_out_at' => $record->clocked_out_at?->utc()->toIso8601String(),
+                'status' => $record->status,
+                'late_minutes' => $record->late_minutes,
+                'worked_minutes' => $record->worked_minutes,
+                'corrected' => $record->corrected_at !== null,
+            ]);
+        }
+
+        return $this->renderPage($request, 'Attendance', [
+            ...$context['props'],
+            'from' => $from,
+            'to' => $to,
+            'records' => $records,
+            'correctionsUrl' => route('portal.attendance.corrections', $tenant === null ? [] : ['tenant' => $tenant->id]),
+            'pendingCorrections' => $tenant === null ? 0 : ($corrections->statusCounts($tenant)[AttendanceCorrectionRequest::STATUS_PENDING] ?? 0),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function attendanceCorrections(Request $request, AttendanceCorrectionRequestService $service): HttpResponse
+    {
+        $context = $this->approvalContext($request);
+        $tenant = $context['tenant'];
+        $canDecide = $context['props']['canDecide'];
+
+        return $this->renderPage($request, 'AttendanceCorrections', [
+            ...$context['props'],
+            'pageUrl' => route('portal.attendance.corrections'),
+            'requests' => $tenant === null ? null : $service->list($tenant, ['status' => $context['status'], 'search' => $context['search']], 15)
+                ->through(fn (AttendanceCorrectionRequest $item): array => [
+                    'id' => $item->id,
+                    ...$this->employeeIdentity($item->employee),
+                    'reason' => $item->reason,
+                    'status' => $item->status,
+                    'current_step' => null,
+                    'step_count' => 1,
+                    'decision_reason' => $item->status === AttendanceCorrectionRequest::STATUS_REJECTED ? $item->decision_reason : null,
+                    'decision_url' => $canDecide && $item->status === AttendanceCorrectionRequest::STATUS_PENDING
+                        ? route('portal.attendance.corrections.decide', [$tenant->id, $item->id]) : null,
+                    'work_date' => $item->record->work_date->toDateString(),
+                    'timezone' => $item->record->timezone,
+                    'clocked_in_at' => $item->record->clocked_in_at?->utc()->toIso8601String(),
+                    'proposed_clocked_out_at' => $item->proposed_clocked_out_at->utc()->toIso8601String(),
+                ]),
+            'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'missingSetup' => [],
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function leave(Request $request, LeaveRequestService $service, LeaveWorkflowService $workflow): HttpResponse
@@ -225,8 +300,7 @@ class PortalController extends Controller
     {
         $context = $this->approvalContext($request);
         $tenant = $context['tenant'];
-        $companyTimezone = $tenant?->companyProfile?->timezone;
-        $timezone = is_string($companyTimezone) && $timeResolver->isValidIanaTimezone($companyTimezone) ? $companyTimezone : 'UTC';
+        $timezone = $this->companyTimezone($tenant, $timeResolver);
         $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
             ->through(fn (OvertimeRequest $item): array => [
                 ...$this->approvalRow($item, $context['user'], $tenant, 'portal.overtime.decide'),
@@ -455,16 +529,18 @@ class PortalController extends Controller
     }
 
     /**
-     * @return array{user: User, tenant: Tenant|null, status: string|null, search: string|null, props: array<string, mixed>}
+     * @param  array<string, array<int, string>>  $rules
+     * @return array{user: User, tenant: Tenant|null, status: string|null, search: string|null, input: array<string, mixed>, props: array<string, mixed>}
      */
-    private function approvalContext(Request $request): array
+    private function approvalContext(Request $request, string $statuses = 'pending,approved,rejected,cancelled', array $rules = []): array
     {
         $user = $request->user();
         abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
         $input = $request->validate([
             'tenant' => ['nullable', 'uuid'],
-            'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
+            'status' => ['nullable', 'in:'.$statuses],
             'search' => ['nullable', 'string', 'max:255'],
+            ...$rules,
         ]);
         $tenants = $user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])
             ->orderBy('tenants.name')->get();
@@ -477,6 +553,7 @@ class PortalController extends Controller
             'tenant' => $tenant,
             'status' => $input['status'] ?? null,
             'search' => $input['search'] ?? null,
+            'input' => $input,
             'props' => [
                 'tenants' => $tenants->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'role' => $item->pivot->role]),
                 'selectedTenantId' => $tenant?->id,
@@ -500,8 +577,7 @@ class PortalController extends Controller
 
         return [
             'id' => $item->id,
-            'employee_name' => $item->employee->display_name ?: trim($item->employee->first_name.' '.$item->employee->last_name),
-            'employee_number' => $item->employee->employee_number,
+            ...$this->employeeIdentity($item->employee),
             'reason' => $item->reason,
             'status' => $item->status,
             'current_step' => $current === null ? null : (int) $current->step_order,
@@ -509,6 +585,24 @@ class PortalController extends Controller
             'decision_reason' => $steps->firstWhere('status', 'rejected')?->decision_reason,
             'decision_url' => $canDecide ? route($decisionRoute, [$tenant->id, $item->id]) : null,
         ];
+    }
+
+    /**
+     * @return array{employee_name: string, employee_number: string}
+     */
+    private function employeeIdentity(Employee $employee): array
+    {
+        return [
+            'employee_name' => $employee->display_name ?: trim($employee->first_name.' '.$employee->last_name),
+            'employee_number' => $employee->employee_number,
+        ];
+    }
+
+    private function companyTimezone(?Tenant $tenant, ScheduleTimeResolver $timeResolver): string
+    {
+        $timezone = $tenant?->companyProfile?->timezone;
+
+        return is_string($timezone) && $timeResolver->isValidIanaTimezone($timezone) ? $timezone : 'UTC';
     }
 
     private function renderPage(Request $request, string $page, array $props = []): Response
