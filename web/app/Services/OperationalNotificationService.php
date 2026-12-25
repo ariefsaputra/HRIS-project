@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\SendOperationalNotificationEmail;
 use App\Models\CompanyProfile;
+use App\Models\EmployeeUserLink;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestApprovalStep;
 use App\Models\OperationalNotification;
@@ -15,9 +16,12 @@ use App\Services\Authentication\EmailOutboxQueue;
 use App\Services\Authentication\EmployeeUserLinkService;
 use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use LogicException;
 use RuntimeException;
 use Throwable;
@@ -46,6 +50,62 @@ class OperationalNotificationService
         $user = $link === null ? null : User::query()->find($link->user_id);
         $reason = $this->eligibilityFailure($tenant, $employeeId, $user, 'employee');
         $this->record($tenant, $employeeId, $user, 'employee', $event, $subjectId, $details, $reason);
+    }
+
+    /**
+     * Notify many employees at once. Employees without a usable account are left out,
+     * so the caller must keep its own list of intended recipients.
+     *
+     * @param  list<string>  $employeeIds
+     * @param  array<string, mixed>  $details
+     */
+    public function forEmployees(Tenant $tenant, array $employeeIds, string $event, string $subjectId, array $details): void
+    {
+        if (DB::connection()->transactionLevel() < 1) {
+            throw new LogicException('Notifications must be recorded within the business transaction.');
+        }
+        $now = now('UTC');
+        $rows = $this->reachableEmployees($tenant, $employeeIds)->map(fn (int $userId, string $employeeId): array => [
+            'id' => (string) Str::uuid7(), 'tenant_id' => $tenant->id, 'employee_id' => $employeeId,
+            'recipient_user_id' => $userId, 'recipient_role' => 'employee', 'event_type' => $event,
+            'subject_id' => $subjectId, 'details' => json_encode($details, JSON_THROW_ON_ERROR),
+            'email_status' => 'queued', 'created_at' => $now, 'updated_at' => $now,
+        ])->values();
+        if ($rows->isEmpty()) {
+            return;
+        }
+        OperationalNotification::query()->insert($rows->all());
+        $this->queue->connection()->bulk(
+            $rows->map(fn (array $row): SendOperationalNotificationEmail => new SendOperationalNotificationEmail($row['id']))->all(),
+        );
+    }
+
+    /**
+     * The set-based form of eligibilityFailure() for employees.
+     *
+     * @param  list<string>|null  $employeeIds
+     * @return Collection<string, int> user ids keyed by employee id
+     */
+    public function reachableEmployees(Tenant $tenant, ?array $employeeIds = null): Collection
+    {
+        $timezone = CompanyProfile::query()->where('tenant_id', $tenant->id)->value('timezone');
+        if (! is_string($timezone) || ! $this->timeResolver->isValidIanaTimezone($timezone)) {
+            return collect();
+        }
+
+        return EmployeeUserLink::query()
+            ->join('tenant_memberships', fn (JoinClause $join) => $join
+                ->on('tenant_memberships.tenant_id', '=', 'employee_user_links.tenant_id')
+                ->on('tenant_memberships.user_id', '=', 'employee_user_links.user_id')
+                ->where('tenant_memberships.status', 'active')->where('tenant_memberships.role', 'employee'))
+            ->join('users', 'users.id', '=', 'employee_user_links.user_id')
+            ->where('employee_user_links.tenant_id', $tenant->id)
+            ->whereNull('employee_user_links.revoked_at')->whereNull('employee_user_links.effective_to')
+            ->whereDate('employee_user_links.effective_from', '<=', now($timezone)->toDateString())
+            ->where('users.account_status', User::ACCOUNT_STATUS_ACTIVE)->whereNotNull('users.email_verified_at')
+            ->when($employeeIds !== null, fn ($query) => $query->whereIn('employee_user_links.employee_id', $employeeIds))
+            ->pluck('employee_user_links.user_id', 'employee_user_links.employee_id')
+            ->map(fn (int|string $userId): int => (int) $userId);
     }
 
     public function inbox(User $user, int $perPage): LengthAwarePaginator

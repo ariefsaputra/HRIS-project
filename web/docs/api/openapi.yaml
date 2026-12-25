@@ -55,6 +55,8 @@ tags:
     description: Owner and HR report of recorded attendance clock-ins.
   - name: Reports
     description: Owner and HR summaries and recorded attendance list; management routes remain owner-only.
+  - name: Announcements
+    description: Owner and HR messages and event reminders, and the employee's own messages.
   - name: Notifications
     description: Tenant-scoped operational notification inbox and owner delivery issues.
   - name: System
@@ -273,6 +275,175 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/announcements:
+    get:
+      operationId: listAnnouncements
+      tags: [Announcements]
+      summary: List sent announcements as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: type
+          in: query
+          schema: { type: string, enum: [announcement, reminder, meeting, visit, other] }
+        - name: search
+          in: query
+          description: Matches the title.
+          schema: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Announcement' } }
+                  links: { type: object }
+                  meta: { type: object }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: sendAnnouncement
+      tags: [Announcements]
+      summary: Send an announcement to all or selected active employees as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnouncementInput' }
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '409': { description: The announcement was already cancelled or has started, or the company timezone is invalid. }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/announcements/{announcement}:
+    get:
+      operationId: getAnnouncement
+      tags: [Announcements]
+      summary: Show one sent announcement as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: announcement
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/announcements/{announcement}/cancel:
+    post:
+      operationId: cancelAnnouncement
+      tags: [Announcements]
+      summary: Cancel an announcement before its start and notify its recipients as an owner or HR
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: announcement
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Announcement' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409': { description: The announcement was already cancelled or has started, or the company timezone is invalid. }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/announcements:
+    get:
+      operationId: listMyAnnouncements
+      tags: [Announcements]
+      summary: List announcements addressed to the current employee
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: upcoming
+          in: query
+          description: Only messages whose event has not started, including cancelled ones.
+          schema: { type: integer, enum: [0, 1], default: 0 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/EmployeeAnnouncement' } }
+                  links: { type: object }
+                  meta: { type: object }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/announcements/{announcement}/read:
+    patch:
+      operationId: readMyAnnouncement
+      tags: [Announcements]
+      summary: Open an announcement and mark it and its notifications read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: announcement
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/EmployeeAnnouncement' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/payroll/statutory-settings:
     parameters:
@@ -5228,6 +5399,55 @@ components:
             type: array
             items:
               type: string
+    AnnouncementInput:
+      type: object
+      additionalProperties: false
+      required: [type, title, body, audience]
+      properties:
+        type: { type: string, enum: [announcement, reminder, meeting, visit, other] }
+        title: { type: string, maxLength: 150 }
+        body: { type: string, maxLength: 5000 }
+        location: { type: [string, 'null'], maxLength: 255 }
+        starts_at: { type: [string, 'null'], description: 'Company-local time, YYYY-MM-DDTHH:MM.', pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$' }
+        ends_at: { type: [string, 'null'], description: 'Company-local time, YYYY-MM-DDTHH:MM.', pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$' }
+        remind_minutes_before: { type: [integer, 'null'], enum: [15, 30, 60, 180, 1440, null], description: Requires starts_at. }
+        audience: { type: string, enum: [all, selected] }
+        employee_ids: { type: array, maxItems: 1000, uniqueItems: true, items: { type: string, format: uuid }, description: Required for the selected audience only. }
+    Announcement:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [announcement, reminder, meeting, visit, other] }
+        title: { type: string }
+        body: { type: string }
+        location: { type: [string, 'null'] }
+        starts_at: { type: [string, 'null'], format: date-time }
+        ends_at: { type: [string, 'null'], format: date-time }
+        timezone: { type: string }
+        sender_name: { type: [string, 'null'] }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        audience: { type: string, enum: [all, selected] }
+        remind_at: { type: [string, 'null'], format: date-time }
+        reminded_at: { type: [string, 'null'], format: date-time }
+        recipient_count: { type: integer }
+        read_count: { type: integer }
+    EmployeeAnnouncement:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [announcement, reminder, meeting, visit, other] }
+        title: { type: string }
+        body: { type: string }
+        location: { type: [string, 'null'] }
+        starts_at: { type: [string, 'null'], format: date-time }
+        ends_at: { type: [string, 'null'], format: date-time }
+        timezone: { type: string }
+        remind_at: { type: [string, 'null'], format: date-time }
+        sender_name: { type: [string, 'null'] }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
     CompanyHoliday:
       type: object
       required: [id, date, name]

@@ -88,6 +88,7 @@ trait RendersPortalPages
                 'attendance' => route('portal.attendance'),
                 'leave' => route('portal.leave'),
                 'overtime' => route('portal.overtime'),
+                'announcements' => route('portal.announcements'),
                 'payroll' => route('portal.payroll'),
                 'reports' => route('portal.reports'),
                 'settings' => route('portal.settings'),

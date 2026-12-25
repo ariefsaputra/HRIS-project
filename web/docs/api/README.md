@@ -26,6 +26,7 @@ leave, initial overtime, minimal payslips, reporting, and operational notificati
 | Attendance reports | `/attendance/records` (owner and HR, recorded clock-ins only) |
 | Reports | `/reports/dashboard`, `/reports/dashboard/activity`, `/reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` (owner and HR summaries) |
 | Notifications | `/notifications`, `/notifications/{notification}/read`, `/notifications/delivery-issues` |
+| Announcements | `/announcements`, `/announcements/{announcement}`, `/announcements/{announcement}/cancel` (owner and HR); `/me/announcements`, `/me/announcements/{announcement}/read` (employee) |
 | Leave | `/leave/types`, `/leave/approval-workflow`, `/leave/requests`, `/leave/me/requests`, and balance endpoints |
 | Overtime | `/overtime/approval-workflow`, `/overtime/requests`, `/overtime/me/requests`, and request decision/cancellation endpoints; owner and HR request reads include current employee identity and are private, no-store |
 | Payroll | Owner and HR: payslip list; owner: payroll management, payslip detail and PDF; employee: `/payroll/me/payslips` |
@@ -101,6 +102,7 @@ both `Authorization: Bearer <token>` and `X-Tenant-ID`.
 | Employee overtime | `GET` and `POST /overtime/me/requests`; `POST /overtime/me/requests/{overtime}/cancel` | Linked employee |
 | Published payslips | `GET /payroll/me/payslips`, `/payroll/me/payslips/{payslip}`, `/payroll/me/payslips/{payslip}/pdf` | Linked employee, own published slips |
 | Notifications | `GET /notifications`; `PATCH /notifications/{notification}/read` | Eligible recipient in the selected tenant |
+| Announcements | `GET /me/announcements`; `PATCH /me/announcements/{announcement}/read` | Linked employee, messages addressed to them |
 | Report summaries | `GET /reports/dashboard/activity`, `/reports/employees/active`, `/reports/attendance/daily`, `/reports/attendance/monthly`, `/reports/leave`, `/reports/payslips` | Active tenant owner or HR |
 | Leave requests | `GET /leave/requests`, `GET /leave/requests/{leaveRequest}` | Active tenant owner or HR; responses include current employee identity and are private, no-store |
 | Employee contracts and documents | `GET /employees/{employee}/contracts`, `GET /employees/{employee}/documents` | Active tenant owner or HR; private, no-store. Individual records and document downloads remain owner-only |
@@ -448,6 +450,35 @@ decision is not blocked for an unavailable employee recipient. Skipped/failed
 entries are not automatically replayed when an account is linked or restored;
 no retry API is implemented. No real email-provider delivery, MySQL concurrency,
 or production deployment has been validated for this slice.
+
+## Announcements and reminders
+
+Owners and HR send a message of type `announcement`, `reminder`, `meeting`,
+`visit`, or `other` to all active employees or to a selected list
+(`POST /announcements`). `starts_at` and `ends_at` are local times in the company
+timezone without an offset (`2027-01-05T09:00`); responses use UTC. A meeting or
+visit requires `starts_at`. A valid company timezone is required (`409` otherwise).
+
+Recipients are fixed when the message is sent: employees who join later do not
+receive it. Recipients without a usable account stay on the list and can read the
+message once their account is active, but they get no notification. Each other
+recipient gets an `announcement_published` inbox notification and the generic
+email, recorded in the same transaction as the message.
+
+With `remind_minutes_before` (15, 30, 60, 180, or 1440) the scheduled command
+`announcements:remind` sends one `announcement_reminder` before the start. It runs
+every minute and needs the Laravel scheduler. A reminder that is still unsent when
+the event starts is dropped. Messages cannot be edited; cancelling one before its
+start keeps it in the history and sends `announcement_cancelled`.
+
+`PATCH /me/announcements/{announcement}/read` returns the message, keeps the first
+read time, and marks its notifications read. Employees never see the audience,
+other recipients, or read counts. There are no push notifications.
+
+`GET /me/announcements?upcoming=1` returns only events that have not started,
+including cancelled ones. The Android app uses it to write events to the
+employee's Google Calendar on the phone, and to remove cancelled ones; see
+`mobile/README.md`. The server itself sends nothing to Google.
 
 ## Scope and reconciliation
 

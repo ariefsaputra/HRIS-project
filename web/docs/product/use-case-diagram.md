@@ -83,6 +83,8 @@ flowchart LR
         subgraph Notifications["Notifikasi"]
             direction LR
             NotificationSelf(("Lihat dan tandai notifikasi dibaca"))
+            AnnouncementManage(("Kirim dan batalkan pengumuman atau pengingat"))
+            AnnouncementSelf(("Baca pengumuman untuk diri sendiri"))
             DeliveryIssue(("Periksa masalah pengiriman notifikasi"))
             DeliverEmail(("Kirim email verifikasi, undangan, dan notifikasi"))
         end
@@ -142,6 +144,9 @@ flowchart LR
     HR --> Reports
     Owner --> Reports
     Employee --> NotificationSelf
+    Employee --> AnnouncementSelf
+    HR --> AnnouncementManage
+    Owner --> AnnouncementManage
     Owner --> DeliveryIssue
 
     Register -.->|antrekan| DeliverEmail

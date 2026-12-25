@@ -6,6 +6,7 @@ import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/features/attendance/data/attendance_camera.dart';
 import 'package:absensi/core/location/device_location_service.dart';
 import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
+import 'package:absensi/features/announcements/data/announcement_repository.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/presentation/admin_dashboard_screen.dart';
 import 'package:absensi/features/dashboard/presentation/admin_feature_screen.dart';
@@ -103,6 +104,7 @@ MainNavigationScreen mainNavigation({
   EmployeeScheduleRepository? employeeScheduleRepository,
   EmployeeOwnFilesRepository? employeeOwnFilesRepository,
   EmployeePayslipRepository? employeePayslipRepository,
+  AnnouncementRepository? announcementRepository,
   NotificationRepository? notificationRepository,
   AdminOvertimeRepository? adminOvertimeRepository,
   AdminSettingsRepository? adminSettingsRepository,
@@ -143,6 +145,8 @@ MainNavigationScreen mainNavigation({
         employeeOwnFilesRepository ?? EmployeeOwnFilesRepository(dio),
     employeePayslipRepository:
         employeePayslipRepository ?? EmployeePayslipRepository(dio),
+    announcementRepository:
+        announcementRepository ?? AnnouncementRepository(dio),
     notificationRepository:
         notificationRepository ?? NotificationRepository(dio),
     adminOvertimeRepository:
@@ -228,6 +232,7 @@ EmployeeDashboardScreen employeeDashboard({
   onSchedulePressed: () {},
   onDocumentsPressed: () {},
   onPayslipsPressed: () {},
+  onAnnouncementsPressed: () {},
 );
 
 EmployeeAttendanceScreen employeeAttendance({

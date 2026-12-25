@@ -46,6 +46,16 @@ The status reloads when the app returns to the foreground, and the history
 shortcut opens the attendance history. Announcements and the other feature
 shortcuts remain unavailable.
 
+Announcements with a start time are written to the employee's Google Calendar on
+Android. This runs when the app opens or returns to the foreground, not in the
+background. Android asks for calendar permission once, at the first event; the
+announcement list shows the status and a button to allow it later. The app uses
+the phone calendar of the Google account that matches the HRIS email, or the
+first synced Google account. It adds the reminder chosen by the sender, uses one
+hour when no end time is set, and removes an event cancelled before its start.
+Events that the employee deletes are not added again. Events stay after logout.
+iOS is not supported.
+
 Employees can submit, follow, and cancel their own pending leave and overtime
 requests from the dashboard. Leave is counted in calendar days, as the server
 does, and the remaining balance is shown for balance-tracked types. Overtime is

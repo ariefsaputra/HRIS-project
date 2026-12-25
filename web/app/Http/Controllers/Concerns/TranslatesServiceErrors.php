@@ -67,6 +67,13 @@ trait TranslatesServiceErrors
             'The contract end date must be on or after its start date.' => 'Tanggal akhir kontrak tidak boleh sebelum tanggal mulai.',
             'The contract dates overlap another contract for this employee.' => 'Tanggal kontrak bertumpang tindih dengan kontrak lain.',
             'This contract number is already in use for the tenant.' => 'Nomor kontrak ini sudah dipakai.',
+            'A valid company timezone is required to send announcements.' => 'Isi zona waktu perusahaan di halaman Organisasi lebih dulu.',
+            'The start time must be in the future.' => 'Waktu mulai sudah lewat.',
+            'The reminder time has already passed.' => 'Waktu pengingat sudah lewat. Pilih pengingat yang lebih dekat ke acara.',
+            'The company has no active employees.' => 'Belum ada karyawan aktif.',
+            'Every recipient must be an active employee of this company.' => 'Semua penerima harus karyawan aktif. Muat ulang halaman, lalu pilih lagi.',
+            'An announcement cannot be cancelled after its start time.' => 'Acara sudah dimulai, jadi pesan tidak bisa dibatalkan.',
+            'This announcement was already cancelled.' => 'Pesan ini sudah dibatalkan.',
             default => $message,
         };
     }

@@ -32,6 +32,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
   final VoidCallback onSchedulePressed;
   final VoidCallback onDocumentsPressed;
   final VoidCallback onPayslipsPressed;
+  final VoidCallback onAnnouncementsPressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
@@ -48,6 +49,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
     required this.onSchedulePressed,
     required this.onDocumentsPressed,
     required this.onPayslipsPressed,
+    required this.onAnnouncementsPressed,
     this.refreshVersion = 0,
   });
 
@@ -213,6 +215,13 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                   icon: AppIcons.folderOpenOutlined,
                                   label: 'Dokumen Kerja',
                                   onPressed: widget.onDocumentsPressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.campaignOutlined,
+                                  label: 'Pengumuman',
+                                  gold: true,
+                                  onPressed: widget.onAnnouncementsPressed,
                                 ),
                               ],
                             );
