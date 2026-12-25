@@ -519,6 +519,7 @@ Current employee profile is an allowlisted HR Core projection, not a generic emp
 - Required `Idempotency-Key`: bounded printable opaque value (1–128 chars).
 - `multipart/form-data` fields: `latitude` (−90..90), `longitude` (−180..180), `accuracy_meters` (finite positive number), `captured_at` (RFC 3339 instant), optional `device_id` (random app installation identifier, treated as untrusted), optional `is_mock_location` (untrusted boolean risk signal), and `selfie` (JPEG/PNG/WebP, up to 5 MiB).
 - `outside_geofence_reason` is a string of at most 1000 characters, required and nonblank when the server calculates that the submitted GPS point is outside the applicable geofence. Without it, the command returns `422 OUTSIDE_GEOFENCE`; a new command with a reason may then be submitted. Successful outside punches are accepted immediately and record the reason and `outside` result in the immutable event. GPS accuracy, capture freshness, selfie and eligibility rules remain enforced. The reason is part of the idempotency fingerprint.
+- `early_departure_reason` (clock-out only) is a string of at most 1000 characters, required and nonblank when the server calculates an early departure (before the scheduled or flexible target end minus `early_departure_grace_minutes`, from the rules snapshotted at clock-in). Without it, the command returns `422 EARLY_DEPARTURE_REASON_REQUIRED` and the record stays open; a new command with a reason may then be submitted. The reason is stored in the immutable clock-out event, is part of the idempotency fingerprint, and is shown to the owner and HR as `early_departure_reason` in `GET /attendance/records` and in the portal. A reason sent with an on-time clock-out is not stored.
 - No employee ID, tenant ID, location ID, shift ID, official clock timestamp, work duration, geofence result, or late/early value.
 
 Example request (photo omitted):
@@ -592,6 +593,11 @@ at clock-in. This lets the linked employee compare their position with the work
 location before submitting. It is only a preview: the server still computes the
 distance and decides, and clients must not send a distance or an
 `inside_geofence` claim.
+
+While `can_clock_out` is true, `clock_out_on_time_from` is the UTC instant from
+which a clock-out no longer counts as early; otherwise it is `null`. Clients use
+it to ask for `early_departure_reason` up front. An early departure never makes
+`can_clock_out` false.
 
 Employee history uses the existing Laravel pagination shape `{data, links, meta}` with an explicit resource allowlist. A record resource includes record ID, local work date/timezone, schedule and location display identifiers, processing and arrival/departure states, server punch timestamps, calculated minute values, selfie availability, and a private authorized download route. The latest accepted punch's geofence result and distance are returned to the subject; raw latitude/longitude and storage paths are omitted. Every successful photo download is recorded in the append-only `attendance_photo_access_events` audit table.
 
@@ -685,7 +691,7 @@ Authenticated acceptance and owner invitation-management failures use non-disclo
 | Disabled or unauthenticated account | `401` | Existing generic unauthenticated response |
 | Public invite-registration attempt | `202` | Same generic message for unknown, existing, disabled, expired, cancelled, and invalid invitation states; request-shape validation may return `422` |
 
-Implemented attendance command codes include `NOT_SCHEDULED` (`422`), `EMPLOYEE_NOT_ACTIVE` (`403`), `EMPLOYEE_LINK_NOT_EFFECTIVE` (`403`), `LOCATION_NOT_CONFIGURED` (`422`), `INVALID_COORDINATES` (`422`), `GPS_ACCURACY_TOO_LOW` (`422`), `OUTSIDE_GEOFENCE` (`422`), `STALE_CAPTURE` (`422`), `INVALID_CAPTURE_TIME` (`422`), `INVALID_SELFIE` (`422`), `INVALID_IDEMPOTENCY_KEY` (`422`), `IDEMPOTENCY_KEY_REUSED` (`409`), `OCCURRENCE_ALREADY_EXISTS`/`OPEN_OCCURRENCE_EXISTS` (`409`), `NOT_CLOCKED_IN`/`AMBIGUOUS_OPEN_OCCURRENCE` (`409`), and `ATTENDANCE_WINDOW_CLOSED` (`409`). Errors expose a stable code and client-safe message without internal exception details.
+Implemented attendance command codes include `NOT_SCHEDULED` (`422`), `EMPLOYEE_NOT_ACTIVE` (`403`), `EMPLOYEE_LINK_NOT_EFFECTIVE` (`403`), `LOCATION_NOT_CONFIGURED` (`422`), `INVALID_COORDINATES` (`422`), `GPS_ACCURACY_TOO_LOW` (`422`), `OUTSIDE_GEOFENCE` (`422`), `EARLY_DEPARTURE_REASON_REQUIRED` (`422`), `STALE_CAPTURE` (`422`), `INVALID_CAPTURE_TIME` (`422`), `INVALID_SELFIE` (`422`), `INVALID_IDEMPOTENCY_KEY` (`422`), `IDEMPOTENCY_KEY_REUSED` (`409`), `OCCURRENCE_ALREADY_EXISTS`/`OPEN_OCCURRENCE_EXISTS` (`409`), `NOT_CLOCKED_IN`/`AMBIGUOUS_OPEN_OCCURRENCE` (`409`), and `ATTENDANCE_WINDOW_CLOSED` (`409`). Errors expose a stable code and client-safe message without internal exception details.
 
 ## Idempotency and rate limits
 

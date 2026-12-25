@@ -27,6 +27,7 @@ class OwnerAttendanceReportResource extends JsonResource
             'core_hours_covered' => $this->core_hours_covered,
             'late_minutes' => $this->late_minutes,
             'early_departure_minutes' => $this->early_departure_minutes,
+            'early_departure_reason' => $this->earlyDepartureReason(),
             'worked_minutes' => $this->worked_minutes,
             'unpaid_break_minutes' => $this->unpaid_break_minutes,
             'corrected_at' => $this->corrected_at?->utc()->format('Y-m-d\TH:i:s.u\Z'),

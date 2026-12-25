@@ -18,6 +18,8 @@ type AttendanceRow = {
     clocked_out_at: string | null;
     status: RecordStatus;
     late_minutes: number;
+    early_departure_minutes: number;
+    early_departure_reason: string | null;
     worked_minutes: number;
     corrected: boolean;
 };
@@ -86,7 +88,7 @@ export default function Attendance(props: Props) {
                 <td className="px-5 py-4">{formatDate(row.work_date)}</td>
                 <td className="px-5 py-4">{row.shift ?? '—'}<p className="mt-1 text-[11px] text-[#9aa79e]">{row.location}</p></td>
                 <td className="px-5 py-4">{row.clocked_in_at ? formatDateTime(row.clocked_in_at, row.timezone) : '—'}{row.late_minutes > 0 && <p className="mt-1 text-[11px] text-[#ba655e]">Terlambat {row.late_minutes} menit</p>}</td>
-                <td className="px-5 py-4">{row.clocked_out_at ? formatDateTime(row.clocked_out_at, row.timezone) : '—'}{row.corrected && <p className="mt-1 text-[11px] text-[#9aa79e]">Dikoreksi</p>}</td>
+                <td className="px-5 py-4">{row.clocked_out_at ? formatDateTime(row.clocked_out_at, row.timezone) : '—'}{row.early_departure_minutes > 0 && <p className="mt-1 text-[11px] text-[#ba655e]">Pulang {row.early_departure_minutes} menit lebih awal</p>}{row.early_departure_reason && <p className="mt-1 max-w-[220px] text-[11px] break-words whitespace-pre-line text-[#74847a]">Alasan: {row.early_departure_reason}</p>}{row.corrected && <p className="mt-1 text-[11px] text-[#9aa79e]">Dikoreksi</p>}</td>
                 <td className="px-5 py-4">{row.status === 'completed' ? duration(row.worked_minutes) : '—'}</td>
                 <td className="px-5 py-4"><StatusBadge tone={statuses[row.status].tone}>{statuses[row.status].label}</StatusBadge></td>
             </tr>)}</tbody></table></div>

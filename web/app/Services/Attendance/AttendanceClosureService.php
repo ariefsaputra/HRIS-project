@@ -32,6 +32,7 @@ class AttendanceClosureService
      *     worked_minutes: int,
      *     unpaid_break_minutes: int,
      *     core_hours_covered: ?bool,
+     *     on_time_from: ?DateTimeImmutable,
      *     closure_at: DateTimeImmutable
      * }
      */

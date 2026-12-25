@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'tenant_id',
@@ -73,6 +74,16 @@ class AttendanceRecord extends Model
     public function events(): HasMany
     {
         return $this->hasMany(AttendanceEvent::class);
+    }
+
+    public function clockOutEvent(): HasOne
+    {
+        return $this->hasOne(AttendanceEvent::class)->where('punch_slot', 'clock_out');
+    }
+
+    public function earlyDepartureReason(): ?string
+    {
+        return $this->clockOutEvent?->metadata['early_departure_reason'] ?? null;
     }
 
     /**

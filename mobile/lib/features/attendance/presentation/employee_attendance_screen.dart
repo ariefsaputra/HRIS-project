@@ -193,7 +193,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   Future<void> _start(
     AttendanceClockSession session,
     AttendanceClockAction action,
-    AttendanceGeofence? geofence,
+    EmployeeAttendanceToday today,
   ) async {
     if (_busy) return;
     final generation = _generation;
@@ -202,6 +202,18 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
       _message = null;
     });
     try {
+      // Ditanyakan sebelum lokasi diambil, karena lokasi cepat kedaluwarsa.
+      // Server tetap menentukan sendiri apakah absensi ini lebih awal.
+      String? earlyReason;
+      final onTimeFrom = today.clockOutOnTimeFrom;
+      if (action == AttendanceClockAction.clockOut &&
+          onTimeFrom != null &&
+          DateTime.now().isBefore(onTimeFrom)) {
+        earlyReason = await _earlyReason(onTimeFrom);
+        if (earlyReason == null || !mounted || generation != _generation) {
+          return;
+        }
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -252,7 +264,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             MaterialPageRoute(
               builder: (context) => AttendanceLocationScreen(
                 locationService: _location,
-                geofence: geofence,
+                geofence: today.geofence,
                 title: action == AttendanceClockAction.clockIn
                     ? 'Lokasi absensi masuk'
                     : 'Lokasi absensi pulang',
@@ -267,6 +279,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         selfie: selfie.bytes,
         mimeSubtype: selfie.mimeSubtype,
         outsideGeofenceReason: confirmation.outsideReason,
+        earlyDepartureReason: earlyReason,
       );
       await _send(attempt, generation);
     } on AttendanceClockException catch (error) {
@@ -333,6 +346,21 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         return;
       }
       await _send(attempt.withOutsideReason(reason), generation);
+    } on AttendanceEarlyDepartureException catch (error) {
+      // Jam perangkat bisa berbeda dari server, jadi alasan diminta di sini.
+      if (!mounted || generation != _generation) return;
+      final reason = attempt.earlyDepartureReason == null
+          ? await _earlyReason(null, action: 'Kirim absensi')
+          : null;
+      if (!mounted || generation != _generation) return;
+      if (reason == null) {
+        setState(() {
+          _message = error.message;
+          _reload();
+        });
+        return;
+      }
+      await _send(attempt.withEarlyDepartureReason(reason), generation);
     } on AttendanceClockException catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -350,25 +378,64 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     }
   }
 
-  Future<String?> _outsideReason() async {
+  Future<String?> _outsideReason() => _askReason(
+    title: 'Absensi di luar area',
+    label: 'Alasan absensi di luar area',
+    action: 'Kirim absensi',
+  );
+
+  Future<String?> _earlyReason(
+    DateTime? onTimeFrom, {
+    String action = 'Lanjut',
+  }) => _askReason(
+    title: 'Belum jam pulang',
+    description: onTimeFrom == null
+        ? 'Anda tetap bisa absensi pulang dengan mengisi alasannya.'
+        : 'Jam pulang Anda mulai ${_clockTime(onTimeFrom)}. Anda tetap bisa '
+              'absensi pulang sekarang dengan mengisi alasannya.',
+    label: 'Alasan pulang lebih awal',
+    action: action,
+  );
+
+  static String _clockTime(DateTime time) {
+    final local = time.toLocal();
+    String twoDigits(int number) => number.toString().padLeft(2, '0');
+    return '${twoDigits(local.hour)}.${twoDigits(local.minute)}';
+  }
+
+  Future<String?> _askReason({
+    required String title,
+    String? description,
+    required String label,
+    required String action,
+  }) async {
     final formKey = GlobalKey<FormState>();
     var reason = '';
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Absensi di luar area'),
+        scrollable: true,
+        title: Text(title),
         content: Form(
           key: formKey,
-          child: TextFormField(
-            maxLines: 4,
-            maxLength: 1000,
-            onChanged: (value) => reason = value,
-            decoration: const InputDecoration(
-              labelText: 'Alasan absensi di luar area',
-            ),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Alasan wajib diisi.'
-                : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (description != null) ...[
+                Text(description),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                maxLines: 4,
+                maxLength: 1000,
+                onChanged: (value) => reason = value,
+                decoration: InputDecoration(labelText: label),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Alasan wajib diisi.'
+                    : null,
+              ),
+            ],
           ),
         ),
         actions: [
@@ -383,7 +450,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                 Navigator.pop(context, reason.trim());
               }
             },
-            child: const Text('Kirim absensi'),
+            child: Text(action),
           ),
         ],
       ),
@@ -533,7 +600,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                       ? () => _start(
                           session,
                           AttendanceClockAction.clockIn,
-                          today!.geofence,
+                          today!,
                         )
                       : null,
                   icon: const Icon(AppIcons.cameraAltOutlined),
@@ -549,7 +616,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                     ? () => _start(
                         session,
                         AttendanceClockAction.clockOut,
-                        today!.geofence,
+                        today!,
                       )
                     : null,
                 icon: const Icon(AppIcons.logoutRounded),
@@ -558,6 +625,16 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                   minimumSize: const Size.fromHeight(56),
                 ),
               ),
+              if (today != null &&
+                  !today.canClockOut &&
+                  today.clockedInAt == null) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Absensi pulang bisa ditekan setelah absensi masuk tercatat.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption,
+                ),
+              ],
               if (_pendingAttempt != null) ...[
                 const SizedBox(height: 10),
                 FilledButton(

@@ -366,6 +366,14 @@ class AttendanceCommandService
                         'The attendance occurrence is closed for clocking.',
                     );
                 }
+                $earlyReason = trim((string) ($input['early_departure_reason'] ?? ''));
+                if ($departure['status'] === 'early' && $earlyReason === '') {
+                    throw new AttendanceCommandException(
+                        'EARLY_DEPARTURE_REASON_REQUIRED',
+                        422,
+                        'A reason is required to clock out before the scheduled end of work.',
+                    );
+                }
 
                 $record->forceFill([
                     'status' => 'completed',
@@ -394,6 +402,9 @@ class AttendanceCommandService
                         'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
                         ...($gps['result'] === 'outside'
                             ? ['outside_geofence_reason' => trim($input['outside_geofence_reason'])]
+                            : []),
+                        ...($departure['status'] === 'early'
+                            ? ['early_departure_reason' => $earlyReason]
                             : []),
                     ],
                 ]);
@@ -425,6 +436,7 @@ class AttendanceCommandService
      *     can_clock_in: bool,
      *     can_clock_out: bool,
      *     reason: ?string,
+     *     clock_out_on_time_from?: ?DateTimeImmutable,
      *     geofence?: ?array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
      * }
      */
@@ -454,6 +466,9 @@ class AttendanceCommandService
                 'reason' => ! $locationActive
                     ? 'location_not_configured'
                     : ($canClockOut ? null : 'not_eligible'),
+                'clock_out_on_time_from' => $canClockOut
+                    ? $this->closures->departure($openRecord, $now)['on_time_from']?->setTimezone(new DateTimeZone('UTC'))
+                    : null,
                 'geofence' => $canClockOut
                     ? $this->geofencePreview(
                         $this->snapshotLocation($openRecord, $openRecord->workLocation),
@@ -851,8 +866,10 @@ class AttendanceCommandService
             'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'selfie_sha256' => $photo['source_sha256'],
         ];
-        if (isset($input['outside_geofence_reason']) && trim($input['outside_geofence_reason']) !== '') {
-            $canonical['outside_geofence_reason'] = trim($input['outside_geofence_reason']);
+        foreach (['outside_geofence_reason', 'early_departure_reason'] as $field) {
+            if (isset($input[$field]) && trim($input[$field]) !== '') {
+                $canonical[$field] = trim($input[$field]);
+            }
         }
 
         return hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR));

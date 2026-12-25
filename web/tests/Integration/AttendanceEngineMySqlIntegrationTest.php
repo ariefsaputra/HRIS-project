@@ -1015,6 +1015,9 @@ $input = [
 if (isset($worker['device_id'])) {
     $input['device_id'] = $worker['device_id'];
 }
+if (($worker['action'] ?? 'clock_in') === 'clock_out') {
+    $input['early_departure_reason'] = 'Concurrency test';
+}
 try {
     $service = app(App\Services\Attendance\AttendanceCommandService::class);
     if (($worker['action'] ?? 'clock_in') === 'clock_out') {
@@ -1196,6 +1199,7 @@ curl_setopt_array($request, [
         'longitude' => (string) $data['longitude'],
         'accuracy_meters' => (string) $data['accuracy_meters'],
         'captured_at' => $data['captured_at'],
+        'early_departure_reason' => 'Concurrency test',
         'selfie' => new CURLFile($data['photo_path'], 'image/jpeg', 'clock.jpg'),
     ],
 ]);

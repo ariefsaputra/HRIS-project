@@ -51,7 +51,7 @@ class AttendanceGeofencePreviewTest extends TestCase
         $this->clock($worker, 'clock-in', '2026-12-07 09:00')->assertCreated();
         $this->assertGeofence($this->today($worker)->assertJsonPath('data.can_clock_out', true));
 
-        $this->clock($worker, 'clock-out', '2026-12-07 16:00')->assertOk();
+        $this->clock($worker, 'clock-out', '2026-12-07 17:00')->assertOk();
         $this->today($worker)
             ->assertJsonPath('data.can_clock_out', false)
             ->assertJsonPath('data.geofence', null);

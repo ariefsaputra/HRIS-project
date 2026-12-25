@@ -63,6 +63,10 @@ class EmployeeAttendanceToday {
   final bool canClockIn;
   final bool canClockOut;
   final String? reason;
+
+  /// Mulai waktu ini absensi pulang tidak dihitung lebih awal. Null bila belum
+  /// bisa absensi pulang atau server lama belum mengirimnya.
+  final DateTime? clockOutOnTimeFrom;
   final AttendanceGeofence? geofence;
 
   const EmployeeAttendanceToday({
@@ -76,6 +80,7 @@ class EmployeeAttendanceToday {
     required this.canClockIn,
     required this.canClockOut,
     required this.reason,
+    this.clockOutOnTimeFrom,
     this.geofence,
   });
 
@@ -94,6 +99,14 @@ class EmployeeAttendanceToday {
         json['can_clock_in'] is! bool ||
         json['can_clock_out'] is! bool) {
       throw const FormatException('Invalid attendance today response.');
+    }
+
+    final onTimeFrom = json['clock_out_on_time_from'];
+    final clockOutOnTimeFrom = onTimeFrom is String
+        ? DateTime.tryParse(onTimeFrom)
+        : null;
+    if (onTimeFrom != null && clockOutOnTimeFrom == null) {
+      throw const FormatException('Invalid clock-out time.');
     }
 
     String? shiftName;
@@ -131,6 +144,7 @@ class EmployeeAttendanceToday {
       canClockIn: json['can_clock_in'] as bool,
       canClockOut: json['can_clock_out'] as bool,
       reason: nullableString(json, 'reason'),
+      clockOutOnTimeFrom: clockOutOnTimeFrom,
       geofence: AttendanceGeofence.fromJson(json['geofence']),
     );
   }

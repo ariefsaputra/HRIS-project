@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use LogicException;
 use Mockery\MockInterface;
 use RuntimeException;
@@ -472,6 +473,101 @@ class AttendanceEngineTest extends TestCase
         $this->assertSame('Still at client site', $event->metadata['outside_geofence_reason']);
         $this->assertSame(1, AttendanceRecord::query()->count());
         $this->assertSame(3, AttendanceEvent::query()->count());
+    }
+
+    public function test_early_clock_out_requires_a_reason_that_is_audited_and_visible_to_the_owner(): void
+    {
+        [$owner, $user, $tenant] = $this->createSchedule();
+        $photo = UploadedFile::fake()->image('clock.jpg', 10, 10);
+        $this->asEmployee($user, $tenant)
+            ->getJson('/api/v1/attendance/me/today')
+            ->assertOk()->assertJsonPath('data.clock_out_on_time_from', null);
+        $recordId = $this->asEmployee($user, $tenant)
+            ->withHeader('Idempotency-Key', 'early-in')
+            ->post('/api/v1/attendance/me/clock-in', $this->commandData($photo))
+            ->assertCreated()->json('data.id');
+
+        Carbon::setTestNow('2026-11-12T08:00:00Z');
+        $this->asEmployee($user, $tenant)
+            ->getJson('/api/v1/attendance/me/today')
+            ->assertOk()
+            ->assertJsonPath('data.can_clock_out', true)
+            ->assertJsonPath('data.clock_out_on_time_from', '2026-11-12T09:55:00.000000Z');
+
+        $clockOut = $this->commandData($photo);
+        foreach ([[], ['early_departure_reason' => '   ']] as $index => $missing) {
+            $this->asEmployee($user, $tenant)
+                ->withHeader('Idempotency-Key', 'early-out-missing-'.$index)
+                ->post('/api/v1/attendance/me/clock-out', array_merge($clockOut, $missing))
+                ->assertUnprocessable()->assertJsonPath('code', 'EARLY_DEPARTURE_REASON_REQUIRED');
+        }
+        $this->asEmployee($user, $tenant)
+            ->withHeader('Idempotency-Key', 'early-out-long')
+            ->post('/api/v1/attendance/me/clock-out', array_merge($clockOut, ['early_departure_reason' => str_repeat('x', 1001)]))
+            ->assertUnprocessable()->assertJsonValidationErrors('early_departure_reason');
+        $this->assertSame('clocked_in', AttendanceRecord::query()->sole()->status);
+        $this->assertSame(1, count(Storage::disk('hr-private')->allFiles("attendance/{$tenant->id}")));
+
+        // Clock commands are limited to six per minute.
+        Carbon::setTestNow('2026-11-12T08:01:00Z');
+        $clockOut = $this->commandData($photo);
+        $withReason = array_merge($clockOut, ['early_departure_reason' => ' Sakit kepala ']);
+        $first = $this->asEmployee($user, $tenant)
+            ->withHeader('Idempotency-Key', 'early-out')
+            ->post('/api/v1/attendance/me/clock-out', $withReason)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.departure_status', 'early')
+            ->assertJsonPath('data.early_departure_minutes', 114);
+        $event = AttendanceEvent::query()->where('event_type', 'clocked_out')->sole();
+        $this->assertSame('Sakit kepala', $event->metadata['early_departure_reason']);
+        $this->asEmployee($user, $tenant)->withHeader('Idempotency-Key', 'early-out')
+            ->post('/api/v1/attendance/me/clock-out', $withReason)
+            ->assertOk()->assertExactJson($first->json());
+        $this->asEmployee($user, $tenant)->withHeader('Idempotency-Key', 'early-out')
+            ->post('/api/v1/attendance/me/clock-out', array_merge($clockOut, ['early_departure_reason' => 'Lainnya']))
+            ->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_KEY_REUSED');
+
+        $otherOwner = User::factory()->create(['email_verified_at' => now()]);
+        $otherTenant = Tenant::factory()->create();
+        $otherOwner->tenants()->attach($otherTenant->id, ['role' => 'owner']);
+        $report = '/api/v1/attendance/records?from=2026-11-12&to=2026-11-12';
+        $this->actingAs($owner)->withHeader('X-Tenant-ID', $tenant->id)->getJson($report)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $recordId)
+            ->assertJsonPath('data.0.early_departure_reason', 'Sakit kepala');
+        $this->actingAs($otherOwner)->withHeader('X-Tenant-ID', $otherTenant->id)->getJson($report)
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->withoutVite();
+        $this->flushHeaders();
+        $this->actingAs($owner, 'web')
+            ->get(route('portal.attendance', ['tenant' => $tenant->id, 'from' => '2026-11-12', 'to' => '2026-11-12']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->component('Portal/Attendance', false)
+                ->where('records.data.0.early_departure_minutes', 114)
+                ->where('records.data.0.early_departure_reason', 'Sakit kepala'));
+    }
+
+    public function test_a_reason_sent_with_an_on_time_clock_out_is_not_recorded(): void
+    {
+        [, $user, $tenant, , , $shift] = $this->createSchedule();
+        $shift->update(['early_departure_grace_minutes' => 15]);
+        $photo = UploadedFile::fake()->image('clock.jpg', 10, 10);
+        $this->asEmployee($user, $tenant)
+            ->withHeader('Idempotency-Key', 'grace-in')
+            ->post('/api/v1/attendance/me/clock-in', $this->commandData($photo))
+            ->assertCreated();
+
+        Carbon::setTestNow('2026-11-12T09:45:00Z');
+        $this->asEmployee($user, $tenant)
+            ->withHeader('Idempotency-Key', 'grace-out')
+            ->post('/api/v1/attendance/me/clock-out', $this->commandData($photo, ['early_departure_reason' => 'Tidak perlu']))
+            ->assertOk()->assertJsonPath('data.departure_status', 'on_time');
+        $this->assertArrayNotHasKey(
+            'early_departure_reason',
+            AttendanceEvent::query()->where('event_type', 'clocked_out')->sole()->metadata,
+        );
     }
 
     public function test_selfie_source_size_must_fit_the_tenant_policy_before_image_reencoding(): void
