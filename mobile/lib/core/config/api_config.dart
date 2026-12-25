@@ -8,6 +8,12 @@ class ApiConfig {
     ),
   );
 
+  /// Laragon memilih situs lewat header Host. Hanya alamat bawaan yang
+  /// memerlukannya; server lain harus menerima nama host aslinya.
+  static const String? hostHeader = bool.hasEnvironment('API_BASE_URL')
+      ? null
+      : 'absensi.test';
+
   static const Duration connectTimeout = Duration(seconds: 30);
 
   static const Duration receiveTimeout = Duration(seconds: 30);
