@@ -80,6 +80,19 @@ class AuthenticationService
         });
     }
 
+    /**
+     * Check credentials without signing in. The caller must still check email
+     * verification.
+     */
+    public function userForCredentials(string $email, string $password): ?User
+    {
+        $dummyPasswordHash = self::$dummyPasswordHash ??= Hash::make(bin2hex(random_bytes(32)));
+        $user = User::query()->where('email', $email)->first();
+        $passwordMatches = Hash::check($password, $user?->password ?? $dummyPasswordHash);
+
+        return $user !== null && $passwordMatches && $user->isActive() ? $user : null;
+    }
+
     private function isEmailUniquenessViolation(QueryException $exception): bool
     {
         $sqlState = $exception->errorInfo[0] ?? $exception->getCode();

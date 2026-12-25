@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\EmailVerificationController;
+use App\Http\Controllers\EmployeeActivationController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
+use App\Http\Controllers\PortalEmployeeInvitationController;
 use App\Http\Controllers\PortalLeaveController;
 use App\Http\Controllers\PortalOvertimeController;
 use App\Http\Controllers\PortalWorkLocationController;
@@ -35,6 +37,11 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             Route::delete('/{employee}', [PortalEmployeeController::class, 'destroy'])->whereUuid('employee')->name('portal.employees.destroy');
             Route::post('/{employee}/lokasi-tambahan', [PortalEmployeeController::class, 'assignAdditionalLocation'])->whereUuid('employee')->name('portal.employees.additional-location');
             Route::delete('/{employee}/lokasi-tambahan/{assignment}', [PortalEmployeeController::class, 'archiveAdditionalLocation'])->whereUuid('employee')->whereUuid('assignment')->name('portal.employees.additional-location.archive');
+            Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
+                Route::post('/{employee}/undangan', [PortalEmployeeInvitationController::class, 'store'])->name('portal.employees.invitations.store');
+                Route::post('/{employee}/undangan/{invitation}/kirim-ulang', [PortalEmployeeInvitationController::class, 'resend'])->name('portal.employees.invitations.resend');
+                Route::delete('/{employee}/undangan/{invitation}', [PortalEmployeeInvitationController::class, 'cancel'])->name('portal.employees.invitations.cancel');
+            });
         });
     });
 Route::get('/portal/organisasi', [PortalController::class, 'organization'])
@@ -78,6 +85,20 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner
 Route::post('/portal/logout', [PortalController::class, 'logout'])
     ->middleware('auth')
     ->name('portal.logout');
+
+Route::prefix('/employee-invitations/{invitation}')
+    ->whereUuid('invitation')
+    ->group(function (): void {
+        Route::get('/', [EmployeeActivationController::class, 'show'])
+            ->middleware('throttle:30,1')
+            ->name('employee-activation.show');
+        Route::post('/register', [EmployeeActivationController::class, 'register'])
+            ->middleware('throttle:employee-invitation-register')
+            ->name('employee-activation.register');
+        Route::post('/activate', [EmployeeActivationController::class, 'activate'])
+            ->middleware('throttle:portal-login')
+            ->name('employee-activation.activate');
+    });
 
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'show'])
     ->middleware(['signed', 'throttle:email-verification-link'])

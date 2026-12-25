@@ -4,6 +4,8 @@ import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/features/attendance/data/attendance_history_repository.dart';
 import 'package:absensi/features/attendance/presentation/attendance_history_screen.dart';
+import 'package:absensi/features/attendance/presentation/attendance_punch_info.dart';
+import 'package:absensi/features/attendance/presentation/attendance_today_text.dart';
 import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
 import 'package:absensi/features/dashboard/data/employee_dashboard_repository.dart';
 import 'package:dio/dio.dart';
@@ -155,7 +157,11 @@ void main() {
     await tester.tap(find.text('2026-12-01'));
     await tester.pumpAndSettle();
     expect(find.text('Shift: Malam'), findsOneWidget);
-    expect(find.text('Pulang (UTC): 2026-12-02T01:00:00Z'), findsOneWidget);
+    expect(find.text('Status: Selesai'), findsOneWidget);
+    expect(
+      find.text('Pulang: ${attendanceLocalTime('2026-12-02T01:00:00Z')}'),
+      findsOneWidget,
+    );
     expect(find.text('Lihat foto absensi terakhir'), findsOneWidget);
   });
 
@@ -189,5 +195,28 @@ void main() {
     await tester.tap(find.text('Riwayat Absensi'));
     await tester.pumpAndSettle();
     expect(find.text('2026-12-01'), findsOneWidget);
+  });
+
+  test('explains a missing clock-out instead of showing it as ineligible', () {
+    const today = EmployeeAttendanceToday(
+      workDate: '2026-12-25',
+      timezone: 'Asia/Jakarta',
+      shiftName: 'Pagi',
+      locationName: 'Kantor',
+      clockedInAt: '2026-12-25T00:00:00Z',
+      clockedOutAt: null,
+      occurrenceStatus: 'missing_clock_out',
+      canClockIn: false,
+      canClockOut: false,
+      reason: 'not_eligible',
+    );
+    expect(
+      attendanceTodayStatus(today),
+      contains('Absen pulang tidak tercatat'),
+    );
+    expect(
+      attendanceRecordStatus('missing_clock_out'),
+      'Absen pulang tidak tercatat',
+    );
   });
 }

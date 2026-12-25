@@ -96,6 +96,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _employeeRefreshVersion = 0;
   int _employeeActiveFilterVersion = 0;
   int _attendanceRefreshVersion = 0;
+  int _historyRequestVersion = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool get _isAdmin => widget.tenant.canAccessAdminDashboard;
@@ -199,6 +200,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ? EmployeeDashboardScreen(
               user: widget.user,
               tenant: widget.tenant,
+              onHistoryPressed: widget.attendanceHistoryRepository == null
+                  ? null
+                  : _openAttendanceHistory,
               repository: widget.employeeDashboardRepository,
               refreshVersion: _attendanceRefreshVersion,
               onAttendancePressed: widget.attendanceClockRepository == null
@@ -219,6 +223,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               todayRepository: widget.employeeDashboardRepository,
               historyRepository: widget.attendanceHistoryRepository,
               clockRepository: widget.attendanceClockRepository,
+              historyRequestVersion: _historyRequestVersion,
               onAttendanceChanged: () =>
                   setState(() => _attendanceRefreshVersion++),
             )
@@ -260,6 +265,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _selectTab(int index) {
     setState(() => _selectedIndex = index);
+  }
+
+  void _openAttendanceHistory() {
+    setState(() {
+      _historyRequestVersion++;
+      _selectedIndex = 1;
+    });
   }
 
   void _openActiveEmployees() {

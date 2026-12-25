@@ -28,6 +28,7 @@ class LoginScreen extends ConsumerWidget {
         password: password,
         deviceName: 'ORVANTA Android',
       ),
+      rememberMe: rememberMe,
     );
 
     final authState = ref.read(authControllerProvider);

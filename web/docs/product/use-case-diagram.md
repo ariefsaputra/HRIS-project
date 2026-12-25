@@ -172,7 +172,7 @@ flowchart LR
 
 | Area | Backend/API | Portal web | Flutter |
 |---|---|---|---|
-| Akun dan tenant | Registrasi, verifikasi email, login/token, membership tenant, konteks tenant, undangan dan tautan akun tersedia. | Login berbasis session dan verifikasi email tersedia. | Login terhubung; pemilihan multi-tenant, lupa password, dan kode tenant belum tersedia. |
+| Akun dan tenant | Registrasi, verifikasi email, login/token, membership tenant, konteks tenant, undangan dan tautan akun tersedia. | Login berbasis session, verifikasi email, aktivasi akun dari undangan, serta kirim, kirim ulang, dan batalkan undangan oleh owner tersedia. | Login dan pemilihan multi-tenant tersedia; lupa password dan kode tenant belum tersedia. |
 | Data karyawan | CRUD sesuai role, status/arsip, assignment, kontrak, dokumen/foto privat, dan impor CSV tersedia di API. | Daftar, profil, dan pembuatan memakai data tenant nyata; perubahan/status/arsip hanya owner. | Daftar, detail, dan pembuatan tersedia; edit profil owner, riwayat tertentu read-only; impor dan unduh dokumen belum tersedia. |
 | Organisasi | API profil perusahaan, departemen, jabatan, dan lokasi kerja tersedia dengan batas role. | Halaman organisasi masih memakai data contoh. Pengaturan owner mendukung pembuatan lokasi. | Daftar departemen/jabatan read-only; perubahan organisasi belum tersedia. |
 | Absensi | Konfigurasi, shift/jadwal, penugasan, status, clock commands, histori/foto, dan laporan tersedia di backend/API. | Halaman absensi masih menampilkan data contoh; pengaturan default absensi dan lokasi tertentu memakai backend nyata. | Status, clock-in/out dengan selfie/GPS, dan histori tersedia. Konfigurasi kerja tersedia terbatas; koreksi dan rekap bulanan belum tersedia. |

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/secure_storage.dart';
@@ -29,7 +30,8 @@ class TenantController extends Notifier<TenantState> {
       if (tenants.isEmpty) {
         state = const TenantState(
           status: TenantStatus.error,
-          errorMessage: 'Akun belum memiliki tenant.',
+          errorMessage:
+              'Akun Anda belum terhubung ke perusahaan aktif. Hubungi administrator.',
         );
         return;
       }
@@ -61,7 +63,8 @@ class TenantController extends Notifier<TenantState> {
               state = TenantState(
                 status: TenantStatus.error,
                 tenants: tenants,
-                errorMessage: 'Gagal memverifikasi tenant. Periksa koneksi.',
+                errorMessage:
+                    'Gagal memverifikasi perusahaan. Periksa koneksi.',
               );
               return;
             }
@@ -81,9 +84,10 @@ class TenantController extends Notifier<TenantState> {
         tenants: tenants,
       );
     } catch (error) {
-      state = TenantState(
+      debugPrint('LOAD TENANTS ERROR: ${error.runtimeType}');
+      state = const TenantState(
         status: TenantStatus.error,
-        errorMessage: 'Gagal mengambil daftar tenant: $error',
+        errorMessage: 'Gagal mengambil daftar perusahaan. Periksa koneksi.',
       );
     }
   }
@@ -100,10 +104,11 @@ class TenantController extends Notifier<TenantState> {
         currentTenant: currentTenant,
       );
     } catch (error) {
+      debugPrint('SELECT TENANT ERROR: ${error.runtimeType}');
       state = TenantState(
         status: TenantStatus.error,
         tenants: state.tenants,
-        errorMessage: 'Gagal memilih tenant: $error',
+        errorMessage: 'Gagal membuka perusahaan. Periksa koneksi.',
       );
     }
   }

@@ -6,15 +6,25 @@ class SecureStorage {
   static const String _tokenKey = 'auth_token';
   static const String _tenantIdKey = 'tenant_id';
 
-  Future<void> saveToken(String token) async {
-    await _storage.write(key: _tokenKey, value: token);
+  /// Token yang hanya berlaku sampai aplikasi ditutup.
+  String? _temporaryToken;
+
+  Future<void> saveToken(String token, {bool remember = true}) async {
+    if (remember) {
+      await _storage.write(key: _tokenKey, value: token);
+      _temporaryToken = null;
+    } else {
+      await _storage.delete(key: _tokenKey);
+      _temporaryToken = token;
+    }
   }
 
   Future<String?> getToken() async {
-    return _storage.read(key: _tokenKey);
+    return _temporaryToken ?? await _storage.read(key: _tokenKey);
   }
 
   Future<void> deleteToken() async {
+    _temporaryToken = null;
     await _storage.delete(key: _tokenKey);
   }
 
@@ -27,6 +37,7 @@ class SecureStorage {
   }
 
   Future<void> clearSession() async {
+    _temporaryToken = null;
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _tenantIdKey);
   }
