@@ -97,8 +97,8 @@ Status: partial implementation. Employee invitation/account-linking, schedule-ma
 Proposed limits (tune with pilot and shared-cache capacity):
 
 - Self-service history/status: 60 requests/minute per authenticated employee and source IP.
-- Clock commands: 6 attempts/minute per employee and 20/minute per source IP.
-- Selfie uploads: 5/minute per employee and 10/minute per source IP, with PHP/reverse-proxy body-size limits at or below approved application limits.
+- Clock commands: 6 attempts/minute per employee and 120/minute per source IP.
+- Selfie uploads: 5/minute per employee and 120/minute per source IP, with PHP/reverse-proxy body-size limits at or below approved application limits.
 - Configuration and recap routes: 120/minute per source IP, following current HR API limit.
 - Use shared cache across application nodes. Source IP correctness depends on explicit `TRUSTED_PROXIES`; never wildcard-trust forwarded headers.
 

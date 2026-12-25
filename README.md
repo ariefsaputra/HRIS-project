@@ -152,9 +152,11 @@ Jalankan perintah dari direktori aplikasi yang terkait.
 **Backend dan portal web** (`web/`):
 
 ```powershell
-php artisan test
 npm run build
+php artisan test
 ```
+
+Jalankan build lebih dulu karena tes portal membaca manifest Vite.
 
 Untuk perubahan PHP, format file yang berubah dengan:
 

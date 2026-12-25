@@ -6,7 +6,10 @@ Flutter application for ORVANTA HRIS.
 
 The login screen submits credentials through the existing authentication flow.
 Forgot password and tenant-code actions show an unavailable message unless a
-handler is supplied. Selecting among multiple tenants is not yet implemented.
+handler is supplied. Users with multiple tenants choose one after login; to
+switch, they log out and log in again. Screens that block entry offer logout.
+Clearing "Ingat saya" keeps the session only until the app process ends. When the
+server rejects the session token, the app returns to the login screen.
 
 Owner and HR can create one employee using `POST /api/v1/employees`. Email is
 required by the form for future invitations, but creation does not create an
@@ -37,17 +40,35 @@ The employee dashboard reads server-resolved attendance status and the work
 date from `GET /api/v1/attendance/me/today` for the selected tenant. A shift
 name is shown only when the server returns a materialized occurrence. The
 attendance button opens the attendance screen when the server permits an action.
-Announcements and the other feature shortcuts remain unavailable.
+The status reloads when the app returns to the foreground, and the history
+shortcut opens the attendance history. Announcements and the other feature
+shortcuts remain unavailable.
+
+Employees can submit, follow, and cancel their own pending leave and overtime
+requests from the dashboard. Leave is counted in calendar days, as the server
+does, and the remaining balance is shown for balance-tracked types. Overtime is
+entered in the device's timezone and sent with an explicit offset; an end time
+earlier than the start time means the next day. If the result of a submission is
+unknown, check the request list before sending it again.
 
 The employee attendance screen reads the server's current attendance status
 and work date. Recorded clock-in/out times are shown on the dashboard and
 attendance screen in the device's timezone; the server's work date remains in
 the location timezone. When permitted by the server, employees can clock in or out
-with a camera selfie and a one-time GPS reading. A selfie is previewed before
+with a camera selfie and a GPS reading. A selfie is previewed before
 submission; the temporary camera file is removed after reading. Attendance
 history and its latest available photo per record are read from the selected
 tenant's API; photo access is authenticated. Correction requests and monthly
 recaps are not available.
+
+After the selfie, a location screen shows the employee's position, the work
+location area, the distance and the GPS accuracy before anything is sent. The
+area comes from `geofence` in `GET /attendance/me/today`; when it is missing
+(for example on an older server) the distance is not shown and the server
+decides. A location older than 60 seconds is read again before submission. The
+map uses the same `OVERPASS_BASE_URL` as the location form below and works on
+Android and iOS only; without it the text details and submission still work.
+Opening the map sends the viewed area and IP address to overpass.ch.
 
 When the server reports an outside-geofence location, the employee must enter
 a reason to submit a new clock command. The server records the actual GPS
@@ -55,10 +76,13 @@ validation result and reason; other attendance requirements still apply.
 
 An uncertain clock submission can be retried while the screen remains open,
 using the same key, location and selfie. Only a secure pending marker is retained
-across app restarts or logout, not the selfie or GPS. If the app closes before
-the result is known, further clock submissions for that employee and tenant
-are blocked; contact an administrator to investigate. The app does not provide
-an automatic way to clear this marker. Android or iOS device testing and
+across app restarts or logout, not the selfie or GPS. When the attendance screen
+opens with a marker left behind, the app reads the current status from the
+server, clears the marker, and lets the server status decide which action is
+available. Nothing is resubmitted automatically, and the server rejects a
+second punch for the same occurrence. If the status cannot be read, the marker
+stays and the employee can check again with "Periksa status ke server".
+Android or iOS device testing and
 end-to-end testing against the backend are still required.
 
 The employee account screen shows the available account and tenant details.

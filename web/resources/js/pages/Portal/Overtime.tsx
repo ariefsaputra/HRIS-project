@@ -1,33 +1,42 @@
-import { CalendarCheckIcon } from '@phosphor-icons/react/CalendarCheck';
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle';
-import { ClockIcon } from '@phosphor-icons/react/Clock';
-import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree';
-import { useState } from 'react';
-import PortalLayout, { PreviewNotice, type PortalPageProps } from '../../PortalLayout';
-import { PageHeading, PreviewStats, PreviewTable, StatusBadge } from '../../PortalPreview';
+import PortalApprovals, { type ApprovalPageProps, type ApprovalRow } from '../../PortalApprovals';
+import PortalLayout from '../../PortalLayout';
+import { PageHeading } from '../../PortalPreview';
 
-const requests = [
-    { id: 'LM-001', name: 'Citra Lestari', department: 'Operasional', date: '10 Des 2026', time: '17.00–19.00', duration: '2 jam', status: 'Menunggu' },
-    { id: 'LM-002', name: 'Budi Santoso', department: 'Keuangan', date: '9 Des 2026', time: '17.00–20.00', duration: '3 jam', status: 'Disetujui' },
-    { id: 'LM-003', name: 'Dimas Putra', department: 'Operasional', date: '8 Des 2026', time: '17.00–19.00', duration: '2 jam', status: 'Menunggu' },
-];
+type OvertimeRow = ApprovalRow & {
+    source: 'employee' | 'owner';
+    start_at: string;
+    end_at: string;
+};
 
-export default function Overtime(props: PortalPageProps) {
-    const [search, setSearch] = useState('');
-    const filtered = requests.filter((request) => Object.values(request).some((value) => value.toLocaleLowerCase('id-ID').includes(search.trim().toLocaleLowerCase('id-ID'))));
+type Props = ApprovalPageProps<OvertimeRow> & { timezone: string };
+
+function duration(row: OvertimeRow) {
+    const minutes = Math.round((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000);
+    return [minutes >= 60 && `${Math.floor(minutes / 60)} jam`, minutes % 60 > 0 && `${minutes % 60} menit`].filter(Boolean).join(' ');
+}
+
+export default function Overtime(props: Props) {
+    const { timezone } = props;
+    const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: timezone });
+    const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: timezone });
+
+    function period(row: OvertimeRow) {
+        const start = new Date(row.start_at);
+        const end = new Date(row.end_at);
+        const sameDay = date.format(start) === date.format(end);
+        return { date: sameDay ? date.format(start) : `${date.format(start)} – ${date.format(end)}`, time: `${time.format(start)}–${time.format(end)}` };
+    }
 
     return <PortalLayout {...props} active="overtime" title="Lembur">
-        <PageHeading eyebrow="Waktu kerja" title="Lembur" description="Pantau pengajuan dan waktu lembur karyawan." />
-        <PreviewNotice>Seluruh pengajuan dan durasi berikut adalah data contoh. Persetujuan lembur belum tersedia.</PreviewNotice>
-        <PreviewStats items={[
-            { label: 'Total Pengajuan', value: requests.length, detail: 'Dalam daftar contoh', icon: CalendarCheckIcon },
-            { label: 'Menunggu', value: 2, detail: 'Contoh perlu ditinjau', icon: ClockIcon },
-            { label: 'Disetujui', value: 1, detail: 'Contoh pengajuan disetujui', icon: CheckCircleIcon },
-            { label: 'Karyawan', value: 3, detail: 'Pada daftar contoh', icon: UsersThreeIcon },
-        ]} />
-        <PreviewTable title="Daftar Lembur" total={requests.length} search={search} onSearch={setSearch} searchLabel="Cari nama, departemen, atau status" columns={['Karyawan', 'Tanggal', 'Waktu', 'Durasi', 'Status']} rows={filtered.map((request) => ({
-            id: request.id,
-            cells: [<div><p className="font-semibold text-[#34473b]">{request.name}</p><p className="mt-1 text-[11px] text-[#9aa79e]">{request.id} · {request.department}</p></div>, request.date, request.time, request.duration, <StatusBadge tone={request.status === 'Disetujui' ? 'green' : 'amber'}>{request.status}</StatusBadge>],
-        }))} />
+        <PageHeading eyebrow="Waktu kerja" title="Lembur" description={`Lihat dan putuskan rencana lembur karyawan. Jam ditampilkan dalam zona waktu ${timezone}.`} />
+        <PortalApprovals
+            page={props}
+            url={props.navigation.overtime}
+            title="Daftar Lembur"
+            noun="lembur"
+            columns={['Tanggal', 'Waktu', 'Durasi']}
+            cells={(row) => [<>{period(row).date}{row.source === 'owner' && <p className="mt-1 text-[11px] text-[#9aa79e]">Ditugaskan owner</p>}</>, period(row).time, duration(row)]}
+            summary={(row) => `${period(row).date} · ${period(row).time} · ${duration(row)}`}
+        />
     </PortalLayout>;
 }

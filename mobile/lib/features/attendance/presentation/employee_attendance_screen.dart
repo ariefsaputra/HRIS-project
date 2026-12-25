@@ -13,6 +13,7 @@ import '../data/attendance_history_repository.dart';
 import '../data/attendance_camera.dart';
 import '../data/attendance_clock_repository.dart';
 import 'attendance_history_screen.dart';
+import 'attendance_location_screen.dart';
 import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
 
@@ -25,6 +26,9 @@ class EmployeeAttendanceScreen extends StatefulWidget {
   final DeviceLocationService? locationService;
   final VoidCallback? onAttendanceChanged;
 
+  /// Naikkan nilainya untuk membuka riwayat dari luar layar ini.
+  final int historyRequestVersion;
+
   const EmployeeAttendanceScreen({
     super.key,
     this.tenantId,
@@ -34,6 +38,7 @@ class EmployeeAttendanceScreen extends StatefulWidget {
     this.camera,
     this.locationService,
     this.onAttendanceChanged,
+    this.historyRequestVersion = 0,
   });
 
   @override
@@ -51,21 +56,99 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   AttendanceClockAttempt? _pendingAttempt;
   late AttendanceCamera _camera;
   late DeviceLocationService _location;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _camera = widget.camera ?? AttendanceCamera();
     _location = widget.locationService ?? DeviceLocationService();
+    _lifecycle = AppLifecycleListener(onShow: _refreshAfterReturn);
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Status bisa sudah berganti hari selama aplikasi di latar belakang.
+  /// Kamera juga memindahkan aplikasi ke latar, jadi proses absen dibiarkan.
+  void _refreshAfterReturn() {
+    if (_busy || _pendingAttempt != null) return;
+    setState(() {
+      _message = null;
+      _reload();
+    });
   }
 
   Future<AttendanceClockSession> _prepareSession(
     String tenantId,
     AttendanceClockRepository repository,
   ) async {
+    final generation = _generation;
     await _camera.cleanLostCapture();
-    return repository.prepare(tenantId);
+    final session = await repository.prepare(tenantId);
+    if (!session.pending ||
+        !mounted ||
+        generation != _generation ||
+        _busy ||
+        _pendingAttempt != null) {
+      return session;
+    }
+    try {
+      final today = await repository.recover(session);
+      if (mounted && generation == _generation) _showRecovered(today);
+      return session.recovered;
+    } on DioException {
+      return session;
+    } on FormatException {
+      return session;
+    } on AttendanceClockException {
+      return session;
+    }
+  }
+
+  void _showRecovered(EmployeeAttendanceToday today) {
+    setState(() {
+      _today = Future.value(today);
+      _message =
+          'Absensi sebelumnya sudah diperiksa ke server. Ikuti status terbaru; '
+          'absen lagi hanya jika tombolnya aktif.';
+    });
+  }
+
+  Future<void> _checkPending(AttendanceClockSession session) async {
+    if (_busy) return;
+    final generation = _generation;
+    setState(() => _busy = true);
+    try {
+      final today = await widget.clockRepository!.recover(session);
+      if (!mounted || generation != _generation) return;
+      _pendingAttempt = null;
+      _session = Future.value(session.recovered);
+      _showRecovered(today);
+      widget.onAttendanceChanged?.call();
+    } on AttendanceClockException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = error.message);
+      }
+    } on DioException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = attendanceTodayError(error));
+      }
+    } on FormatException catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _message = attendanceTodayError(error));
+      }
+    } on PlatformException {
+      if (mounted && generation == _generation) {
+        setState(() => _message = 'Penyimpanan aman tidak dapat diakses.');
+      }
+    } finally {
+      if (mounted && generation == _generation) setState(() => _busy = false);
+    }
   }
 
   void _reload() {
@@ -75,6 +158,9 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     _session = tenantId == null || repository == null
         ? null
         : _prepareSession(tenantId, repository);
+    // Kesalahan ditampilkan FutureBuilder, termasuk bila datang lebih dulu.
+    _today?.ignore();
+    _session?.ignore();
   }
 
   @override
@@ -91,11 +177,15 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
       _message = null;
       _reload();
     }
+    if (oldWidget.historyRequestVersion != widget.historyRequestVersion) {
+      _showHistory = true;
+    }
   }
 
   Future<void> _start(
     AttendanceClockSession session,
     AttendanceClockAction action,
+    AttendanceGeofence? geofence,
   ) async {
     if (_busy) return;
     final generation = _generation;
@@ -109,7 +199,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Selfie dan lokasi absensi'),
           content: const Text(
-            'Kamera digunakan untuk selfie dan GPS digunakan sekali untuk memeriksa lokasi absensi. '
+            'Kamera digunakan untuk selfie dan GPS digunakan untuk memeriksa lokasi absensi. '
             'Foto sementara diproses di perangkat sebelum dikirim ke server.',
           ),
           actions: [
@@ -147,14 +237,26 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
       );
       await preview.evict();
       if (approved != true || !mounted || generation != _generation) return;
-      final location = await _location.currentLocation();
-      if (!mounted || generation != _generation) return;
+      final confirmation = await Navigator.of(context)
+          .push<AttendanceLocationConfirmation>(
+            MaterialPageRoute(
+              builder: (context) => AttendanceLocationScreen(
+                locationService: _location,
+                geofence: geofence,
+                title: action == AttendanceClockAction.clockIn
+                    ? 'Lokasi absensi masuk'
+                    : 'Lokasi absensi pulang',
+              ),
+            ),
+          );
+      if (confirmation == null || !mounted || generation != _generation) return;
       final attempt = AttendanceClockAttempt(
         session: session,
         action: action,
-        location: location,
+        location: confirmation.location,
         selfie: selfie.bytes,
         mimeSubtype: selfie.mimeSubtype,
+        outsideGeofenceReason: confirmation.outsideReason,
       );
       await _send(attempt, generation);
     } on AttendanceClockException catch (error) {
@@ -434,8 +536,8 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               !session.pending;
           String? stateMessage = _message;
           if (session?.pending == true && _pendingAttempt == null) {
-            stateMessage =
-                'Hasil absensi sebelumnya belum pasti. Hubungi administrator sebelum mencoba lagi.';
+            stateMessage ??=
+                'Hasil absensi sebelumnya belum pasti. Periksa status ke server sebelum mencoba lagi.';
           } else if (_session != null &&
               sessionSnapshot.hasError &&
               _pendingAttempt == null) {
@@ -453,7 +555,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             children: [
               FilledButton.icon(
                 onPressed: available && today?.canClockIn == true
-                    ? () => _start(session, AttendanceClockAction.clockIn)
+                    ? () => _start(
+                        session,
+                        AttendanceClockAction.clockIn,
+                        today!.geofence,
+                      )
                     : null,
                 icon: const Icon(AppIcons.cameraAltOutlined),
                 label: const Text('Absensi Masuk'),
@@ -464,7 +570,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: available && today?.canClockOut == true
-                    ? () => _start(session, AttendanceClockAction.clockOut)
+                    ? () => _start(
+                        session,
+                        AttendanceClockAction.clockOut,
+                        today!.geofence,
+                      )
                     : null,
                 icon: const Icon(AppIcons.logoutRounded),
                 label: const Text('Absensi Pulang'),
@@ -477,6 +587,14 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                 FilledButton(
                   onPressed: _busy ? null : _retry,
                   child: const Text('Ulangi pengiriman yang sama'),
+                ),
+              ],
+              if (session != null &&
+                  (session.pending || _pendingAttempt != null)) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _checkPending(session),
+                  child: const Text('Periksa status ke server'),
                 ),
               ],
               if (_busy) const Center(child: CircularProgressIndicator()),

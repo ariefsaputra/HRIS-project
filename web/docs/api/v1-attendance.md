@@ -585,6 +585,14 @@ Do not return raw image bytes, storage path, client-supplied device ID, internal
 
 `GET /attendance/me/today` returns the employee's open materialized occurrence first (including an overnight occurrence started on the prior local date). Otherwise it reports the server-resolved schedule candidate/eligibility; if no row has yet been materialized, `occurrence` is null and no occurrence ID is exposed, but `candidate_work_date` and `timezone` identify the shift-start date in the effective location. It returns `can_clock_in`/`can_clock_out` plus a stable reason (`not_scheduled`, `outside_window`, `already_clocked_in`, `completed`, `location_not_configured`, `not_eligible`). It is read-only and never creates an occurrence. It returns the occurrence/record ID and shift-start `work_date` when a row exists, never another employee.
 
+While `can_clock_in` or `can_clock_out` is true, the response also includes
+`geofence` with `latitude`, `longitude`, `radius_meters`, and
+`max_accuracy_meters`; otherwise it is `null`. Clock-out uses the snapshot taken
+at clock-in. This lets the linked employee compare their position with the work
+location before submitting. It is only a preview: the server still computes the
+distance and decides, and clients must not send a distance or an
+`inside_geofence` claim.
+
 Employee history uses the existing Laravel pagination shape `{data, links, meta}` with an explicit resource allowlist. A record resource includes record ID, local work date/timezone, schedule and location display identifiers, processing and arrival/departure states, server punch timestamps, calculated minute values, selfie availability, and a private authorized download route. The latest accepted punch's geofence result and distance are returned to the subject; raw latitude/longitude and storage paths are omitted. Every successful photo download is recorded in the append-only `attendance_photo_access_events` audit table.
 
 The following employee correction request is a **design-only example**; no
@@ -683,7 +691,7 @@ Implemented attendance command codes include `NOT_SCHEDULED` (`422`), `EMPLOYEE_
 
 - All clock commands require an idempotency key. Fingerprint includes canonical command fields and the server-computed uploaded-file digest. Exact retry returns the original record/event response, not a second punch.
 - Reusing a key with changed command or payload returns `409`. Idempotency retention and response-body minimization must be approved.
-- Configured self-service limit: 60/minute per authenticated user/IP; clock command: 6/minute per authenticated user/tenant and 20/minute/IP; selfie upload/download: 5/minute per authenticated user/tenant and 10/minute/IP. Invitation requests also enforce at most 3 resend/reinvite intents per tenant+employee in a rolling 24-hour window and a 60-second cooldown between all delivery intents, with `429` and `Retry-After`.
+- Configured self-service limit: 60/minute per authenticated user/IP; clock command: 6/minute per authenticated user/tenant and 120/minute/IP; selfie upload/download: 5/minute per authenticated user/tenant and 120/minute/IP. Invitation requests also enforce at most 3 resend/reinvite intents per tenant+employee in a rolling 24-hour window and a 60-second cooldown between all delivery intents, with `429` and `Retry-After`.
 - Rate limiters require a shared cache on multiple instances and trustworthy source IP configuration. Tune thresholds during pilot.
 
 ## Implemented rate limits
@@ -692,7 +700,7 @@ Implemented attendance command codes include `NOT_SCHEDULED` (`422`), `EMPLOYEE_
 - Acceptance: 10/minute per authenticated user and 30/minute per IP.
 - Invitation management: 30/minute per owner/tenant and 60/minute per IP, in addition to the HR Core limiter.
 - Employee identity reads: 60/minute per authenticated user/IP.
-- Attendance clock commands: 6/minute per authenticated user/tenant and 20/minute per IP; selfie uploads/downloads: 5/minute per authenticated user/tenant and 10/minute per IP.
+- Attendance clock commands: 6/minute per authenticated user/tenant and 120/minute per IP; selfie uploads/downloads: 5/minute per authenticated user/tenant and 120/minute per IP. The user limits are the primary control; the IP limits are a backstop sized for offices whose employees share one public address.
 - The database-enforced employee resend/reinvite limit (3 per rolling 24 hours, 60-second cooldown between all delivery intents) is authoritative and independent of these IP/user throttles.
 
 ## OpenAPI

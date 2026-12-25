@@ -13,18 +13,24 @@ import '../data/employee_dashboard_repository.dart';
 class EmployeeDashboardScreen extends StatefulWidget {
   final UserModel user;
   final TenantModel tenant;
+  final VoidCallback? onHistoryPressed;
   final EmployeeDashboardRepository? repository;
   final VoidCallback onAccountPressed;
   final VoidCallback? onAttendancePressed;
+  final VoidCallback? onLeavePressed;
+  final VoidCallback? onOvertimePressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
     super.key,
     required this.user,
     required this.tenant,
+    this.onHistoryPressed,
     this.repository,
     required this.onAccountPressed,
     this.onAttendancePressed,
+    this.onLeavePressed,
+    this.onOvertimePressed,
     this.refreshVersion = 0,
   });
 
@@ -35,11 +41,19 @@ class EmployeeDashboardScreen extends StatefulWidget {
 
 class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
   Future<EmployeeAttendanceToday>? _today;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onShow: () => setState(_load));
     _load();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
@@ -55,6 +69,8 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
 
   void _load() {
     _today = widget.repository?.today(widget.tenant.id);
+    // Kesalahan ditampilkan FutureBuilder, termasuk bila datang lebih dulu.
+    _today?.ignore();
   }
 
   @override
@@ -154,16 +170,19 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.calendarMonthOutlined,
                                 label: 'Riwayat Absensi',
+                                onPressed: widget.onHistoryPressed,
                               ),
                               _MenuTile(
                                 width: width,
                                 icon: AppIcons.eventAvailableOutlined,
                                 label: 'Pengajuan Cuti',
+                                onPressed: widget.onLeavePressed,
                               ),
                               _MenuTile(
                                 width: width,
                                 icon: AppIcons.moreTimeRounded,
                                 label: 'Lembur',
+                                onPressed: widget.onOvertimePressed,
                               ),
                               _MenuTile(
                                 width: width,

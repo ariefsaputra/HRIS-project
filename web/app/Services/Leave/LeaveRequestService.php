@@ -54,6 +54,37 @@ class LeaveRequestService
             ->paginate($this->perPage($query));
     }
 
+    public function portalRequests(Tenant $tenant, ?string $status = null, ?string $search = null): LengthAwarePaginator
+    {
+        return LeaveRequest::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->when($status !== null, fn (Builder $query): Builder => $query->where('status', $status))
+            ->when($search !== null, fn (Builder $query): Builder => $query->whereHas(
+                'employee',
+                fn (Builder $employee): Builder => $employee->withTrashed()->matchingIdentity($search),
+            ))
+            ->with(['leaveType', 'approvalSteps', 'employee' => fn ($query) => $query->withTrashed()])
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function statusCounts(Tenant $tenant): array
+    {
+        return LeaveRequest::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(static fn (int|string $total): int => (int) $total)
+            ->all();
+    }
+
     public function employeeRequest(User $user, Tenant $tenant, string $leaveRequestId): LeaveRequest
     {
         [$employee] = $this->readEmployee($user, $tenant);

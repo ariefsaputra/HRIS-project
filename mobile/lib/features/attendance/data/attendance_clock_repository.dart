@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/location/device_location_service.dart';
 import '../../../core/storage/secure_storage.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../dashboard/data/employee_dashboard_repository.dart';
 
 final attendanceClockRepositoryProvider = Provider<AttendanceClockRepository>(
   (ref) => AttendanceClockRepository(
@@ -40,6 +41,13 @@ class AttendanceClockSession {
     required this.token,
     required this.pending,
   });
+
+  AttendanceClockSession get recovered => AttendanceClockSession(
+    tenantId: tenantId,
+    employeeId: employeeId,
+    token: token,
+    pending: false,
+  );
 }
 
 class AttendanceClockAttempt {
@@ -140,6 +148,49 @@ class AttendanceClockRepository {
     );
   }
 
+  /// Resolves an uncertain submission from the authoritative server status.
+  ///
+  /// Nothing is resubmitted. If the earlier command still arrives afterwards,
+  /// the server rejects a second punch for the same occurrence, so releasing
+  /// the marker cannot record attendance twice.
+  Future<EmployeeAttendanceToday> recover(
+    AttendanceClockSession session,
+  ) async {
+    if (_sending) {
+      throw const AttendanceClockException(
+        'Pengiriman absensi sedang berlangsung.',
+      );
+    }
+    _sending = true;
+    try {
+      if (await _storage.getToken() != session.token) {
+        throw const AttendanceClockException('Sesi berubah. Masuk kembali.');
+      }
+      final response = await _dio.get<Object?>(
+        '/attendance/me/today',
+        options: Options(
+          headers: {
+            'X-Tenant-ID': session.tenantId,
+            'Authorization': 'Bearer ${session.token}',
+          },
+        ),
+      );
+      final body = response.data;
+      final data = body is Map<String, dynamic> ? body['data'] : null;
+      if (data is! Map<String, dynamic>) {
+        throw const FormatException('Invalid attendance today response.');
+      }
+      final today = EmployeeAttendanceToday.fromJson(data);
+      await _storage.clearPendingAttendance(
+        session.tenantId,
+        session.employeeId,
+      );
+      return today;
+    } finally {
+      _sending = false;
+    }
+  }
+
   Future<void> send(AttendanceClockAttempt attempt) async {
     if (_sending) {
       throw const AttendanceClockException(
@@ -158,7 +209,7 @@ class AttendanceClockRepository {
           session.employeeId,
         )) {
           throw const AttendanceClockException(
-            'Hasil absensi sebelumnya belum pasti. Hubungi administrator sebelum mencoba lagi.',
+            'Hasil absensi sebelumnya belum pasti. Periksa status ke server sebelum mencoba lagi.',
           );
         }
         await _storage.markPendingAttendance(
@@ -239,6 +290,11 @@ class AttendanceClockRepository {
           }
           throw AttendanceClockException(_rejectionMessage(error));
         }
+        if (!attempt._uncertain && status == 429) {
+          throw const AttendanceClockException(
+            'Absensi belum diterima karena server sedang sibuk. Tunggu sebentar, lalu ulangi pengiriman yang sama.',
+          );
+        }
         attempt._uncertain = true;
         throw const AttendanceClockException(
           'Hasil absensi belum pasti. Coba ulang pengiriman yang sama; jangan membuat absensi baru.',
@@ -260,6 +316,12 @@ class AttendanceClockRepository {
       'LOCATION_NOT_CONFIGURED' => 'Lokasi absensi belum dikonfigurasi.',
       'EMPLOYEE_NOT_ACTIVE' => 'Status karyawan tidak aktif.',
       'EMPLOYEE_NOT_LINKED' => 'Akun belum terhubung ke data karyawan.',
+      'OCCURRENCE_ALREADY_EXISTS' =>
+        'Absensi masuk untuk jadwal ini sudah tercatat di server.',
+      'OPEN_OCCURRENCE_EXISTS' =>
+        'Absensi masuk sudah tercatat dan belum diselesaikan di server.',
+      'NOT_CLOCKED_IN' =>
+        'Tidak ada absensi masuk yang masih terbuka di server.',
       'INVALID_SELFIE' => 'Selfie tidak sesuai dengan kebijakan absensi.',
       _ =>
         error.response?.statusCode == 401

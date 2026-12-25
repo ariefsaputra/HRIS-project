@@ -49,6 +49,7 @@ class _Adapter implements HttpClientAdapter {
   final outcomes = <int>[];
   bool clockedIn = false;
   bool completed = false;
+  bool statusUnavailable = false;
 
   _Adapter(this.storage);
 
@@ -65,6 +66,7 @@ class _Adapter implements HttpClientAdapter {
       });
     }
     if (options.path == '/attendance/me/today') {
+      if (statusUnavailable) return _json({}, status: 503);
       return _json({
         'data': {
           'occurrence': clockedIn || completed
@@ -101,6 +103,10 @@ class _Adapter implements HttpClientAdapter {
     }
     if (outcome == 422) {
       return _json({'code': 'OUTSIDE_GEOFENCE'}, status: 422);
+    }
+    if (outcome == 429) return _json({}, status: 429);
+    if (outcome == 409) {
+      return _json({'code': 'OCCURRENCE_ALREADY_EXISTS'}, status: 409);
     }
     if (outcome == 201) return _json({'data': {}}, status: 201);
     clockedIn = options.path.endsWith('clock-in');
@@ -364,6 +370,9 @@ void main() {
     expect(find.text('Periksa selfie'), findsOneWidget);
     await tester.tap(find.text('Gunakan selfie'));
     await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
     expect(find.text('Sudah absensi masuk'), findsOneWidget);
     expect(
       find.textContaining('Absensi masuk berhasil dikirim'),
@@ -388,6 +397,9 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    await tester.tap(find.text('Kirim absensi'));
     await tester.pumpAndSettle();
     expect(find.text('Absensi selesai'), findsOneWidget);
     expect(
@@ -457,6 +469,9 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Absensi di luar area'), findsOneWidget);
     await tester.tap(find.text('Kirim absensi'));
@@ -504,10 +519,60 @@ void main() {
     expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
   });
 
-  testWidgets('pending marker blocks new attendance after restart', (
-    tester,
-  ) async {
+  test('rate limited command stays retryable and is not uncertain', () async {
+    final session = await repository.prepare('tenant-1');
+    final command = attempt(session);
+    adapter.outcomes.addAll([429, 422]);
+    await expectLater(
+      repository.send(command),
+      throwsA(
+        isA<AttendanceClockException>().having(
+          (error) => error.message,
+          'message',
+          contains('server sedang sibuk'),
+        ),
+      ),
+    );
+    expect(command.isPending, isTrue);
+    expect(storage.pending, isNotEmpty);
+    await expectLater(
+      repository.send(command),
+      throwsA(isA<AttendanceOutsideGeofenceException>()),
+    );
+    expect(command.isPending, isFalse);
+    expect(storage.pending, isEmpty);
+  });
+
+  test('recovery keeps the marker when the session has changed', () async {
     storage.pending.add('tenant-1:employee-1');
+    final session = await repository.prepare('tenant-1');
+    storage.token = 'different-token';
+    await expectLater(
+      repository.recover(session),
+      throwsA(isA<AttendanceClockException>()),
+    );
+    expect(storage.pending, isNotEmpty);
+  });
+
+  test('late arrival of the lost command does not record twice', () async {
+    storage.pending.add('tenant-1:employee-1');
+    final session = await repository.prepare('tenant-1');
+    expect((await repository.recover(session)).canClockIn, isTrue);
+    adapter.outcomes.add(409);
+    await expectLater(
+      repository.send(attempt(session.recovered)),
+      throwsA(
+        isA<AttendanceClockException>().having(
+          (error) => error.message,
+          'message',
+          contains('sudah tercatat'),
+        ),
+      ),
+    );
+    expect(storage.pending, isEmpty);
+  });
+
+  Future<void> openScreen(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -522,18 +587,97 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
+  }
+
+  bool clockInEnabled(WidgetTester tester) =>
       tester
           .widget<FilledButton>(
             find.widgetWithText(FilledButton, 'Absensi Masuk'),
           )
-          .onPressed,
-      isNull,
-    );
+          .onPressed !=
+      null;
+
+  bool clockOutEnabled(WidgetTester tester) =>
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Absensi Pulang'),
+          )
+          .onPressed !=
+      null;
+
+  testWidgets('restart recovers an attendance the server never received', (
+    tester,
+  ) async {
+    storage.pending.add('tenant-1:employee-1');
+    await openScreen(tester);
+    expect(storage.pending, isEmpty);
+    expect(clockInEnabled(tester), isTrue);
+    expect(find.textContaining('sudah diperiksa ke server'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('restart recognizes an attendance the server already recorded', (
+    tester,
+  ) async {
+    storage.pending.add('tenant-1:employee-1');
+    adapter.clockedIn = true;
+    await openScreen(tester);
+    expect(storage.pending, isEmpty);
+    expect(clockInEnabled(tester), isFalse);
+    expect(clockOutEnabled(tester), isTrue);
+    expect(find.text('Sudah absensi masuk'), findsOneWidget);
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('pending attendance stays blocked until status can be read', (
+    tester,
+  ) async {
+    storage.pending.add('tenant-1:employee-1');
+    adapter.statusUnavailable = true;
+    await openScreen(tester);
+    expect(storage.pending, isNotEmpty);
+    expect(clockInEnabled(tester), isFalse);
     expect(
       find.textContaining('Hasil absensi sebelumnya belum pasti'),
       findsOneWidget,
     );
+    adapter.statusUnavailable = false;
+    final check = find.text('Periksa status ke server');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(storage.pending, isEmpty);
+    expect(clockInEnabled(tester), isTrue);
+    expect(check, findsNothing);
     expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('uncertain result can be checked without closing the app', (
+    tester,
+  ) async {
+    adapter.outcomes.add(0);
+    await openScreen(tester);
+    final clockIn = find.widgetWithText(FilledButton, 'Absensi Masuk');
+    await tester.ensureVisible(clockIn);
+    await tester.tap(clockIn);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Lanjut'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gunakan selfie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim absensi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ulangi pengiriman yang sama'), findsOneWidget);
+    expect(clockInEnabled(tester), isFalse);
+    adapter.clockedIn = true;
+    final check = find.text('Periksa status ke server');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(find.text('Ulangi pengiriman yang sama'), findsNothing);
+    expect(clockInEnabled(tester), isFalse);
+    expect(clockOutEnabled(tester), isTrue);
+    expect(storage.pending, isEmpty);
+    expect(adapter.requests.where((r) => r.method == 'POST').length, 1);
   });
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\EmployeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,19 @@ class Employee extends Model
 {
     /** @use HasFactory<EmployeeFactory> */
     use HasFactory, HasUuids, SoftDeletes;
+
+    /**
+     * @param  Builder<Employee>  $query
+     */
+    public function scopeMatchingIdentity(Builder $query, string $search): void
+    {
+        $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($search)).'%';
+        $query->where(fn (Builder $builder) => $builder
+            ->where('employee_number', 'like', $term)
+            ->orWhere('first_name', 'like', $term)
+            ->orWhere('last_name', 'like', $term)
+            ->orWhere('display_name', 'like', $term));
+    }
 
     /**
      * @return HasMany<EmployeeAssignment, $this>

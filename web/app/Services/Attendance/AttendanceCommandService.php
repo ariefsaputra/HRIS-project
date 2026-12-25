@@ -424,7 +424,8 @@ class AttendanceCommandService
      *     timezone: ?string,
      *     can_clock_in: bool,
      *     can_clock_out: bool,
-     *     reason: ?string
+     *     reason: ?string,
+     *     geofence?: ?array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
      * }
      */
     public function today(User $user, Tenant $tenant, DateTimeImmutable $now): array
@@ -453,6 +454,12 @@ class AttendanceCommandService
                 'reason' => ! $locationActive
                     ? 'location_not_configured'
                     : ($canClockOut ? null : 'not_eligible'),
+                'geofence' => $canClockOut
+                    ? $this->geofencePreview(
+                        $this->snapshotLocation($openRecord, $openRecord->workLocation),
+                        $this->policyFromSnapshot($openRecord->rule_snapshot['policy']),
+                    )
+                    : null,
             ];
         }
 
@@ -519,6 +526,25 @@ class AttendanceCommandService
             'reason' => ! $configured
                 ? 'location_not_configured'
                 : ($record === null && ! $withinWindow ? 'outside_window' : null),
+            'geofence' => $configured && $withinWindow && $record === null
+                ? $this->geofencePreview($location, $policy)
+                : null,
+        ];
+    }
+
+    /**
+     * Values that let the employee check their position before clocking. The
+     * server still validates every submitted location.
+     *
+     * @return array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
+     */
+    private function geofencePreview(WorkLocation $location, AttendancePolicy $policy): array
+    {
+        return [
+            'latitude' => (float) $location->latitude,
+            'longitude' => (float) $location->longitude,
+            'radius_meters' => (int) $location->geofence_radius_meters,
+            'max_accuracy_meters' => (float) $policy->max_gps_accuracy_meters,
         ];
     }
 

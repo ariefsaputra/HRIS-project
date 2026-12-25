@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\OvertimeException;
+use App\Http\Requests\Api\V1\OvertimeDecisionRequest;
+use App\Models\User;
+use App\Services\Overtime\OvertimeService;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
+
+class PortalOvertimeController extends Controller
+{
+    public function decide(
+        OvertimeDecisionRequest $request,
+        string $tenant,
+        string $overtime,
+        OvertimeService $service,
+        TenantContext $tenantContext,
+    ): RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $service->decide($tenantContext->current(), $actor, $overtime, $request->validated());
+        } catch (OvertimeException $exception) {
+            throw ValidationException::withMessages(['decision' => match ($exception->errorCode) {
+                'OVERTIME_NOT_PENDING' => 'Pengajuan ini sudah diputuskan atau dibatalkan. Muat ulang daftar.',
+                'NOT_CURRENT_APPROVER' => 'Anda bukan pemberi persetujuan untuk tahap ini.',
+                default => 'Keputusan tidak dapat disimpan. Periksa kembali akses Anda.',
+            }]);
+        }
+
+        return back(fallback: route('portal.overtime', ['tenant' => $tenant]));
+    }
+}

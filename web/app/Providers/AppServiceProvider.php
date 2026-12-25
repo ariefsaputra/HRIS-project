@@ -157,7 +157,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute(6)->by('attendance-clock-user:'.$userId.'|'.$tenantId),
-                Limit::perMinute(20)->by('attendance-clock-ip:'.$request->ip()),
+                Limit::perMinute(120)->by('attendance-clock-ip:'.$request->ip()),
             ];
         });
 
@@ -167,7 +167,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute(5)->by('attendance-photo-user:'.$userId.'|'.$tenantId),
-                Limit::perMinute(10)->by('attendance-photo-ip:'.$request->ip()),
+                Limit::perMinute(120)->by('attendance-photo-ip:'.$request->ip()),
             ];
         });
     }

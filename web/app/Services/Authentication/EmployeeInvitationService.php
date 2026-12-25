@@ -209,6 +209,28 @@ class EmployeeInvitationService
     }
 
     /**
+     * State shown to the holder of a signed link. Unknown, expired, replaced and
+     * cancelled invitations are deliberately indistinguishable.
+     *
+     * @param  array{expires: int, token_version: int, signing_key_version: int, signature: string}  $token
+     * @return 'open'|'accepted'|'unavailable'
+     */
+    public function activationState(string $invitationId, array $token): string
+    {
+        $invitation = EmployeeInvitation::query()->whereKey($invitationId)->first();
+
+        if ($invitation === null || ! $this->capability->verify($invitation, $token)) {
+            return 'unavailable';
+        }
+
+        return match ($invitation->status) {
+            EmployeeInvitation::STATUS_PENDING => 'open',
+            EmployeeInvitation::STATUS_ACCEPTED => 'accepted',
+            default => 'unavailable',
+        };
+    }
+
+    /**
      * Public route: deliberately returns no state and never reveals account existence.
      *
      * @param  array{expires: int, token_version: int, signing_key_version: int, signature: string}  $token

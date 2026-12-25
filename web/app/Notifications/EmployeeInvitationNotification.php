@@ -23,11 +23,13 @@ class EmployeeInvitationNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('You are invited to ORVANTA')
-            ->line('You have been invited to access employee self-service.')
-            ->line('This invitation expires at '.$this->expiresAt->format('Y-m-d H:i').' UTC.')
-            ->action('Accept invitation', $this->invitationUrl)
-            ->line('If you were not expecting this invitation, you can ignore this email.');
+            ->subject('Undangan akun karyawan Orvanta')
+            ->greeting('Halo,')
+            ->line('Perusahaan Anda mengundang Anda memakai aplikasi karyawan Orvanta.')
+            ->action('Aktifkan akun', $this->invitationUrl)
+            ->line('Undangan ini berlaku sampai '.$this->expiresAt->format('d-m-Y H:i').' UTC.')
+            ->line('Abaikan email ini jika Anda tidak menunggu undangan.')
+            ->salutation('Orvanta');
     }
 
     /**
