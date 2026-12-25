@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Recent activity across every company the user administers.
+ * Recent activity for one company, or for every company the user administers.
  */
 class DashboardActivityService
 {
@@ -32,12 +32,29 @@ class DashboardActivityService
      */
     public function forUser(User $user): array
     {
+        return $this->summarize($user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->with('companyProfile')->get());
+    }
+
+    /**
+     * @return array{today: array{on_time: int, late: int, not_clocked_in: int}, trend: list<array{date: string, present: int}>, requests: Collection<int, array<string, mixed>>, agenda: Collection<int, array<string, mixed>>}
+     */
+    public function forTenant(Tenant $tenant): array
+    {
+        return $this->summarize([$tenant->loadMissing('companyProfile')]);
+    }
+
+    /**
+     * @param  iterable<Tenant>  $tenants
+     * @return array{today: array{on_time: int, late: int, not_clocked_in: int}, trend: list<array{date: string, present: int}>, requests: Collection<int, array<string, mixed>>, agenda: Collection<int, array<string, mixed>>}
+     */
+    private function summarize(iterable $tenants): array
+    {
         $today = ['on_time' => 0, 'late' => 0, 'not_clocked_in' => 0];
         $trend = [];
         $requests = collect();
         $agenda = collect();
 
-        foreach ($user->activeTenants()->wherePivotIn('role', ['owner', 'hr'])->with('companyProfile')->get() as $tenant) {
+        foreach ($tenants as $tenant) {
             $timezone = $tenant->companyProfile?->timezone;
             $date = Carbon::now(is_string($timezone) && $this->timeResolver->isValidIanaTimezone($timezone) ? $timezone : 'UTC');
             $records = AttendanceRecord::query()->where('tenant_id', $tenant->id)->whereNotNull('clocked_in_at')

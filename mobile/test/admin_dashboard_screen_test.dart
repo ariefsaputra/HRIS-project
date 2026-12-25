@@ -1,18 +1,19 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/features/attendance_admin/presentation/admin_attendance_screen.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/dashboard/data/dashboard_repository.dart';
 import 'package:absensi/features/dashboard/presentation/admin_dashboard_screen.dart';
-import 'package:absensi/features/dashboard/presentation/admin_feature_preview_screen.dart';
+import 'package:absensi/features/dashboard/presentation/admin_feature_screen.dart';
 import 'package:absensi/features/employee/presentation/employee_list_screen.dart';
 import 'package:absensi/features/leave/presentation/admin_leave_screen.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const tenant = TenantModel(
@@ -25,14 +26,14 @@ void main() {
     ('Karyawan Aktif', EmployeeListScreen, false),
     ('Absensi Tercatat', AdminAttendanceScreen, false),
     ('Cuti Menunggu', AdminLeaveScreen, true),
-    ('Payslip Terbit', AdminFeaturePreviewScreen, true),
+    ('Payslip Terbit', AdminFeatureScreen, true),
   ]) {
     testWidgets('$label opens its screen and returns to dashboard', (
       tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: MainNavigationScreen(
+        MaterialApp(
+          home: mainNavigation(
             user: UserModel(name: 'Admin', email: 'admin@example.test'),
             tenant: tenant,
           ),
@@ -48,14 +49,12 @@ void main() {
       if (label == 'Payslip Terbit') {
         expect(
           tester
-              .widget<AdminFeaturePreviewScreen>(
-                find.byType(AdminFeaturePreviewScreen),
-              )
+              .widget<AdminFeatureScreen>(find.byType(AdminFeatureScreen))
               .page,
-          AdminPreviewPage.payroll,
+          AdminFeaturePage.payroll,
         );
         expect(
-          find.text('Tampilan ini belum terhubung ke sistem.'),
+          find.text('Payroll gagal dimuat. Periksa koneksi dan coba lagi.'),
           findsOneWidget,
         );
       }
@@ -69,58 +68,28 @@ void main() {
     });
   }
 
-  testWidgets('summary cards are disabled without navigation callbacks', (
+  testWidgets('dashboard reports a failed connection instead of numbers', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: AdminDashboardScreen(tenant: tenant)),
-      ),
-    );
-    for (final label in [
-      'Karyawan Aktif',
-      'Absensi Tercatat',
-      'Cuti Menunggu',
-      'Payslip Terbit',
-    ]) {
-      final card = find
-          .ancestor(of: find.text(label), matching: find.byType(InkWell))
-          .first;
-      expect(tester.widget<InkWell>(card).onTap, isNull);
-    }
-  });
-
-  testWidgets('dashboard shows unavailable data and keeps menu feedback', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: AdminDashboardScreen(tenant: tenant)),
+      MaterialApp(
+        home: Scaffold(body: adminDashboard(tenant: tenant)),
       ),
     );
 
     expect(find.text('Admin HR'), findsOneWidget);
-    expect(find.text('Layanan ringkasan belum tersedia.'), findsOneWidget);
-    expect(find.text('Belum ada API aktivitas dashboard.'), findsOneWidget);
-    expect(find.text('128'), findsNothing);
-
-    await tester.ensureVisible(find.text('Karyawan'));
-    await tester.tap(find.text('Karyawan'));
-    await tester.pump();
-
-    expect(find.text('Menu Karyawan belum diimplementasikan.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Gagal memuat ringkasan. Periksa koneksi dan coba lagi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Aktivitas tidak dapat dimuat.'), findsOneWidget);
   });
 
   testWidgets('pull down shows the refresh indicator', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: AdminDashboardScreen(
-            tenant: tenant,
-            onRefresh: () =>
-                Future<void>.delayed(const Duration(milliseconds: 1200)),
-          ),
-        ),
+        home: Scaffold(body: adminDashboard(tenant: tenant)),
       ),
     );
 
@@ -144,13 +113,13 @@ void main() {
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: const Scaffold(body: AdminDashboardScreen(tenant: tenant)),
+          child: Scaffold(body: adminDashboard(tenant: tenant)),
         ),
       ),
     );
 
     await tester.ensureVisible(find.text('Aktivitas Terkini'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Aktivitas Terkini'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -163,7 +132,7 @@ void main() {
     Future<void> render(String id) => tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AdminDashboardScreen(
+          body: adminDashboard(
             tenant: TenantModel(id: id, name: 'Perusahaan', role: 'hr'),
             repository: repository,
           ),
@@ -190,7 +159,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AdminDashboardScreen(tenant: tenant, repository: repository),
+          body: adminDashboard(tenant: tenant, repository: repository),
         ),
       ),
     );
@@ -210,7 +179,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AdminDashboardScreen(tenant: tenant, repository: repository),
+          body: adminDashboard(tenant: tenant, repository: repository),
         ),
       ),
     );
@@ -236,6 +205,9 @@ void main() {
 class _PendingRepository extends DashboardRepository {
   _PendingRepository() : super(Dio());
 
+  @override
+  Future<DashboardActivity> activity(String tenantId) async => _noActivity;
+
   final requests = <String, Completer<int>>{};
 
   @override
@@ -246,6 +218,9 @@ class _PendingRepository extends DashboardRepository {
 
 class _ForbiddenRepository extends DashboardRepository {
   _ForbiddenRepository() : super(Dio());
+
+  @override
+  Future<DashboardActivity> activity(String tenantId) async => _noActivity;
 
   int calls = 0;
 
@@ -262,6 +237,9 @@ class _ForbiddenRepository extends DashboardRepository {
 
 class _ReportRepository extends DashboardRepository {
   _ReportRepository() : super(Dio());
+
+  @override
+  Future<DashboardActivity> activity(String tenantId) async => _noActivity;
 
   DateTimeRange? range;
 
@@ -281,3 +259,11 @@ class _ReportRepository extends DashboardRepository {
     );
   }
 }
+
+const _noActivity = DashboardActivity(
+  onTime: 0,
+  late: 0,
+  notClockedIn: 0,
+  requests: [],
+  agenda: [],
+);

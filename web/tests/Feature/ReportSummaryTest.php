@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompanyHoliday;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
@@ -108,6 +109,33 @@ class ReportSummaryTest extends TestCase
             ->assertJsonPath('data.present_today', 0)
             ->assertJsonPath('data.active_leave', 1)
             ->assertJsonPath('data.pending_overtime', 1);
+    }
+
+    public function test_dashboard_activity_covers_only_the_selected_tenant(): void
+    {
+        [$tenant, $owner, $employee, $employeeUser] = $this->fixture();
+        [$otherTenant, $otherOwner, $otherEmployee] = $this->fixture();
+        // Pemilik mengelola dua perusahaan; hanya perusahaan terpilih yang boleh muncul.
+        $otherTenant->users()->attach($owner->id, ['role' => 'owner']);
+        $overtime = OvertimeRequest::factory()->forEmployee($employee, $owner)->create();
+        OvertimeRequest::factory()->forEmployee($otherEmployee, $otherOwner)->create();
+        $holiday = now()->addDays(3)->toDateString();
+        CompanyHoliday::query()->create(['tenant_id' => $tenant->id, 'date' => $holiday, 'name' => 'Libur kita']);
+        CompanyHoliday::query()->create(['tenant_id' => $otherTenant->id, 'date' => $holiday, 'name' => 'Libur lain']);
+        $url = '/api/v1/reports/dashboard/activity';
+
+        $this->asUser($owner, $tenant)->getJson($url)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.today', ['on_time' => 0, 'late' => 0, 'not_clocked_in' => 1])
+            ->assertJsonCount(7, 'data.trend')
+            ->assertJsonCount(1, 'data.requests')
+            ->assertJsonPath('data.requests.0.id', $overtime->id)
+            ->assertJsonPath('data.requests.0.kind', 'overtime')
+            ->assertJsonCount(1, 'data.agenda')
+            ->assertJsonPath('data.agenda.0.title', 'Libur kita');
+        $this->asUser($owner, $tenant)->getJson($url.'?tenant_id='.$otherTenant->id)->assertUnprocessable();
+        $this->asUser($employeeUser, $tenant)->getJson($url)->assertForbidden();
     }
 
     public function test_reports_validate_dates_and_tenant_input(): void

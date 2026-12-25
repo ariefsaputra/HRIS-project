@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
 import 'package:absensi/features/attendance_admin/presentation/admin_attendance_screen.dart';
@@ -14,6 +13,8 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import 'support/test_app.dart';
+
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
   const user = UserModel(name: 'Admin', email: 'admin@example.test');
@@ -25,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           adminAttendanceRepository: AdminAttendanceRepository(
@@ -142,15 +143,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
 
     await tester.tap(find.byType(NavigationDestination).at(2));
     await tester.pumpAndSettle();
     expect(find.byType(AdminAttendanceScreen), findsOneWidget);
-    expect(find.text('Data ringkasan belum terhubung.'), findsOneWidget);
-    expect(find.text('Data absensi belum terhubung'), findsOneWidget);
+    expect(find.text('Pilih tanggal untuk memuat absensi.'), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,
@@ -172,8 +172,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
@@ -197,14 +197,21 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: Scaffold(body: AdminAttendanceScreen(tenant: tenant)),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: AdminAttendanceScreen(
+              tenant: tenant,
+              repository: AdminAttendanceRepository(FakeApi().dio()),
+            ),
+          ),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Data absensi belum terhubung'));
+    await tester.ensureVisible(
+      find.text('Pilih tanggal untuk memuat absensi.'),
+    );
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

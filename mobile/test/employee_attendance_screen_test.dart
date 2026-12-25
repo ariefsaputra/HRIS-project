@@ -1,13 +1,16 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/global_app_bar.dart';
 import 'package:absensi/core/theme/app_colors.dart';
 import 'package:absensi/core/theme/app_theme.dart';
+import 'package:absensi/features/attendance/presentation/attendance_history_screen.dart';
 import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
+import 'package:absensi/features/attendance/presentation/employee_schedule_screen.dart';
 import 'package:absensi/features/attendance_admin/presentation/admin_attendance_screen.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const user = UserModel(name: 'Karyawan', email: 'employee@example.test');
@@ -23,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: employeeTenant),
+        home: mainNavigation(user: user, tenant: employeeTenant),
       ),
     );
 
@@ -63,7 +66,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: employeeTenant),
+          home: mainNavigation(user: user, tenant: employeeTenant),
         ),
       );
 
@@ -71,38 +74,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(EmployeeAttendanceScreen), findsOneWidget);
       expect(find.byType(AdminAttendanceScreen), findsNothing);
-      expect(find.text('Jadwal belum tersedia'), findsOneWidget);
-      expect(find.text('Lokasi kerja'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
       expect(find.textContaining('radius'), findsNothing);
-      await tester.ensureVisible(find.text('Status absensi belum tersedia'));
+      for (final finder in [
+        find.widgetWithText(FilledButton, 'Absensi Masuk'),
+        find.widgetWithText(OutlinedButton, 'Absensi Pulang'),
+      ]) {
+        expect(tester.widget<ButtonStyleButton>(finder).onPressed, isNull);
+      }
+
+      await tester.ensureVisible(find.text('Jadwal dan Rekap Bulanan'));
+      await tester.tap(find.text('Jadwal dan Rekap Bulanan'));
       await tester.pumpAndSettle();
-      expect(find.text('Status absensi belum tersedia'), findsOneWidget);
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Absensi Masuk'),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Absensi Pulang'),
-            )
-            .onPressed,
-        isNull,
-      );
-      await tester.ensureVisible(find.text('Riwayat Absensi'));
+      expect(find.byType(EmployeeScheduleScreen), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      final history = tester.widget<ListTile>(
-        find.widgetWithText(ListTile, 'Riwayat Absensi'),
-      );
-      expect(history.enabled, isFalse);
-      expect(
-        find.text('Koreksi dan rekap bulanan belum tersedia.'),
-        findsOneWidget,
-      );
+      for (final menu in ['Riwayat Absensi', 'Pengajuan Koreksi Absensi']) {
+        await tester.ensureVisible(find.text(menu));
+        await tester.tap(find.text(menu));
+        await tester.pumpAndSettle();
+        expect(find.byType(AttendanceHistoryScreen), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AttendanceHistoryScreen),
+            matching: find.byType(BackButton),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Belum Absensi'), findsNothing);
     },
   );
@@ -118,15 +117,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: Scaffold(body: EmployeeAttendanceScreen()),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(body: employeeAttendance()),
         ),
       ),
     );
-    await tester.ensureVisible(
-      find.text('Koreksi dan rekap bulanan belum tersedia.'),
-    );
+    await tester.ensureVisible(find.text('Jadwal dan Rekap Bulanan'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -138,7 +135,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: ValueKey(role),
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: user,
             tenant: TenantModel(id: 'tenant-1', name: 'Perusahaan', role: role),
           ),
@@ -150,7 +147,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(EmployeeAttendanceScreen), findsNothing);
       if (role == 'other') {
-        expect(find.text('Halaman Absensi'), findsOneWidget);
+        expect(
+          find.textContaining('Peran akun Anda belum bisa'),
+          findsOneWidget,
+        );
       } else {
         expect(find.byType(AdminAttendanceScreen), findsOneWidget);
       }

@@ -15,12 +15,14 @@ void openChangePassword(BuildContext context) => Navigator.push(
 class EmployeeAccountScreen extends StatelessWidget {
   final UserModel user;
   final TenantModel tenant;
+  final VoidCallback onProfilePressed;
   final VoidCallback? onLogout;
 
   const EmployeeAccountScreen({
     super.key,
     required this.user,
     required this.tenant,
+    required this.onProfilePressed,
     this.onLogout,
   });
 
@@ -129,10 +131,11 @@ class EmployeeAccountScreen extends StatelessWidget {
                       _AccountCard(
                         child: Column(
                           children: [
-                            const _AccountMenuItem(
+                            _AccountMenuItem(
                               icon: AppIcons.personOutlineRounded,
                               title: 'Profil Saya',
-                              subtitle: 'Data pribadi dan kontak',
+                              subtitle: 'Data kepegawaian Anda',
+                              onTap: onProfilePressed,
                             ),
                             const _AccountDivider(),
                             _AccountMenuItem(
@@ -141,35 +144,7 @@ class EmployeeAccountScreen extends StatelessWidget {
                               subtitle: 'Perbarui kata sandi akun',
                               onTap: () => openChangePassword(context),
                             ),
-                            const _AccountDivider(),
-                            const _AccountMenuItem(
-                              icon: AppIcons.notificationsNoneRounded,
-                              title: 'Notifikasi',
-                              subtitle: 'Atur notifikasi aplikasi',
-                            ),
-                            const _AccountDivider(),
-                            const _AccountMenuItem(
-                              icon: AppIcons.settingsOutlined,
-                              title: 'Pengaturan',
-                              subtitle: 'Preferensi aplikasi',
-                            ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const _AccountCard(
-                        child: _AccountMenuItem(
-                          icon: AppIcons.infoOutlineRounded,
-                          title: 'Tentang Aplikasi',
-                          subtitle: 'Informasi aplikasi',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Menu yang redup belum tersedia.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
                         ),
                       ),
                       if (onLogout != null) ...[
@@ -232,19 +207,18 @@ class _AccountMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   const _AccountMenuItem({
     required this.icon,
     required this.title,
     required this.subtitle,
-    this.onTap,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      enabled: onTap != null,
       onTap: onTap,
       contentPadding: EdgeInsets.zero,
       leading: Container(

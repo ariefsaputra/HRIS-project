@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ReportSummaryRequest;
 use App\Models\User;
+use App\Services\DashboardActivityService;
 use App\Services\ReportSummaryService;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -15,6 +17,11 @@ class ReportSummaryController extends Controller
     public function dashboard(ReportSummaryRequest $request, ReportSummaryService $reports): JsonResponse
     {
         return $this->response($reports->dashboard($this->user($request)));
+    }
+
+    public function dashboardActivity(ReportSummaryRequest $request, DashboardActivityService $activity, TenantContext $tenantContext): JsonResponse
+    {
+        return $this->response($activity->forTenant($tenantContext->current()));
     }
 
     public function activeEmployees(ReportSummaryRequest $request, ReportSummaryService $reports): JsonResponse

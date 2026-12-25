@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/core/theme/app_theme.dart';
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/employee/data/employee_creation_repository.dart';
 import 'package:absensi/features/employee/presentation/employee_add_screen.dart';
@@ -13,6 +12,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 class _Storage extends SecureStorage {
   @override
@@ -108,7 +109,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Admin', email: 'admin@example.test'),
           tenant: _tenant,
           employeeCreationRepository: EmployeeCreationRepository(dio),

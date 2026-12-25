@@ -1,4 +1,3 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/app_navigation_drawer.dart';
 import 'package:absensi/app/navigation/widgets/global_app_bar.dart';
 import 'package:absensi/core/theme/app_colors.dart';
@@ -10,6 +9,8 @@ import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const user = UserModel(name: 'Pengguna Contoh', email: 'user@example.test');
@@ -44,10 +45,9 @@ void main() {
     expect(logoutCalls, 1);
   });
 
-  testWidgets('employee account shows real details and unavailable menus', (
-    tester,
-  ) async {
+  testWidgets('employee account only offers menus that work', (tester) async {
     var logoutCalls = 0;
+    var profileCalls = 0;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -59,6 +59,7 @@ void main() {
               name: 'Perusahaan Contoh',
               role: 'employee',
             ),
+            onProfilePressed: () => profileCalls++,
             onLogout: () async => logoutCalls++,
           ),
         ),
@@ -69,21 +70,10 @@ void main() {
     expect(find.text(user.email), findsOneWidget);
     expect(find.text('Perusahaan Contoh'), findsOneWidget);
     expect(find.textContaining('NIK:'), findsNothing);
-    for (final title in [
-      'Profil Saya',
-      'Ubah Kata Sandi',
-      'Notifikasi',
-      'Pengaturan',
-      'Tentang Aplikasi',
-    ]) {
-      final menu = tester.widget<ListTile>(
-        find.widgetWithText(ListTile, title),
-      );
-      final available = title == 'Ubah Kata Sandi';
-      expect(menu.enabled, available);
-      expect(menu.onTap, available ? isNotNull : isNull);
-    }
-    expect(find.text('Menu yang redup belum tersedia.'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.text('Ubah Kata Sandi'), findsOneWidget);
+    await tester.tap(find.text('Profil Saya'));
+    expect(profileCalls, 1);
 
     await tester.ensureVisible(find.text('Keluar'));
     await tester.tap(find.text('Keluar'));
@@ -115,15 +105,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
           child: Scaffold(
             body: AccountScreen(
-              user: UserModel(
+              onProfilePressed: () {},
+              user: const UserModel(
                 name: 'Nama Karyawan Sangat Panjang untuk Simulasi Tampilan',
                 email: 'pengguna.yang.panjang@example.test',
               ),
-              tenant: TenantModel(
+              tenant: const TenantModel(
                 id: '1',
                 name: 'Perusahaan dengan Nama yang Panjang',
                 role: 'employee',
@@ -133,7 +124,7 @@ void main() {
         ),
       ),
     );
-    await tester.ensureVisible(find.text('Tentang Aplikasi'));
+    await tester.ensureVisible(find.text('Ubah Kata Sandi'));
     await tester.pumpAndSettle();
     expect(find.text('Keluar'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -151,7 +142,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
@@ -196,7 +187,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),

@@ -3,26 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
 import '../data/admin_attendance_configuration_repository.dart';
 import 'attendance_setup_screen.dart';
-import '../../employee/data/employee_list_repository.dart';
 import '../../tenant/models/tenant_model.dart';
 
 class AdminAttendanceConfigurationScreen extends StatefulWidget {
   final TenantModel tenant;
   final PreferredSizeWidget appBar;
   final Widget bottomNavigationBar;
-  final EmployeeListItem? employee;
-  final AdminAttendanceConfigurationRepository? repository;
+  final AdminAttendanceConfigurationRepository repository;
 
   const AdminAttendanceConfigurationScreen({
     super.key,
     required this.tenant,
     required this.appBar,
     required this.bottomNavigationBar,
-    this.employee,
-    this.repository,
+    required this.repository,
   });
 
   @override
@@ -52,19 +48,11 @@ class _AdminAttendanceConfigurationScreenState
   @override
   void initState() {
     super.initState();
-    if (widget.employee == null) _loadConfiguration();
+    _loadConfiguration();
   }
 
   Future<bool> _loadConfiguration() async {
     final repository = widget.repository;
-    if (repository == null) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Layanan konfigurasi absensi belum tersedia.';
-      });
-      return false;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -135,10 +123,7 @@ class _AdminAttendanceConfigurationScreenState
     final scheduleId = _selectedScheduleId;
     final configuration = _configuration;
     final repository = widget.repository;
-    if (repository == null ||
-        locationId == null ||
-        scheduleId == null ||
-        _pendingSave != null) {
+    if (locationId == null || scheduleId == null || _pendingSave != null) {
       return;
     }
 
@@ -223,7 +208,7 @@ class _AdminAttendanceConfigurationScreenState
   Future<void> _openSetup(AttendanceSetupKind kind) async {
     final repository = widget.repository;
     final configuration = _configuration;
-    if (repository == null || configuration == null) return;
+    if (configuration == null) return;
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => AttendanceSetupScreen(
@@ -314,76 +299,51 @@ class _AdminAttendanceConfigurationScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.employee == null)
-                  const Text(
-                    'Atur lokasi kerja utama dan jam kerja default perusahaan Anda.',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 14,
-                      height: 1.4,
-                    ),
+                const Text(
+                  'Atur lokasi kerja utama dan jam kerja default perusahaan Anda.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_errorMessage != null)
+                  _ConfigurationMessage(
+                    message: _errorMessage!,
+                    isError: true,
+                    onRetry: _loadConfiguration,
+                  ),
+                if (_notice != null)
+                  _ConfigurationMessage(message: _notice!, isError: false),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
                   )
-                else ...[
-                  Text(
-                    'Penugasan absensi',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.headingFont,
-                      color: AppColors.textPrimary,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                    ),
+                else if (_configuration != null)
+                  _CompanyConfiguration(
+                    configuration: _configuration!,
+                    isEditing: _isEditing,
+                    isSaving: _isSaving,
+                    saveBlocked: _pendingSave != null,
+                    selectedLocationId: _selectedLocationId,
+                    selectedScheduleId: _selectedScheduleId,
+                    onLocationChanged: (value) =>
+                        setState(() => _selectedLocationId = value),
+                    onScheduleChanged: (value) =>
+                        setState(() => _selectedScheduleId = value),
+                    onEdit: () => setState(() {
+                      _notice = null;
+                      _isEditing = true;
+                    }),
+                    onCancel: () => setState(() {
+                      _isEditing = false;
+                      _notice = null;
+                    }),
+                    onSave: _saveConfiguration,
+                    onSetup: _openSetup,
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Atur jadwal dan lokasi khusus untuk karyawan ini.',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const _PreviewNotice(),
-                ],
-                if (widget.employee == null) ...[
-                  const SizedBox(height: 12),
-                  if (_errorMessage != null)
-                    _ConfigurationMessage(
-                      message: _errorMessage!,
-                      isError: true,
-                      onRetry: _loadConfiguration,
-                    ),
-                  if (_notice != null)
-                    _ConfigurationMessage(message: _notice!, isError: false),
-                  if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_configuration != null)
-                    _CompanyConfiguration(
-                      configuration: _configuration!,
-                      isEditing: _isEditing,
-                      isSaving: _isSaving,
-                      saveBlocked: _pendingSave != null,
-                      selectedLocationId: _selectedLocationId,
-                      selectedScheduleId: _selectedScheduleId,
-                      onLocationChanged: (value) =>
-                          setState(() => _selectedLocationId = value),
-                      onScheduleChanged: (value) =>
-                          setState(() => _selectedScheduleId = value),
-                      onEdit: () => setState(() {
-                        _notice = null;
-                        _isEditing = true;
-                      }),
-                      onCancel: () => setState(() {
-                        _isEditing = false;
-                        _notice = null;
-                      }),
-                      onSave: _saveConfiguration,
-                      onSetup: _openSetup,
-                    ),
-                ] else
-                  _EmployeeConfiguration(employee: widget.employee!),
               ],
             ),
           ),
@@ -430,36 +390,6 @@ class _ConfigurationMessage extends StatelessWidget {
             TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
         ],
       ),
-    ),
-  );
-}
-
-class _PreviewNotice extends StatelessWidget {
-  const _PreviewNotice();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: AppColors.successBackground,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: const Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(AppIcons.infoOutlineRounded, color: AppColors.primary, size: 18),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Pratinjau: pengaturan pada layar ini belum terhubung dan belum dapat disimpan.',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 11,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
     ),
   );
 }
@@ -1041,158 +971,6 @@ class _WorkHourRow extends StatelessWidget {
           ),
         ),
       ],
-    ),
-  );
-}
-
-class _EmployeeConfiguration extends StatelessWidget {
-  final EmployeeListItem employee;
-
-  const _EmployeeConfiguration({required this.employee});
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _ConfigurationCard(
-        icon: AppIcons.personOutlineRounded,
-        title: 'Karyawan',
-        subtitle: 'Karyawan yang dipilih dari daftar.',
-        children: [
-          Text(
-            employee.name,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            employee.number,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          const _Field(label: 'Berlaku mulai', value: 'Belum dapat dipilih'),
-        ],
-      ),
-      const SizedBox(height: 16),
-      const _ConfigurationCard(
-        icon: AppIcons.calendarMonthOutlined,
-        title: 'Jadwal khusus',
-        subtitle: 'Jadwal ini hanya berlaku untuk karyawan yang dipilih.',
-        children: [
-          _Field(label: 'Hari kerja', value: 'Belum dapat dipilih'),
-          _Field(label: 'Jam masuk', value: 'Belum dapat dipilih'),
-          _Field(label: 'Jam keluar', value: 'Belum dapat dipilih'),
-          OutlinedButton(onPressed: null, child: Text('Tambah jadwal')),
-        ],
-      ),
-      const SizedBox(height: 16),
-      const _ConfigurationCard(
-        icon: AppIcons.locationOnOutlined,
-        title: 'Lokasi khusus',
-        subtitle: 'Jam kerja mengikuti zona waktu lokasi karyawan.',
-        children: [
-          _Field(label: 'Lokasi absensi', value: 'Belum dapat dipilih'),
-          _Field(label: 'Zona waktu lokasi', value: 'Belum tersedia'),
-          OutlinedButton(onPressed: null, child: Text('Tambah lokasi')),
-        ],
-      ),
-      const SizedBox(height: 16),
-      const Text(
-        'Penugasan khusus tidak mengubah jadwal atau lokasi karyawan lain.',
-        style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-      ),
-      const SizedBox(height: 16),
-      const FilledButton(onPressed: null, child: Text('Simpan penugasan')),
-    ],
-  );
-}
-
-class _ConfigurationCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final List<Widget> children;
-
-  const _ConfigurationCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.children,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.successBackground,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppColors.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        ...children,
-      ],
-    ),
-  );
-}
-
-class _Field extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _Field({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: TextField(
-      enabled: false,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: value,
-        border: const OutlineInputBorder(),
-      ),
     ),
   );
 }

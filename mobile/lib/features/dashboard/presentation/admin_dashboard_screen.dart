@@ -6,38 +6,35 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/report_period.dart';
 import '../data/dashboard_repository.dart';
-import '../../organization/presentation/organization_screen.dart';
 import '../../tenant/models/tenant_model.dart';
+import 'dashboard_activity_panel.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final TenantModel tenant;
-  final DashboardRepository? repository;
-  final VoidCallback? onEmployeesPressed;
-  final VoidCallback? onActiveEmployeesPressed;
-  final VoidCallback? onOrganizationPressed;
-  final VoidCallback? onAttendancePressed;
-  final VoidCallback? onReportsPressed;
-  final VoidCallback? onLeavePressed;
-  final VoidCallback? onOvertimePressed;
-  final VoidCallback? onPayrollPressed;
-  final VoidCallback? onSettingsPressed;
-
-  final Future<void> Function()? onRefresh;
+  final DashboardRepository repository;
+  final VoidCallback onEmployeesPressed;
+  final VoidCallback onActiveEmployeesPressed;
+  final VoidCallback onOrganizationPressed;
+  final VoidCallback onAttendancePressed;
+  final VoidCallback onReportsPressed;
+  final VoidCallback onLeavePressed;
+  final VoidCallback onOvertimePressed;
+  final VoidCallback onPayrollPressed;
+  final VoidCallback onSettingsPressed;
 
   const AdminDashboardScreen({
     super.key,
     required this.tenant,
-    this.repository,
-    this.onEmployeesPressed,
-    this.onActiveEmployeesPressed,
-    this.onOrganizationPressed,
-    this.onAttendancePressed,
-    this.onReportsPressed,
-    this.onLeavePressed,
-    this.onOvertimePressed,
-    this.onPayrollPressed,
-    this.onSettingsPressed,
-    this.onRefresh,
+    required this.repository,
+    required this.onEmployeesPressed,
+    required this.onActiveEmployeesPressed,
+    required this.onOrganizationPressed,
+    required this.onAttendancePressed,
+    required this.onReportsPressed,
+    required this.onLeavePressed,
+    required this.onOvertimePressed,
+    required this.onPayrollPressed,
+    required this.onSettingsPressed,
   });
 
   @override
@@ -46,16 +43,9 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _summaryKey = GlobalKey<_SummaryPanelState>();
+  final _activityKey = GlobalKey<DashboardActivityPanelState>();
 
   TenantModel get tenant => widget.tenant;
-  VoidCallback? get onEmployeesPressed => widget.onEmployeesPressed;
-  VoidCallback? get onOrganizationPressed => widget.onOrganizationPressed;
-  VoidCallback? get onAttendancePressed => widget.onAttendancePressed;
-  VoidCallback? get onReportsPressed => widget.onReportsPressed;
-  VoidCallback? get onLeavePressed => widget.onLeavePressed;
-  VoidCallback? get onOvertimePressed => widget.onOvertimePressed;
-  VoidCallback? get onPayrollPressed => widget.onPayrollPressed;
-  VoidCallback? get onSettingsPressed => widget.onSettingsPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -94,20 +84,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     return ColoredBox(
       color: AppColors.background,
-      child: widget.repository == null && widget.onRefresh == null
-          ? scroll
-          : RefreshIndicator(
-              color: AppColors.primary,
-              backgroundColor: Colors.white,
-              displacement: 56,
-              onRefresh: () async {
-                if (widget.onRefresh != null) {
-                  await widget.onRefresh!();
-                }
-                await _summaryKey.currentState?.refresh();
-              },
-              child: scroll,
-            ),
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        backgroundColor: Colors.white,
+        displacement: 56,
+        onRefresh: () async {
+          await Future.wait([
+            ?_summaryKey.currentState?.refresh(),
+            ?_activityKey.currentState?.refresh(),
+          ]);
+        },
+        child: scroll,
+      ),
     );
   }
 
@@ -216,11 +204,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _summaryCard(_SummaryItem item) {
     final onTap = switch (item.target) {
-      _SummaryTarget.activeEmployees =>
-        widget.onActiveEmployeesPressed ?? onEmployeesPressed,
-      _SummaryTarget.attendance => onAttendancePressed,
-      _SummaryTarget.leave => onLeavePressed,
-      _SummaryTarget.payroll => onPayrollPressed,
+      _SummaryTarget.activeEmployees => widget.onActiveEmployeesPressed,
+      _SummaryTarget.attendance => widget.onAttendancePressed,
+      _SummaryTarget.leave => widget.onLeavePressed,
+      _SummaryTarget.payroll => widget.onPayrollPressed,
     };
     return Container(
       decoration: _panelDecoration(),
@@ -303,15 +290,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _menuPanel(BuildContext context) {
-    const menus = [
-      _MenuItem('Karyawan', AppIcons.peopleAltRounded),
-      _MenuItem('Organisasi', AppIcons.accountTreeRounded),
-      _MenuItem('Absensi', AppIcons.calendarMonthRounded),
-      _MenuItem('Cuti', AppIcons.flightRounded),
-      _MenuItem('Lembur', AppIcons.accessTimeRounded),
-      _MenuItem('Payroll', AppIcons.accountBalanceWalletRounded),
-      _MenuItem('Laporan', AppIcons.barChartRounded),
-      _MenuItem('Pengaturan', AppIcons.settingsRounded),
+    final menus = [
+      _MenuItem(
+        'Karyawan',
+        AppIcons.peopleAltRounded,
+        widget.onEmployeesPressed,
+      ),
+      _MenuItem(
+        'Organisasi',
+        AppIcons.accountTreeRounded,
+        widget.onOrganizationPressed,
+      ),
+      _MenuItem(
+        'Absensi',
+        AppIcons.calendarMonthRounded,
+        widget.onAttendancePressed,
+      ),
+      _MenuItem('Cuti', AppIcons.flightRounded, widget.onLeavePressed),
+      _MenuItem('Lembur', AppIcons.accessTimeRounded, widget.onOvertimePressed),
+      _MenuItem(
+        'Payroll',
+        AppIcons.accountBalanceWalletRounded,
+        widget.onPayrollPressed,
+      ),
+      _MenuItem('Laporan', AppIcons.barChartRounded, widget.onReportsPressed),
+      _MenuItem(
+        'Pengaturan',
+        AppIcons.settingsRounded,
+        widget.onSettingsPressed,
+      ),
     ];
 
     return Column(
@@ -333,63 +340,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       width: width,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          if (item.label == 'Karyawan' &&
-                              onEmployeesPressed != null) {
-                            onEmployeesPressed!();
-                            return;
-                          }
-                          if (item.label == 'Absensi' &&
-                              onAttendancePressed != null) {
-                            onAttendancePressed!();
-                            return;
-                          }
-                          if (item.label == 'Laporan' &&
-                              onReportsPressed != null) {
-                            onReportsPressed!();
-                            return;
-                          }
-                          if (item.label == 'Cuti' && onLeavePressed != null) {
-                            onLeavePressed!();
-                            return;
-                          }
-                          if (item.label == 'Lembur' &&
-                              onOvertimePressed != null) {
-                            onOvertimePressed!();
-                            return;
-                          }
-                          if (item.label == 'Payroll' &&
-                              onPayrollPressed != null) {
-                            onPayrollPressed!();
-                            return;
-                          }
-                          if (item.label == 'Pengaturan' &&
-                              onSettingsPressed != null) {
-                            onSettingsPressed!();
-                            return;
-                          }
-                          if (item.label == 'Organisasi') {
-                            if (onOrganizationPressed != null) {
-                              onOrganizationPressed!();
-                              return;
-                            }
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (context) =>
-                                    OrganizationScreen(tenant: tenant),
-                              ),
-                            );
-                            return;
-                          }
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Menu ${item.label} belum diimplementasikan.',
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
+                        onTap: item.onPressed,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 2,
@@ -441,15 +392,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       children: [
         _sectionHeading(
           'Aktivitas Terkini',
-          'Aktivitas perusahaan belum tersedia.',
+          'Kehadiran, pengajuan, dan agenda perusahaan.',
         ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: _panelDecoration(),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('Belum ada API aktivitas dashboard.'),
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DashboardActivityPanel(
+              key: _activityKey,
+              tenantId: tenant.id,
+              repository: widget.repository,
+            ),
           ),
         ),
       ],
@@ -474,7 +430,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
 class _SummaryPanel extends StatefulWidget {
   final TenantModel tenant;
-  final DashboardRepository? repository;
+  final DashboardRepository repository;
   final Widget Function(List<_SummaryItem>) buildGrid;
 
   const _SummaryPanel({
@@ -523,7 +479,6 @@ class _SummaryPanelState extends State<_SummaryPanel> {
   Future<void> refresh() async {
     final generation = ++_generation;
     final repository = widget.repository;
-    if (repository == null) return;
     final tenantId = widget.tenant.id;
     final range = _range;
     setState(() {
@@ -664,28 +619,21 @@ class _SummaryPanelState extends State<_SummaryPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.repository == null)
-          const Text('Layanan ringkasan belum tersedia.')
-        else ...[
-          OutlinedButton.icon(
-            onPressed: _selectRange,
-            icon: const Icon(AppIcons.dateRangeRounded),
-            label: const Text('Pilih periode laporan'),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            range == null
-                ? 'Pilih periode untuk memuat laporan.'
-                : 'Periode ${formatReportDate(range.start)} – ${formatReportDate(range.end)}. '
-                      'Cuti berdasarkan tanggal mulai. Absensi menggunakan tanggal akhir; '
-                      'payslip menggunakan bulan tanggal akhir.',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
+        OutlinedButton.icon(
+          onPressed: _selectRange,
+          icon: const Icon(AppIcons.dateRangeRounded),
+          label: const Text('Pilih periode laporan'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          range == null
+              ? 'Pilih periode untuk memuat laporan.'
+              : 'Periode ${formatReportDate(range.start)} – ${formatReportDate(range.end)}. '
+                    'Cuti berdasarkan tanggal mulai. Absensi menggunakan tanggal akhir; '
+                    'payslip menggunakan bulan tanggal akhir.',
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
         widget.buildGrid(items),
         if (_activeError != null || _reportError != null) ...[
           const SizedBox(height: 8),
@@ -723,8 +671,9 @@ class _SummaryItem {
 class _MenuItem {
   final String label;
   final IconData icon;
+  final VoidCallback onPressed;
 
-  const _MenuItem(this.label, this.icon);
+  const _MenuItem(this.label, this.icon, this.onPressed);
 }
 
 class _HeaderWavePainter extends CustomPainter {

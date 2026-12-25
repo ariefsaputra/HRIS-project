@@ -11,7 +11,10 @@ void main() {
     return MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: LoginForm(onLogin: (email, password, rememberMe) async {}),
+          child: LoginForm(
+            onLogin: (email, password, rememberMe) async {},
+            onForgotPassword: () {},
+          ),
         ),
       ),
     );
@@ -24,7 +27,7 @@ void main() {
     expect(find.text('Kata Sandi'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Lupa kata sandi?'), findsOneWidget);
-    expect(find.text('Gunakan Kode Tenant'), findsOneWidget);
+    expect(find.text('Gunakan Kode Tenant'), findsNothing);
   });
 
   testWidgets('password visibility can be toggled', (tester) async {
@@ -80,6 +83,7 @@ void main() {
         home: Scaffold(
           body: SingleChildScrollView(
             child: LoginForm(
+              onForgotPassword: () {},
               onLogin: (email, password, rememberMe) async {
                 submittedEmail = email;
                 submittedPassword = password;
@@ -145,7 +149,7 @@ void main() {
 
     expect(find.text('ORVANTA'), findsOneWidget);
     expect(find.text('Masuk ke Akun Anda'), findsOneWidget);
-    await tester.ensureVisible(find.text('Gunakan Kode Tenant'));
+    await tester.ensureVisible(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

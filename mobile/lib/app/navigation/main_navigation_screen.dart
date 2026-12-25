@@ -7,9 +7,10 @@ import '../../features/attendance/data/attendance_history_repository.dart';
 import '../../features/attendance/data/attendance_clock_repository.dart';
 import '../../features/attendance_admin/presentation/admin_attendance_screen.dart';
 import '../../features/attendance_admin/presentation/admin_attendance_configuration_screen.dart';
+import '../../features/attendance_admin/presentation/employee_schedule_assignment_screen.dart';
 import '../../features/attendance_admin/data/admin_attendance_repository.dart';
 import '../../features/attendance_admin/data/admin_attendance_configuration_repository.dart';
-import '../../features/dashboard/presentation/admin_feature_preview_screen.dart';
+import '../../features/dashboard/presentation/admin_feature_screen.dart';
 import '../../features/dashboard/data/dashboard_repository.dart';
 import '../../features/dashboard/data/employee_dashboard_repository.dart';
 import '../../features/dashboard/data/admin_overtime_repository.dart';
@@ -26,6 +27,11 @@ import '../../features/attendance/data/employee_schedule_repository.dart';
 import '../../features/attendance/presentation/employee_schedule_screen.dart';
 import '../../features/employee/data/employee_own_files_repository.dart';
 import '../../features/employee/presentation/employee_own_files_screen.dart';
+import '../../features/employee/presentation/employee_own_profile_screen.dart';
+import '../../features/settings/data/company_holiday_repository.dart';
+import '../../features/settings/data/hr_user_repository.dart';
+import '../../features/settings/presentation/company_holidays_screen.dart';
+import '../../features/settings/presentation/hr_users_screen.dart';
 import '../../features/leave/presentation/admin_leave_screen.dart';
 import '../../features/notifications/data/notification_inbox.dart';
 import '../../features/notifications/data/notification_repository.dart';
@@ -51,53 +57,57 @@ class MainNavigationScreen extends StatefulWidget {
   final UserModel user;
   final TenantModel tenant;
   final Future<void> Function()? onLogout;
-  final DashboardRepository? dashboardRepository;
-  final EmployeeDashboardRepository? employeeDashboardRepository;
-  final AttendanceHistoryRepository? attendanceHistoryRepository;
-  final AttendanceClockRepository? attendanceClockRepository;
-  final AdminAttendanceRepository? adminAttendanceRepository;
-  final AdminAttendanceConfigurationRepository?
+  final DashboardRepository dashboardRepository;
+  final EmployeeDashboardRepository employeeDashboardRepository;
+  final AttendanceHistoryRepository attendanceHistoryRepository;
+  final AttendanceClockRepository attendanceClockRepository;
+  final AdminAttendanceRepository adminAttendanceRepository;
+  final AdminAttendanceConfigurationRepository
   adminAttendanceConfigurationRepository;
-  final AdminLeaveRepository? adminLeaveRepository;
-  final EmployeeLeaveRepository? employeeLeaveRepository;
-  final EmployeeOvertimeRepository? employeeOvertimeRepository;
-  final EmployeeScheduleRepository? employeeScheduleRepository;
-  final EmployeeOwnFilesRepository? employeeOwnFilesRepository;
-  final EmployeePayslipRepository? employeePayslipRepository;
-  final NotificationRepository? notificationRepository;
-  final AdminOvertimeRepository? adminOvertimeRepository;
-  final AdminSettingsRepository? adminSettingsRepository;
-  final AdminPayrollRepository? adminPayrollRepository;
-  final EmployeeCreationRepository? employeeCreationRepository;
-  final EmployeeListRepository? employeeListRepository;
-  final EmployeeProfileRepository? employeeProfileRepository;
-  final OrganizationRepository? organizationRepository;
+  final AdminLeaveRepository adminLeaveRepository;
+  final EmployeeLeaveRepository employeeLeaveRepository;
+  final EmployeeOvertimeRepository employeeOvertimeRepository;
+  final EmployeeScheduleRepository employeeScheduleRepository;
+  final EmployeeOwnFilesRepository employeeOwnFilesRepository;
+  final EmployeePayslipRepository employeePayslipRepository;
+  final NotificationRepository notificationRepository;
+  final AdminOvertimeRepository adminOvertimeRepository;
+  final AdminSettingsRepository adminSettingsRepository;
+  final AdminPayrollRepository adminPayrollRepository;
+  final EmployeeCreationRepository employeeCreationRepository;
+  final EmployeeListRepository employeeListRepository;
+  final EmployeeProfileRepository employeeProfileRepository;
+  final OrganizationRepository organizationRepository;
+  final CompanyHolidayRepository companyHolidayRepository;
+  final HrUserRepository hrUserRepository;
 
   const MainNavigationScreen({
     super.key,
     required this.user,
     required this.tenant,
     this.onLogout,
-    this.dashboardRepository,
-    this.employeeDashboardRepository,
-    this.attendanceHistoryRepository,
-    this.attendanceClockRepository,
-    this.adminAttendanceRepository,
-    this.adminAttendanceConfigurationRepository,
-    this.adminLeaveRepository,
-    this.employeeLeaveRepository,
-    this.employeeOvertimeRepository,
-    this.employeeScheduleRepository,
-    this.employeeOwnFilesRepository,
-    this.employeePayslipRepository,
-    this.notificationRepository,
-    this.adminOvertimeRepository,
-    this.adminSettingsRepository,
-    this.adminPayrollRepository,
-    this.employeeCreationRepository,
-    this.employeeListRepository,
-    this.employeeProfileRepository,
-    this.organizationRepository,
+    required this.dashboardRepository,
+    required this.employeeDashboardRepository,
+    required this.attendanceHistoryRepository,
+    required this.attendanceClockRepository,
+    required this.adminAttendanceRepository,
+    required this.adminAttendanceConfigurationRepository,
+    required this.adminLeaveRepository,
+    required this.employeeLeaveRepository,
+    required this.employeeOvertimeRepository,
+    required this.employeeScheduleRepository,
+    required this.employeeOwnFilesRepository,
+    required this.employeePayslipRepository,
+    required this.notificationRepository,
+    required this.adminOvertimeRepository,
+    required this.adminSettingsRepository,
+    required this.adminPayrollRepository,
+    required this.employeeCreationRepository,
+    required this.employeeListRepository,
+    required this.employeeProfileRepository,
+    required this.organizationRepository,
+    required this.companyHolidayRepository,
+    required this.hrUserRepository,
   });
 
   @override
@@ -114,7 +124,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _attendanceRefreshVersion = 0;
   int _historyRequestVersion = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
-  NotificationInbox? _inbox;
+  late NotificationInbox _inbox;
 
   @override
   void initState() {
@@ -127,26 +137,23 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tenant.id != widget.tenant.id ||
         oldWidget.notificationRepository != widget.notificationRepository) {
-      _inbox?.dispose();
+      _inbox.dispose();
       _createInbox();
     }
   }
 
   @override
   void dispose() {
-    _inbox?.dispose();
+    _inbox.dispose();
     super.dispose();
   }
 
   void _createInbox() {
-    _inbox = switch (widget.notificationRepository) {
-      final repository? => NotificationInbox(
-        repository,
-        widget.tenant.id,
-        onOpen: _openNotification,
-      )..load(),
-      null => null,
-    };
+    _inbox = NotificationInbox(
+      widget.notificationRepository,
+      widget.tenant.id,
+      onOpen: _openNotification,
+    )..load();
   }
 
   void _openNotification(AppNotification notification) {
@@ -154,13 +161,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final mainRoute = ModalRoute.of(context)!;
     final open = switch (notification.eventType) {
       'leave_approval_needed' when _isAdmin => _openLeave,
-      'leave_decided' when widget.employeeLeaveRepository != null =>
-        _openEmployeeLeave,
-      'payslip_published' when widget.employeePayslipRepository != null =>
-        _openEmployeePayslips,
-      'attendance_correction_decided'
-          when widget.attendanceHistoryRepository != null =>
-        _openAttendanceHistory,
+      'leave_decided' => _openEmployeeLeave,
+      'payslip_published' => _openEmployeePayslips,
+      'attendance_correction_decided' => _openAttendanceHistory,
       _ => null,
     };
     if (open == null) return;
@@ -232,21 +235,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           onAttendancePressed: () => _selectTab(2),
           onReportsPressed: () => _selectTab(3),
           onLeavePressed: _openLeave,
-          onOvertimePressed: () => _openAdminPreview(AdminPreviewPage.overtime),
-          onPayrollPressed: () => _openAdminPreview(AdminPreviewPage.payroll),
-          onSettingsPressed: () => _openAdminPreview(AdminPreviewPage.settings),
+          onOvertimePressed: () => _openAdminFeature(AdminFeaturePage.overtime),
+          onPayrollPressed: () => _openAdminFeature(AdminFeaturePage.payroll),
+          onSettingsPressed: () => _openAdminFeature(AdminFeaturePage.settings),
         ),
         EmployeeListScreen(
           tenant: widget.tenant,
-          canCreateSingle: widget.employeeCreationRepository != null,
           repository: widget.employeeListRepository,
           profileRepository: widget.employeeProfileRepository,
           refreshVersion: _employeeRefreshVersion,
           activeFilterVersion: _employeeActiveFilterVersion,
           onAddSelected: _openEmployeeAdd,
-          onEmployeeSelected: widget.employeeProfileRepository == null
-              ? null
-              : _openEmployeeProfile,
+          onEmployeeSelected: _openEmployeeProfile,
         ),
         AdminAttendanceScreen(
           tenant: widget.tenant,
@@ -264,51 +264,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ];
     }
 
+    if (!widget.tenant.isEmployee) {
+      return [
+        const _UnsupportedRole(),
+        const _UnsupportedRole(),
+        AccountScreen(
+          user: widget.user,
+          tenant: widget.tenant,
+          onLogout: widget.onLogout,
+        ),
+      ];
+    }
+
     return [
-      widget.tenant.isEmployee
-          ? EmployeeDashboardScreen(
-              user: widget.user,
-              tenant: widget.tenant,
-              onHistoryPressed: widget.attendanceHistoryRepository == null
-                  ? null
-                  : _openAttendanceHistory,
-              repository: widget.employeeDashboardRepository,
-              refreshVersion: _attendanceRefreshVersion,
-              onAttendancePressed: widget.attendanceClockRepository == null
-                  ? null
-                  : () => _selectTab(1),
-              onLeavePressed: widget.employeeLeaveRepository == null
-                  ? null
-                  : _openEmployeeLeave,
-              onOvertimePressed: widget.employeeOvertimeRepository == null
-                  ? null
-                  : _openEmployeeOvertime,
-              onSchedulePressed: widget.employeeScheduleRepository == null
-                  ? null
-                  : _openEmployeeSchedule,
-              onDocumentsPressed: widget.employeeOwnFilesRepository == null
-                  ? null
-                  : _openEmployeeOwnFiles,
-              onPayslipsPressed: widget.employeePayslipRepository == null
-                  ? null
-                  : _openEmployeePayslips,
-              onAccountPressed: () => _selectTab(2),
-            )
-          : _DashboardPlaceholder(tenantName: widget.tenant.name),
-      widget.tenant.isEmployee
-          ? EmployeeAttendanceScreen(
-              tenantId: widget.tenant.id,
-              todayRepository: widget.employeeDashboardRepository,
-              historyRepository: widget.attendanceHistoryRepository,
-              clockRepository: widget.attendanceClockRepository,
-              historyRequestVersion: _historyRequestVersion,
-              onAttendanceChanged: () =>
-                  setState(() => _attendanceRefreshVersion++),
-            )
-          : const _PagePlaceholder(title: 'Absensi'),
+      EmployeeDashboardScreen(
+        inbox: _inbox,
+        user: widget.user,
+        tenant: widget.tenant,
+        onHistoryPressed: _openAttendanceHistory,
+        repository: widget.employeeDashboardRepository,
+        refreshVersion: _attendanceRefreshVersion,
+        onAttendancePressed: () => _selectTab(1),
+        onLeavePressed: _openEmployeeLeave,
+        onOvertimePressed: _openEmployeeOvertime,
+        onSchedulePressed: _openEmployeeSchedule,
+        onDocumentsPressed: _openEmployeeOwnFiles,
+        onPayslipsPressed: _openEmployeePayslips,
+        onAccountPressed: () => _selectTab(2),
+      ),
+      EmployeeAttendanceScreen(
+        tenantId: widget.tenant.id,
+        todayRepository: widget.employeeDashboardRepository,
+        historyRepository: widget.attendanceHistoryRepository,
+        clockRepository: widget.attendanceClockRepository,
+        historyRequestVersion: _historyRequestVersion,
+        onScheduleSelected: _openEmployeeSchedule,
+        onAttendanceChanged: () => setState(() => _attendanceRefreshVersion++),
+      ),
       AccountScreen(
         user: widget.user,
         tenant: widget.tenant,
+        onProfilePressed: _openEmployeeOwnProfile,
         onLogout: widget.onLogout,
       ),
     ];
@@ -320,25 +316,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         builder: (context) => EmployeeProfileScreen(
           tenant: widget.tenant,
           employeeId: employee.id,
-          repository: widget.employeeProfileRepository!,
-          onAttendanceAssignmentSelected: _openEmployeeAttendanceAssignment,
+          repository: widget.employeeProfileRepository,
+          onAssignSchedule: _assignEmployeeSchedule,
           onProfileUpdated: () => setState(() => _employeeRefreshVersion++),
         ),
       ),
     );
   }
 
-  void _openEmployeeAttendanceAssignment(EmployeeListItem employee) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeContext) => AdminAttendanceConfigurationScreen(
+  Future<bool> _assignEmployeeSchedule(EmployeeListItem employee) async {
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (routeContext) => EmployeeScheduleAssignmentScreen(
           tenant: widget.tenant,
           employee: employee,
-          appBar: _subpageAppBar(routeContext, 'Penugasan absensi'),
+          repository: widget.adminAttendanceConfigurationRepository,
+          appBar: _subpageAppBar(routeContext, 'Penugasan jadwal'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
       ),
     );
+    return saved ?? false;
   }
 
   void _selectTab(int index) {
@@ -383,7 +381,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
           onSectionSelected: (category) =>
               _openOrganizationList(routeContext, category),
-          isConnected: widget.organizationRepository != null,
         ),
       ),
     );
@@ -424,7 +421,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       MaterialPageRoute<void>(
         builder: (routeContext) => EmployeeLeaveScreen(
           tenant: widget.tenant,
-          repository: widget.employeeLeaveRepository!,
+          repository: widget.employeeLeaveRepository,
           appBar: _subpageAppBar(routeContext, 'Cuti'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
@@ -437,7 +434,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       MaterialPageRoute<void>(
         builder: (routeContext) => EmployeeOvertimeScreen(
           tenant: widget.tenant,
-          repository: widget.employeeOvertimeRepository!,
+          repository: widget.employeeOvertimeRepository,
           appBar: _subpageAppBar(routeContext, 'Lembur'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
@@ -450,8 +447,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       MaterialPageRoute<void>(
         builder: (routeContext) => EmployeeScheduleScreen(
           tenant: widget.tenant,
-          repository: widget.employeeScheduleRepository!,
+          repository: widget.employeeScheduleRepository,
           appBar: _subpageAppBar(routeContext, 'Jadwal Shift'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openEmployeeOwnProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeOwnProfileScreen(
+          user: widget.user,
+          tenant: widget.tenant,
+          repository: widget.employeeOwnFilesRepository,
+          appBar: _subpageAppBar(routeContext, 'Profil Saya'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
       ),
@@ -463,7 +474,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       MaterialPageRoute<void>(
         builder: (routeContext) => EmployeeOwnFilesScreen(
           tenant: widget.tenant,
-          repository: widget.employeeOwnFilesRepository!,
+          repository: widget.employeeOwnFilesRepository,
           appBar: _subpageAppBar(routeContext, 'Dokumen Kerja'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
@@ -476,7 +487,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       MaterialPageRoute<void>(
         builder: (routeContext) => EmployeePayslipsScreen(
           tenant: widget.tenant,
-          repository: widget.employeePayslipRepository!,
+          repository: widget.employeePayslipRepository,
           appBar: _subpageAppBar(routeContext, 'Slip Gaji'),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
         ),
@@ -484,25 +495,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  void _openAdminPreview(AdminPreviewPage page) {
+  void _openAdminFeature(AdminFeaturePage page) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => AdminFeaturePreviewScreen(
+        builder: (routeContext) => AdminFeatureScreen(
           page: page,
           tenant: widget.tenant,
           overtimeRepository: widget.adminOvertimeRepository,
           settingsRepository: widget.adminSettingsRepository,
           payrollRepository: widget.adminPayrollRepository,
-          onAttendanceConfigurationPressed: page == AdminPreviewPage.settings
-              ? () => _openAttendanceConfiguration(routeContext)
-              : null,
-          onEmployeesPressed: page == AdminPreviewPage.settings
-              ? () {
-                  _returnToMainNavigation(routeContext);
-                  _selectTab(1);
-                }
-              : null,
-          appBar: page == AdminPreviewPage.settings
+          onAttendanceConfigurationPressed: () =>
+              _openAttendanceConfiguration(routeContext),
+          onEmployeesPressed: () {
+            _returnToMainNavigation(routeContext);
+            _selectTab(1);
+          },
+          onHolidaysPressed: () => _openHolidays(routeContext),
+          onHrUsersPressed: () => _openHrUsers(routeContext),
+          appBar: page == AdminFeaturePage.settings
               ? GlobalAppBar(
                   inbox: _inbox,
                   title: page.title,
@@ -514,6 +524,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 )
               : _subpageAppBar(routeContext, page.title),
           bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  void _openHolidays(BuildContext routeContext) {
+    Navigator.of(routeContext).push(
+      MaterialPageRoute<void>(
+        builder: (detailContext) => CompanyHolidaysScreen(
+          tenant: widget.tenant,
+          repository: widget.companyHolidayRepository,
+          appBar: _subpageAppBar(detailContext, 'Hari Libur'),
+          bottomNavigationBar: _subpageBottomNavigation(detailContext),
+        ),
+      ),
+    );
+  }
+
+  void _openHrUsers(BuildContext routeContext) {
+    Navigator.of(routeContext).push(
+      MaterialPageRoute<void>(
+        builder: (detailContext) => HrUsersScreen(
+          tenant: widget.tenant,
+          repository: widget.hrUserRepository,
+          appBar: _subpageAppBar(detailContext, 'Pengguna HR'),
+          bottomNavigationBar: _subpageBottomNavigation(detailContext),
         ),
       ),
     );
@@ -593,17 +629,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 DrawerShortcut(
                   label: 'Lembur',
                   icon: AppIcons.accessTimeRounded,
-                  onPressed: () => _openAdminPreview(AdminPreviewPage.overtime),
+                  onPressed: () => _openAdminFeature(AdminFeaturePage.overtime),
                 ),
                 DrawerShortcut(
                   label: 'Payroll',
                   icon: AppIcons.accountBalanceWalletOutlined,
-                  onPressed: () => _openAdminPreview(AdminPreviewPage.payroll),
+                  onPressed: () => _openAdminFeature(AdminFeaturePage.payroll),
                 ),
                 DrawerShortcut(
                   label: 'Pengaturan',
                   icon: AppIcons.settingsOutlined,
-                  onPressed: () => _openAdminPreview(AdminPreviewPage.settings),
+                  onPressed: () => _openAdminFeature(AdminFeaturePage.settings),
                 ),
               ]
             : const [],
@@ -634,79 +670,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-class _DashboardPlaceholder extends StatelessWidget {
-  final String tenantName;
-
-  const _DashboardPlaceholder({required this.tenantName});
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Selamat Datang!',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF174E40),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text('Kelola aktivitas SDM perusahaan Anda.'),
-          const SizedBox(height: 24),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFF174E40),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Perusahaan',
-                  style: TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tenantName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PagePlaceholder extends StatelessWidget {
-  final String title;
-
-  const _PagePlaceholder({required this.title});
+/// Peran yang tidak dikenal aplikasi tidak boleh melihat menu peran lain.
+class _UnsupportedRole extends StatelessWidget {
+  const _UnsupportedRole();
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
+  Widget build(BuildContext context) => const Center(
+    child: Padding(
+      padding: EdgeInsets.all(24),
       child: Text(
-        'Halaman $title',
-        style: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: forestGreen,
-        ),
+        'Peran akun Anda belum bisa memakai aplikasi ini. Hubungi owner '
+        'perusahaan.',
+        textAlign: TextAlign.center,
       ),
-    );
-  }
-
-  static const Color forestGreen = Color(0xFF174E40);
+    ),
+  );
 }

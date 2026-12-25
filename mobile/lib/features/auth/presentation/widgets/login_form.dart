@@ -6,15 +6,13 @@ typedef LoginCallback =
     Future<void> Function(String email, String password, bool rememberMe);
 
 class LoginForm extends StatefulWidget {
-  final LoginCallback? onLogin;
-  final VoidCallback? onForgotPassword;
-  final VoidCallback? onTenantCode;
+  final LoginCallback onLogin;
+  final VoidCallback onForgotPassword;
 
   const LoginForm({
     super.key,
-    this.onLogin,
-    this.onForgotPassword,
-    this.onTenantCode,
+    required this.onLogin,
+    required this.onForgotPassword,
   });
 
   @override
@@ -40,15 +38,10 @@ class _LoginFormState extends State<LoginForm> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (widget.onLogin == null) {
-      _showMessage('Integrasi login belum tersedia.');
-      return;
-    }
-
     setState(() => _isLoading = true);
 
     try {
-      await widget.onLogin!(
+      await widget.onLogin(
         _emailController.text.trim(),
         _passwordController.text,
         _rememberMe,
@@ -167,9 +160,7 @@ class _LoginFormState extends State<LoginForm> {
                 ),
               ),
               TextButton(
-                onPressed:
-                    widget.onForgotPassword ??
-                    () => _showMessage('Fitur lupa kata sandi belum tersedia.'),
+                onPressed: widget.onForgotPassword,
                 child: const Text(
                   'Lupa kata sandi?',
                   style: TextStyle(
@@ -211,41 +202,6 @@ class _LoginFormState extends State<LoginForm> {
                       Icon(AppIcons.arrowForwardRounded),
                     ],
                   ),
-          ),
-
-          const SizedBox(height: 24),
-
-          Row(
-            children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'atau',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          OutlinedButton.icon(
-            onPressed:
-                widget.onTenantCode ??
-                () => _showMessage('Fitur kode tenant belum tersedia.'),
-            icon: const Icon(AppIcons.apartmentOutlined),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-            ),
-            label: const Text(
-              'Gunakan Kode Tenant',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-            ),
           ),
         ],
       ),

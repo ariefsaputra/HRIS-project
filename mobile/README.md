@@ -20,12 +20,13 @@ response, check the employee list; if the record is not found, contact an
 administrator before trying again.
 Owner and HR can browse and search the selected tenant's paginated employee
 list and view employee profiles, private photos and assignment history.
-Open an employee profile to access the assignment preview.
+In an employee profile, open Lainnya, then Jadwal, to give that employee their
+own work schedule with a start and optional end date.
 The profile defaults to its current HR-assignment location, read from the server.
 Its location status does not establish attendance eligibility. Multiple
-simultaneous locations and location-assignment edit/deactivation/deletion are
-not available; the Add Location control is disabled. Schedule assignment
-history is read-only and does not determine the current shift.
+simultaneous locations can be recorded but do not yet apply when clocking in.
+Existing schedule assignments cannot be edited in the app, and the history does
+not determine the current shift.
 Phone and email actions open the device's external apps when contact details
 and an appropriate app are available. Owners can edit profile name and contact
 fields; HR cannot edit them. A timeout or invalid update response requires
@@ -87,12 +88,17 @@ Android or iOS device testing and
 end-to-end testing against the backend are still required.
 
 The employee account screen shows the available account and tenant details.
-Its additional menu items are previews and are disabled until implemented.
+"Profil Saya" shows the employee's own record from the server.
 
 The admin dashboard loads active employee counts and, after manual period
 selection, recorded clock-ins, pending leave requests by start date, and
 published payslips. The report date is the end of the selected range and the
-payroll month is that date's month. Activity remains unavailable.
+payroll month is that date's month. The activity panel shows today's attendance,
+the latest requests, and the 30-day agenda from
+`GET /api/v1/reports/dashboard/activity`.
+
+Under Pengaturan, owners manage company holidays and HR users. HR can only view
+holidays.
 The reports screen also displays these aggregates for a manually selected period.
 The admin attendance screen lists recorded clock-ins for a manually selected
 local work date. An empty list does not imply absence.
@@ -144,7 +150,7 @@ upcoming versions, so a later successfully created version may not appear in
 the summary immediately; its effective date is shown in the confirmation.
 Attendance fallback uses these defaults only when an employee has an active HR
 assignment but no explicit location or schedule assignment. Employee-specific
-assignment screens remain previews and cannot be saved.
+schedules are assigned from the employee profile.
 Owner and HR can list payroll payslips, including draft and published snapshots.
 Payslip management and PDF downloads remain unavailable in the app.
 Dashboard summary cards open the corresponding employee, attendance, leave,

@@ -6,11 +6,12 @@ import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/features/attendance/data/attendance_camera.dart';
 import 'package:absensi/features/attendance/data/attendance_clock_repository.dart';
-import 'package:absensi/features/attendance/presentation/employee_attendance_screen.dart';
 import 'package:absensi/features/dashboard/data/employee_dashboard_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/test_app.dart';
 
 class _Storage extends SecureStorage {
   String? token = 'token-original';
@@ -349,7 +350,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-1',
             todayRepository: EmployeeDashboardRepository(dio),
             clockRepository: repository,
@@ -420,7 +421,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-1',
             todayRepository: EmployeeDashboardRepository(dio),
             clockRepository: repository,
@@ -451,7 +452,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-1',
             todayRepository: EmployeeDashboardRepository(dio),
             clockRepository: repository,
@@ -502,7 +503,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-1',
             todayRepository: EmployeeDashboardRepository(dio),
             clockRepository: repository,
@@ -576,7 +577,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EmployeeAttendanceScreen(
+          body: employeeAttendance(
             tenantId: 'tenant-1',
             todayRepository: EmployeeDashboardRepository(dio),
             clockRepository: repository,

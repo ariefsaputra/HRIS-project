@@ -1,6 +1,6 @@
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
+import 'package:absensi/features/organization/data/organization_repository.dart';
 import 'package:absensi/features/organization/presentation/organization_list_screen.dart';
 import 'package:absensi/features/organization/presentation/organization_screen.dart';
 import 'package:absensi/features/profile/presentation/account_screen.dart';
@@ -8,6 +8,8 @@ import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
@@ -20,7 +22,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
@@ -33,9 +35,8 @@ void main() {
 
       expect(find.byType(OrganizationListScreen), findsOneWidget);
       expect(find.text(category.listTitle), findsOneWidget);
-      expect(find.text(category.unavailable), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
       expect(find.text(tenant.name), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(find.byTooltip('Notifikasi'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
 
@@ -51,7 +52,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
@@ -98,6 +99,7 @@ void main() {
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
             child: OrganizationListScreen(
+              repository: OrganizationRepository(FakeApi().dio()),
               category: category,
               tenant: tenant,
               appBar: AppBar(title: Text(category.title)),
@@ -107,7 +109,8 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text(category.unavailable));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Coba lagi'));
       await tester.pump();
       expect(tester.takeException(), isNull);
     });

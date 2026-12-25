@@ -13,8 +13,7 @@ import 'employee_photo.dart';
 class EmployeeListScreen extends StatelessWidget {
   final TenantModel tenant;
   final ValueChanged<EmployeeAddMethod>? onAddSelected;
-  final bool canCreateSingle;
-  final EmployeeListRepository? repository;
+  final EmployeeListRepository repository;
   final int refreshVersion;
   final int activeFilterVersion;
   final ValueChanged<EmployeeListItem>? onEmployeeSelected;
@@ -24,8 +23,7 @@ class EmployeeListScreen extends StatelessWidget {
     super.key,
     required this.tenant,
     this.onAddSelected,
-    this.canCreateSingle = false,
-    this.repository,
+    required this.repository,
     this.refreshVersion = 0,
     this.activeFilterVersion = 0,
     this.onEmployeeSelected,
@@ -60,9 +58,7 @@ class EmployeeListScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  canCreateSingle
-                      ? 'Tambah satu karyawan di sini, atau impor banyak karyawan lewat portal web.'
-                      : 'Pilih cara menambahkan karyawan. Saat ini tersedia sebagai pratinjau.',
+                  'Tambah satu karyawan di sini, atau impor banyak karyawan lewat portal web.',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -165,85 +161,14 @@ class EmployeeListScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (repository != null)
-                        _EmployeeResults(
-                          tenant: tenant,
-                          repository: repository!,
-                          refreshVersion: refreshVersion,
-                          activeFilterVersion: activeFilterVersion,
-                          onEmployeeSelected: onEmployeeSelected,
-                          profileRepository: profileRepository,
-                        )
-                      else ...[
-                        const TextField(
-                          enabled: false,
-                          decoration: InputDecoration(
-                            hintText: 'Cari karyawan',
-                            prefixIcon: Icon(AppIcons.searchRounded),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 32,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.border),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.04,
-                                ),
-                                blurRadius: 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEDF6F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Icon(
-                                  AppIcons.peopleOutlineRounded,
-                                  color: AppColors.primary,
-                                  size: 32,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Data karyawan belum terhubung',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontFamily: AppTypography.headingFont,
-                                  color: AppColors.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Daftar karyawan akan tersedia setelah integrasi '
-                                'dengan sistem selesai.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      _EmployeeResults(
+                        tenant: tenant,
+                        repository: repository,
+                        refreshVersion: refreshVersion,
+                        activeFilterVersion: activeFilterVersion,
+                        onEmployeeSelected: onEmployeeSelected,
+                        profileRepository: profileRepository,
+                      ),
                     ],
                   ),
                 ),
@@ -255,6 +180,13 @@ class EmployeeListScreen extends StatelessWidget {
     );
   }
 }
+
+/// Status yang hanya tampil sebagai chip saat dipilih dari menu filter.
+const _otherStatuses = {
+  'suspended': 'Ditangguhkan',
+  'resigned': 'Mengundurkan diri',
+  'terminated': 'Diberhentikan',
+};
 
 class _EmployeeResults extends StatefulWidget {
   final TenantModel tenant;
@@ -410,9 +342,18 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'all', child: Text('Semua')),
                   PopupMenuItem(value: 'active', child: Text('Aktif')),
+                  PopupMenuItem(value: 'inactive', child: Text('Nonaktif')),
                   PopupMenuItem(
-                    enabled: false,
-                    child: Text('Filter nonaktif belum tersedia'),
+                    value: 'suspended',
+                    child: Text('Ditangguhkan'),
+                  ),
+                  PopupMenuItem(
+                    value: 'resigned',
+                    child: Text('Mengundurkan diri'),
+                  ),
+                  PopupMenuItem(
+                    value: 'terminated',
+                    child: Text('Diberhentikan'),
                   ),
                 ],
               ),
@@ -424,50 +365,31 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Semua'),
-                  if (_status == null && result != null)
-                    Text(' (${result.total})'),
-                ],
+            for (final (status, label) in [
+              (null, 'Semua'),
+              ('active', 'Aktif'),
+              ('inactive', 'Nonaktif'),
+              if (_otherStatuses[_status] case final label?) (_status, label),
+            ])
+              ChoiceChip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label),
+                    if (_status == status && result != null)
+                      Text(' (${result.total})'),
+                  ],
+                ),
+                selected: _status == status,
+                selectedColor: AppColors.primary,
+                showCheckmark: false,
+                labelStyle: TextStyle(
+                  color: _status == status
+                      ? Colors.white
+                      : AppColors.textSecondary,
+                ),
+                onSelected: (_) => _selectStatus(status),
               ),
-              selected: _status == null,
-              selectedColor: AppColors.primary,
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                color: _status == null ? Colors.white : AppColors.textSecondary,
-              ),
-              onSelected: (_) => _selectStatus(null),
-            ),
-            ChoiceChip(
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Aktif'),
-                  if (_status == 'active' && result != null)
-                    Text(' (${result.total})'),
-                ],
-              ),
-              selected: _status == 'active',
-              selectedColor: AppColors.primary,
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                color: _status == 'active'
-                    ? Colors.white
-                    : AppColors.textSecondary,
-              ),
-              onSelected: (_) => _selectStatus('active'),
-            ),
-            const Tooltip(
-              message: 'Filter nonaktif belum tersedia.',
-              child: ChoiceChip(
-                label: Text('Nonaktif'),
-                selected: false,
-                onSelected: null,
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -484,7 +406,9 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
         else if (result != null) ...[
           if (result.employees.isEmpty)
             _ListMessage(
-              title: _search.isEmpty
+              title: _search.isEmpty && _status != null
+                  ? 'Tidak ada karyawan dengan status ini.'
+                  : _search.isEmpty
                   ? 'Belum ada karyawan pada halaman ini.'
                   : 'Tidak ada karyawan yang cocok dengan pencarian.',
             )

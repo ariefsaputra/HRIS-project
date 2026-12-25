@@ -1,12 +1,13 @@
 import 'dart:ui' as ui;
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/global_app_bar.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const user = UserModel(name: 'Pengguna', email: 'user@example.test');
@@ -17,7 +18,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: user,
             tenant: TenantModel(id: '1', name: 'Perusahaan', role: role),
           ),
@@ -56,7 +57,7 @@ void main() {
             ).copyWith(textScaler: const TextScaler.linear(1.5)),
             child: child!,
           ),
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: user,
             tenant: TenantModel(id: '1', name: 'Perusahaan', role: role),
           ),
@@ -65,7 +66,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Notifikasi'));
       await tester.pumpAndSettle();
-      final message = find.text('Notifikasi belum terhubung');
+      final message = find.textContaining('Notifikasi tidak dapat dimuat');
       expect(message, findsOneWidget);
       final menu = find.byKey(const ValueKey('notification-dropdown'));
       final scrollable = find.ancestor(

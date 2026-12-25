@@ -10,16 +10,14 @@ class OrganizationScreen extends StatelessWidget {
   final TenantModel tenant;
   final Widget? bottomNavigationBar;
   final PreferredSizeWidget? appBar;
-  final ValueChanged<OrganizationCategory>? onSectionSelected;
-  final bool isConnected;
+  final ValueChanged<OrganizationCategory> onSectionSelected;
 
   const OrganizationScreen({
     super.key,
     required this.tenant,
     this.bottomNavigationBar,
     this.appBar,
-    this.onSectionSelected,
-    this.isConnected = false,
+    required this.onSectionSelected,
   });
 
   @override
@@ -120,9 +118,7 @@ class OrganizationScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  isConnected
-                      ? 'Pilih kategori untuk melihat data organisasi.'
-                      : 'Data akan tersedia setelah terhubung ke sistem.',
+                  'Pilih kategori untuk melihat data organisasi.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -133,24 +129,16 @@ class OrganizationScreen extends StatelessWidget {
                 _OrganizationSection(
                   icon: AppIcons.accountTreeOutlined,
                   title: 'Departemen',
-                  description: isConnected
-                      ? 'Lihat daftar departemen.'
-                      : 'Daftar departemen belum terhubung.',
-                  onTap: onSectionSelected == null
-                      ? null
-                      : () =>
-                            onSectionSelected!(OrganizationCategory.department),
+                  description: 'Lihat daftar departemen.',
+                  onTap: () =>
+                      onSectionSelected(OrganizationCategory.department),
                 ),
                 const SizedBox(height: 12),
                 _OrganizationSection(
                   icon: AppIcons.workOutlineRounded,
                   title: 'Jabatan',
-                  description: isConnected
-                      ? 'Lihat daftar jabatan.'
-                      : 'Daftar jabatan belum terhubung.',
-                  onTap: onSectionSelected == null
-                      ? null
-                      : () => onSectionSelected!(OrganizationCategory.position),
+                  description: 'Lihat daftar jabatan.',
+                  onTap: () => onSectionSelected(OrganizationCategory.position),
                 ),
               ],
             ),
@@ -165,13 +153,13 @@ class _OrganizationSection extends StatelessWidget {
   final IconData icon;
   final String title;
   final String description;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   const _OrganizationSection({
     required this.icon,
     required this.title,
     required this.description,
-    this.onTap,
+    required this.onTap,
   });
 
   @override
@@ -235,13 +223,11 @@ class _OrganizationSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 8),
-                  const Icon(
-                    AppIcons.chevronRightRounded,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
+                const SizedBox(width: 8),
+                const Icon(
+                  AppIcons.chevronRightRounded,
+                  color: AppColors.textSecondary,
+                ),
               ],
             ),
           ),

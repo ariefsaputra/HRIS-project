@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
-import 'package:absensi/features/attendance_admin/presentation/admin_attendance_configuration_screen.dart';
+import 'package:absensi/features/attendance_admin/data/admin_attendance_configuration_repository.dart';
+import 'package:absensi/features/attendance_admin/presentation/employee_schedule_assignment_screen.dart';
 import 'package:absensi/features/employee/data/employee_list_repository.dart';
 import 'package:absensi/features/employee/data/employee_profile_repository.dart';
 import 'package:absensi/features/employee/presentation/employee_profile_screen.dart';
@@ -16,6 +16,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 class _Adapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];
@@ -232,6 +234,28 @@ class _Storage extends SecureStorage {
 }
 
 const _tenant = TenantModel(id: 'tenant-a', name: 'Perusahaan', role: 'hr');
+
+FakeApi _scheduleApi() => FakeApi({
+  '/attendance/schedules': {
+    'data': [
+      {
+        'id': 'night',
+        'code': 'MLM',
+        'name': 'Jadwal Malam',
+        'is_active': true,
+        'days': [
+          for (var day = 1; day <= 7; day++)
+            {
+              'day_of_week': day,
+              'is_working_day': false,
+              'shift_template_id': null,
+            },
+        ],
+      },
+    ],
+    'meta': {'current_page': 1, 'last_page': 1},
+  },
+});
 
 Future<void> _openOthers(WidgetTester tester) async {
   await tester.ensureVisible(find.text('Lainnya'));
@@ -493,7 +517,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Admin', email: 'admin@example.test'),
           tenant: _tenant,
           employeeListRepository: EmployeeListRepository(dio),
@@ -506,7 +530,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('KRY-1'), findsNothing);
     expect(find.text('arief@example.test'), findsNothing);
-    expect(find.text('Berikan penugasan'), findsNothing);
+    expect(find.text('Beri jadwal khusus'), findsNothing);
     await tester.tap(find.text('Arief Saputra'));
     await tester.pumpAndSettle();
     expect(find.byType(EmployeeProfileScreen), findsOneWidget);
@@ -584,19 +608,22 @@ void main() {
     expect(adapter.requests.last.method, 'POST');
   });
 
-  testWidgets('card arrow opens profile and assignment preview remains there', (
+  testWidgets('card arrow opens profile and assigns a schedule', (
     tester,
   ) async {
     final adapter = _Adapter();
+    final schedules = _scheduleApi();
     final dio = Dio()..httpClientAdapter = adapter;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Admin', email: 'admin@example.test'),
           tenant: _tenant,
           employeeListRepository: EmployeeListRepository(dio),
           employeeProfileRepository: EmployeeProfileRepository(dio),
+          adminAttendanceConfigurationRepository:
+              AdminAttendanceConfigurationRepository(schedules.dio()),
         ),
       ),
     );
@@ -609,43 +636,80 @@ void main() {
     expect(find.byType(EmployeeProfileScreen), findsOneWidget);
     expect(adapter.requests.any((r) => r.path == '/employees/e1'), isTrue);
     await _openOthers(tester);
-    await tester.ensureVisible(find.text('Berikan penugasan'));
-    await tester.tap(find.text('Berikan penugasan'));
+    await tester.tap(find.text('Jadwal'));
     await tester.pumpAndSettle();
-    expect(find.byType(AdminAttendanceConfigurationScreen), findsOneWidget);
-    expect(find.text('Arief Saputra'), findsOneWidget);
-    expect(find.text('KRY-1'), findsOneWidget);
-    expect(find.textContaining('belum dapat disimpan'), findsOneWidget);
+    final loads = adapter.requests.length;
+    await tester.ensureVisible(find.text('Beri jadwal khusus'));
+    await tester.tap(find.text('Beri jadwal khusus'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmployeeScheduleAssignmentScreen), findsOneWidget);
+    expect(find.textContaining('Arief Saputra (KRY-1)'), findsOneWidget);
+
     await tester.ensureVisible(find.text('Simpan penugasan'));
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-    );
-    await tester.pageBack();
+    await tester.tap(find.text('Simpan penugasan'));
     await tester.pumpAndSettle();
+    expect(find.text('Pilih jadwal.'), findsOneWidget);
+    expect(schedules.writes, isEmpty);
+
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jadwal Malam (MLM)').last);
+    await tester.pumpAndSettle();
+    schedules.writeFailure = (
+      422,
+      {
+        'errors': {
+          'effective_from': [
+            'The schedule assignment overlaps an existing effective date range.',
+          ],
+        },
+      },
+    );
+    await tester.ensureVisible(find.text('Simpan penugasan'));
+    await tester.tap(find.text('Simpan penugasan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('bertabrakan'), findsOneWidget);
+
+    schedules.writeFailure = null;
+    await tester.ensureVisible(find.text('Simpan penugasan'));
+    await tester.tap(find.text('Simpan penugasan'));
+    await tester.pumpAndSettle();
+    final sent = schedules.requests.last;
+    expect(sent.path, '/attendance/employees/e1/schedule-assignments');
+    expect(sent.headers['X-Tenant-ID'], _tenant.id);
+    expect(sent.data, {
+      'work_schedule_id': 'night',
+      'effective_from': DateTime.now().toIso8601String().substring(0, 10),
+      'effective_to': null,
+    });
     expect(find.byType(EmployeeProfileScreen), findsOneWidget);
+    expect(adapter.requests.length, greaterThan(loads));
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Arief Saputra'), findsOneWidget);
   });
 
-  testWidgets('profile assignment preview fits enlarged text', (tester) async {
+  testWidgets('schedule assignment fits enlarged text', (tester) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final adapter = _Adapter();
+    final schedules = _scheduleApi();
     final dio = Dio()..httpClientAdapter = adapter;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: MainNavigationScreen(
+          child: mainNavigation(
             user: const UserModel(name: 'Admin', email: 'admin@example.test'),
             tenant: _tenant,
             employeeListRepository: EmployeeListRepository(dio),
             employeeProfileRepository: EmployeeProfileRepository(dio),
+            adminAttendanceConfigurationRepository:
+                AdminAttendanceConfigurationRepository(schedules.dio()),
           ),
         ),
       ),
@@ -656,15 +720,17 @@ void main() {
     await tester.tap(find.text('Arief Saputra'));
     await tester.pumpAndSettle();
     await _openOthers(tester);
-    await tester.ensureVisible(find.text('Berikan penugasan'));
-    await tester.tap(find.text('Berikan penugasan'));
+    await tester.tap(find.text('Jadwal'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Beri jadwal khusus'));
+    await tester.tap(find.text('Beri jadwal khusus'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Simpan penugasan'));
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(AppIcons.homeOutlined));
     await tester.pumpAndSettle();
-    expect(find.byType(AdminAttendanceConfigurationScreen), findsNothing);
+    expect(find.byType(EmployeeScheduleAssignmentScreen), findsNothing);
     expect(find.byType(EmployeeProfileScreen), findsNothing);
   });
 

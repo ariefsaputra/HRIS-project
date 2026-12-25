@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/core/theme/app_theme.dart';
@@ -14,6 +13,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 class _Storage extends SecureStorage {
   @override
@@ -113,7 +114,6 @@ void main() {
     expect(find.text(' (2)'), findsOneWidget);
     await tester.tap(find.byTooltip('Filter karyawan'));
     await tester.pumpAndSettle();
-    expect(find.text('Filter nonaktif belum tersedia'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(PopupMenuItem<String>),
@@ -132,7 +132,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: const UserModel(name: 'Admin', email: 'admin@example.test'),
             tenant: const TenantModel(id: 'a', name: 'Tenant A', role: 'hr'),
             employeeListRepository: EmployeeListRepository(_dio(adapter)),
@@ -210,11 +210,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(adapter.requests.last.queryParameters['status'], 'active');
       expect(adapter.requests.last.queryParameters['page'], 1);
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Nonaktif'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Nonaktif'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests.last.queryParameters['status'], 'inactive');
+
+      await tester.tap(find.byTooltip('Filter karyawan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mengundurkan diri'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests.last.queryParameters['status'], 'resigned');
       expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Nonaktif'))
-            .onSelected,
-        isNull,
+        find.widgetWithText(ChoiceChip, 'Mengundurkan diri'),
+        findsOneWidget,
       );
       await tester.enterText(find.byType(TextField), 'missing');
       await tester.tap(find.byTooltip('Cari'));
@@ -269,7 +277,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: const UserModel(name: 'Admin', email: 'admin@example.test'),
           tenant: const TenantModel(id: 'a', name: 'Tenant A', role: 'hr'),
           employeeListRepository: EmployeeListRepository(dio),

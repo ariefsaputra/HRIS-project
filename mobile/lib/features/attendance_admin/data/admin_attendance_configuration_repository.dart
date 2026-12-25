@@ -298,6 +298,29 @@ class AdminAttendanceConfigurationRepository {
     );
   }
 
+  Future<List<AttendanceConfigurationSchedule>> activeSchedules(
+    String tenantId,
+  ) async => (await _listAll(
+    '/attendance/schedules',
+    Options(headers: {'X-Tenant-ID': tenantId}),
+  )).map(AttendanceConfigurationSchedule.fromJson).toList(growable: false);
+
+  Future<void> assignSchedule({
+    required String tenantId,
+    required String employeeId,
+    required String scheduleId,
+    required DateTime from,
+    required DateTime? to,
+  }) => _dio.post<Object?>(
+    '/attendance/employees/${Uri.encodeComponent(employeeId)}/schedule-assignments',
+    data: {
+      'work_schedule_id': scheduleId,
+      'effective_from': from.toIso8601String().substring(0, 10),
+      'effective_to': to?.toIso8601String().substring(0, 10),
+    },
+    options: Options(headers: {'X-Tenant-ID': tenantId}),
+  );
+
   Future<AttendanceDefaultVersion> create({
     required String tenantId,
     required String workLocationId,

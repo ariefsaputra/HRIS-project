@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absensi/app/navigation/main_navigation_screen.dart';
 import 'package:absensi/app/navigation/widgets/global_bottom_navigation.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/attendance_admin/presentation/admin_attendance_configuration_screen.dart';
 import 'package:absensi/features/attendance_admin/data/admin_attendance_configuration_repository.dart';
-import 'package:absensi/features/dashboard/presentation/admin_feature_preview_screen.dart';
+import 'package:absensi/features/dashboard/presentation/admin_feature_screen.dart';
 import 'package:absensi/features/dashboard/data/admin_overtime_repository.dart';
 import 'package:absensi/features/dashboard/data/admin_settings_repository.dart';
 import 'package:absensi/features/dashboard/data/admin_payroll_repository.dart';
@@ -17,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
+
+import 'support/test_app.dart';
 
 void main() {
   const tenant = TenantModel(id: '1', name: 'Perusahaan Contoh', role: 'hr');
@@ -29,7 +30,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           adminPayrollRepository: AdminPayrollRepository(
@@ -58,8 +59,8 @@ void main() {
     final adapter = _PayrollAdapter()..status = 403;
     await tester.pumpWidget(
       MaterialApp(
-        home: AdminFeaturePreviewScreen(
-          page: AdminPreviewPage.payroll,
+        home: adminFeature(
+          page: AdminFeaturePage.payroll,
           tenant: tenant,
           appBar: AppBar(),
           bottomNavigationBar: const SizedBox.shrink(),
@@ -91,8 +92,8 @@ void main() {
       Dio()..httpClientAdapter = adapter,
     );
     Widget screen(String id) => MaterialApp(
-      home: AdminFeaturePreviewScreen(
-        page: AdminPreviewPage.payroll,
+      home: adminFeature(
+        page: AdminFeaturePage.payroll,
         tenant: TenantModel(id: id, name: id, role: 'hr'),
         appBar: AppBar(),
         bottomNavigationBar: const SizedBox.shrink(),
@@ -117,7 +118,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           adminSettingsRepository: AdminSettingsRepository(
@@ -153,8 +154,8 @@ void main() {
     final adapter = _SettingsAdapter()..status = 403;
     await tester.pumpWidget(
       MaterialApp(
-        home: AdminFeaturePreviewScreen(
-          page: AdminPreviewPage.settings,
+        home: adminFeature(
+          page: AdminFeaturePage.settings,
           tenant: tenant,
           appBar: AppBar(),
           bottomNavigationBar: const SizedBox.shrink(),
@@ -184,7 +185,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: MainNavigationScreen(
+          home: mainNavigation(
             user: user,
             tenant: tenant,
             adminAttendanceConfigurationRepository:
@@ -262,7 +263,7 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(AdminFeaturePreviewScreen), findsOneWidget);
+      expect(find.byType(AdminFeatureScreen), findsOneWidget);
 
       await tester.tap(find.text('Pengaturan Kerja'));
       await tester.pumpAndSettle();
@@ -303,30 +304,25 @@ void main() {
     );
   });
 
-  testWidgets('settings menu shows reference sections and unavailable state', (
-    tester,
-  ) async {
+  testWidgets('settings menu opens its connected sections', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: const MainNavigationScreen(user: user, tenant: tenant),
+        home: mainNavigation(user: user, tenant: tenant),
       ),
     );
     await tester.ensureVisible(find.text('Pengaturan'));
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
     final settingsScroll = find.descendant(
-      of: find.byType(AdminFeaturePreviewScreen),
+      of: find.byType(AdminFeatureScreen),
       matching: find.byType(Scrollable),
     );
     for (final title in [
       'Pengaturan Kerja',
       'Profil Perusahaan',
       'Manajemen Karyawan',
-      'Hari Libur & Cuti',
-      'Peran & Akses',
-      'Notifikasi',
-      'Pengaturan Aplikasi',
+      'Hari Libur',
     ]) {
       await tester.scrollUntilVisible(
         find.text(title),
@@ -335,14 +331,7 @@ void main() {
       );
       expect(find.text(title), findsOneWidget);
     }
-    await tester.scrollUntilVisible(
-      find.text('Peran & Akses'),
-      -150,
-      scrollable: settingsScroll,
-    );
-    await tester.tap(find.text('Peran & Akses'));
-    await tester.pump();
-    expect(find.text('Pengaturan ini belum tersedia.'), findsOneWidget);
+    expect(find.text('Pengguna HR'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Manajemen Karyawan'),
       -150,
@@ -365,8 +354,8 @@ void main() {
         theme: AppTheme.light,
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: AdminFeaturePreviewScreen(
-            page: AdminPreviewPage.settings,
+          child: adminFeature(
+            page: AdminFeaturePage.settings,
             tenant: tenant,
             appBar: AppBar(),
             bottomNavigationBar: const SizedBox.shrink(),
@@ -375,7 +364,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
-      find.text('Pengaturan Aplikasi'),
+      find.text('Hari Libur'),
       150,
       scrollable: find.byType(Scrollable),
     );
@@ -386,8 +375,8 @@ void main() {
   testWidgets('employee cannot access admin settings directly', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: AdminFeaturePreviewScreen(
-          page: AdminPreviewPage.settings,
+        home: adminFeature(
+          page: AdminFeaturePage.settings,
           tenant: const TenantModel(
             id: '1',
             name: 'Perusahaan',
@@ -436,12 +425,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('employee cannot view attendance configuration preview', (
-    tester,
-  ) async {
+  testWidgets('employee cannot view attendance configuration', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: AdminAttendanceConfigurationScreen(
+          repository: AdminAttendanceConfigurationRepository(FakeApi().dio()),
           tenant: const TenantModel(
             id: '1',
             name: 'Perusahaan',
@@ -457,6 +445,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Default perusahaan'), findsNothing);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('HR reads paginated overtime with tenant context', (
@@ -466,7 +455,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: MainNavigationScreen(
+        home: mainNavigation(
           user: user,
           tenant: tenant,
           adminOvertimeRepository: AdminOvertimeRepository(
@@ -493,8 +482,8 @@ void main() {
     final adapter = _OvertimeAdapter()..status = 403;
     await tester.pumpWidget(
       MaterialApp(
-        home: AdminFeaturePreviewScreen(
-          page: AdminPreviewPage.overtime,
+        home: adminFeature(
+          page: AdminFeaturePage.overtime,
           tenant: tenant,
           appBar: AppBar(),
           bottomNavigationBar: const SizedBox.shrink(),
@@ -526,8 +515,8 @@ void main() {
       Dio()..httpClientAdapter = adapter,
     );
     Widget screen(String id) => MaterialApp(
-      home: AdminFeaturePreviewScreen(
-        page: AdminPreviewPage.overtime,
+      home: adminFeature(
+        page: AdminFeaturePage.overtime,
         tenant: TenantModel(id: id, name: id, role: 'hr'),
         appBar: AppBar(),
         bottomNavigationBar: const SizedBox.shrink(),
@@ -545,14 +534,12 @@ void main() {
     expect(find.text('b employee 1'), findsOneWidget);
   });
 
-  for (final page in AdminPreviewPage.values) {
-    testWidgets('${page.title} supports HR navigation and unavailable state', (
-      tester,
-    ) async {
+  for (final page in AdminFeaturePage.values) {
+    testWidgets('${page.title} supports HR navigation', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const MainNavigationScreen(user: user, tenant: tenant),
+          home: mainNavigation(user: user, tenant: tenant),
         ),
       );
 
@@ -563,28 +550,28 @@ void main() {
       }
 
       await openPage();
-      expect(find.byType(AdminFeaturePreviewScreen), findsOneWidget);
-      if (page == AdminPreviewPage.settings) {
+      expect(find.byType(AdminFeatureScreen), findsOneWidget);
+      if (page == AdminFeaturePage.settings) {
         expect(find.text('Pengaturan Kerja'), findsOneWidget);
         expect(find.text('Profil Perusahaan'), findsOneWidget);
       } else {
         expect(find.text(page.heading), findsOneWidget);
         expect(find.text(tenant.name), findsOneWidget);
-        expect(
-          find.text('Tampilan ini belum terhubung ke sistem.'),
-          findsOneWidget,
-        );
+        expect(find.text('Coba lagi'), findsOneWidget);
       }
       expect(find.byType(GlobalBottomNavigation), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(AdminFeaturePreviewScreen), findsNothing);
+      expect(find.byType(AdminFeatureScreen), findsNothing);
 
       await openPage();
       await tester.tap(find.byTooltip('Notifikasi'));
       await tester.pumpAndSettle();
-      expect(find.text('Notifikasi belum terhubung'), findsOneWidget);
+      expect(
+        find.textContaining('Notifikasi tidak dapat dimuat'),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip('Notifikasi'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(AppIcons.personOutlineRounded));
@@ -601,7 +588,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(AdminFeaturePreviewScreen), findsNothing);
+      expect(find.byType(AdminFeatureScreen), findsNothing);
       expect(find.text('Cari karyawan'), findsOneWidget);
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
@@ -622,7 +609,7 @@ void main() {
           theme: AppTheme.light,
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-            child: AdminFeaturePreviewScreen(
+            child: adminFeature(
               page: page,
               tenant: tenant,
               appBar: AppBar(title: Text(page.title)),
@@ -632,31 +619,32 @@ void main() {
         ),
       );
 
-      if (page == AdminPreviewPage.settings) {
+      if (page == AdminFeaturePage.settings) {
         await tester.scrollUntilVisible(
-          find.text('Pengaturan Aplikasi'),
+          find.text('Hari Libur'),
           150,
           scrollable: find.byType(Scrollable),
         );
       } else {
-        await tester.ensureVisible(find.text('Belum terhubung').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Coba lagi'));
       }
       await tester.pump();
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('employee role does not see HR preview menus', (tester) async {
+  testWidgets('employee role does not see HR menus', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainNavigationScreen(
+      MaterialApp(
+        home: mainNavigation(
           user: user,
           tenant: TenantModel(id: '1', name: 'Perusahaan', role: 'employee'),
         ),
       ),
     );
 
-    for (final page in AdminPreviewPage.values) {
+    for (final page in AdminFeaturePage.values) {
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
@@ -665,7 +653,8 @@ void main() {
         findsNothing,
       );
     }
-    expect(find.byType(AdminFeaturePreviewScreen), findsNothing);
+    expect(find.byType(AdminFeatureScreen), findsNothing);
+    await tester.pumpAndSettle();
   });
 }
 

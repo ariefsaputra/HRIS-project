@@ -18,10 +18,11 @@ import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
 
 class EmployeeAttendanceScreen extends StatefulWidget {
-  final String? tenantId;
-  final EmployeeDashboardRepository? todayRepository;
-  final AttendanceHistoryRepository? historyRepository;
-  final AttendanceClockRepository? clockRepository;
+  final String tenantId;
+  final EmployeeDashboardRepository todayRepository;
+  final AttendanceHistoryRepository historyRepository;
+  final AttendanceClockRepository clockRepository;
+  final VoidCallback onScheduleSelected;
   final AttendanceCamera? camera;
   final DeviceLocationService? locationService;
   final VoidCallback? onAttendanceChanged;
@@ -31,10 +32,11 @@ class EmployeeAttendanceScreen extends StatefulWidget {
 
   const EmployeeAttendanceScreen({
     super.key,
-    this.tenantId,
-    this.todayRepository,
-    this.historyRepository,
-    this.clockRepository,
+    required this.tenantId,
+    required this.todayRepository,
+    required this.historyRepository,
+    required this.clockRepository,
+    required this.onScheduleSelected,
     this.camera,
     this.locationService,
     this.onAttendanceChanged,
@@ -51,8 +53,8 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   bool _busy = false;
   int _generation = 0;
   String? _message;
-  Future<EmployeeAttendanceToday>? _today;
-  Future<AttendanceClockSession>? _session;
+  late Future<EmployeeAttendanceToday> _today;
+  late Future<AttendanceClockSession> _session;
   AttendanceClockAttempt? _pendingAttempt;
   late AttendanceCamera _camera;
   late DeviceLocationService _location;
@@ -124,7 +126,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     final generation = _generation;
     setState(() => _busy = true);
     try {
-      final today = await widget.clockRepository!.recover(session);
+      final today = await widget.clockRepository.recover(session);
       if (!mounted || generation != _generation) return;
       _pendingAttempt = null;
       _session = Future.value(session.recovered);
@@ -153,14 +155,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
 
   void _reload() {
     final tenantId = widget.tenantId;
-    _today = tenantId == null ? null : widget.todayRepository?.today(tenantId);
-    final repository = widget.clockRepository;
-    _session = tenantId == null || repository == null
-        ? null
-        : _prepareSession(tenantId, repository);
+    _today = widget.todayRepository.today(tenantId);
+    _session = _prepareSession(tenantId, widget.clockRepository);
     // Kesalahan ditampilkan FutureBuilder, termasuk bila datang lebih dulu.
-    _today?.ignore();
-    _session?.ignore();
+    _today.ignore();
+    _session.ignore();
   }
 
   @override
@@ -286,7 +285,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   }
 
   Future<void> _send(AttendanceClockAttempt attempt, int generation) async {
-    final repository = widget.clockRepository!;
+    final repository = widget.clockRepository;
     try {
       await repository.send(attempt);
       if (!mounted || generation != _generation) return;
@@ -388,12 +387,10 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tenantId = widget.tenantId;
-    final historyRepository = widget.historyRepository;
-    if (_showHistory && tenantId != null && historyRepository != null) {
+    if (_showHistory) {
       return AttendanceHistoryScreen(
-        tenantId: tenantId,
-        repository: historyRepository,
+        tenantId: widget.tenantId,
+        repository: widget.historyRepository,
         onBack: () => setState(() => _showHistory = false),
       );
     }
@@ -436,22 +433,6 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const _LocationIllustration(),
-                      const SizedBox(height: 12),
-                      const _AttendanceCard(
-                        child: Row(
-                          children: [
-                            _AttendanceIcon(icon: AppIcons.nearMeOutlined),
-                            SizedBox(width: 14),
-                            Expanded(
-                              child: _CardText(
-                                title: 'Lokasi kerja',
-                                description:
-                                    'Lokasi absensi ditentukan oleh server.',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       const SizedBox(height: 24),
                       _clockControls(),
                       const SizedBox(height: 24),
@@ -459,45 +440,23 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Material(
-                              color: Colors.transparent,
-                              child: ListTile(
-                                enabled:
-                                    historyRepository != null &&
-                                    tenantId != null,
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(
-                                  AppIcons.calendarMonthOutlined,
-                                ),
-                                title: const Text('Riwayat Absensi'),
-                                trailing: const Icon(
-                                  AppIcons.chevronRightRounded,
-                                ),
-                                onTap:
-                                    historyRepository == null ||
-                                        tenantId == null
-                                    ? null
-                                    : () => setState(() => _showHistory = true),
-                              ),
+                            _MenuRow(
+                              icon: AppIcons.calendarMonthOutlined,
+                              label: 'Riwayat Absensi',
+                              onTap: () => setState(() => _showHistory = true),
                             ),
                             const Divider(height: 1, color: AppColors.border),
-                            const _UnavailableMenuRow(
+                            _MenuRow(
                               icon: AppIcons.editNoteRounded,
                               label: 'Pengajuan Koreksi Absensi',
+                              detail: 'Pilih absensi yang salah di riwayat.',
+                              onTap: () => setState(() => _showHistory = true),
                             ),
                             const Divider(height: 1, color: AppColors.border),
-                            const _UnavailableMenuRow(
+                            _MenuRow(
                               icon: AppIcons.barChartRounded,
-                              label: 'Rekap Bulanan',
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Koreksi dan rekap bulanan belum tersedia.',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                                height: 1.4,
-                              ),
+                              label: 'Jadwal dan Rekap Bulanan',
+                              onTap: widget.onScheduleSelected,
                             ),
                           ],
                         ),
@@ -538,17 +497,13 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           if (session?.pending == true && _pendingAttempt == null) {
             stateMessage ??=
                 'Hasil absensi sebelumnya belum pasti. Periksa status ke server sebelum mencoba lagi.';
-          } else if (_session != null &&
-              sessionSnapshot.hasError &&
-              _pendingAttempt == null) {
+          } else if (sessionSnapshot.hasError && _pendingAttempt == null) {
             final error = sessionSnapshot.error;
             stateMessage = error is AttendanceClockException
                 ? error.message
                 : error is DioException
                 ? attendanceTodayError(error)
                 : 'Tidak dapat memeriksa kesiapan absensi. Coba muat ulang.';
-          } else if (_session == null) {
-            stateMessage = 'Absensi masuk dan pulang belum tersedia.';
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -611,21 +566,13 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
 }
 
 class _TodayPanel extends StatelessWidget {
-  final Future<EmployeeAttendanceToday>? future;
+  final Future<EmployeeAttendanceToday> future;
   final VoidCallback onRefresh;
 
   const _TodayPanel({required this.future, required this.onRefresh});
 
   @override
   Widget build(BuildContext context) {
-    if (future == null) {
-      return const _AttendanceCard(
-        child: _CardText(
-          title: 'Jadwal belum tersedia',
-          description: 'Status absensi belum tersedia',
-        ),
-      );
-    }
     return _AttendanceCard(
       child: FutureBuilder<EmployeeAttendanceToday>(
         future: future,
@@ -744,20 +691,32 @@ class _CardText extends StatelessWidget {
   }
 }
 
-class _UnavailableMenuRow extends StatelessWidget {
+class _MenuRow extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? detail;
+  final VoidCallback onTap;
 
-  const _UnavailableMenuRow({required this.icon, required this.label});
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    this.detail,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      enabled: false,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: AppColors.textDisabled),
-      title: Text(label, style: const TextStyle(fontSize: 14)),
-      trailing: const Icon(AppIcons.chevronRightRounded),
+    final detail = this.detail;
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon),
+        title: Text(label),
+        subtitle: detail == null ? null : Text(detail),
+        trailing: const Icon(AppIcons.chevronRightRounded),
+        onTap: onTap,
+      ),
     );
   }
 }
@@ -785,25 +744,6 @@ class _AttendanceCard extends StatelessWidget {
         ],
       ),
       child: child,
-    );
-  }
-}
-
-class _AttendanceIcon extends StatelessWidget {
-  final IconData icon;
-
-  const _AttendanceIcon({required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: AppColors.successBackground,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Icon(icon, color: AppColors.primary, size: 28),
     );
   }
 }
