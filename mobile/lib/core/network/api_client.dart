@@ -7,6 +7,9 @@ import 'api_interceptors.dart';
 class ApiClient {
   late final Dio dio;
 
+  /// Dipanggil saat server menolak token sesi yang masih tersimpan.
+  void Function()? onSessionExpired;
+
   ApiClient(SecureStorage storage) {
     dio = Dio(
       BaseOptions(
@@ -22,6 +25,11 @@ class ApiClient {
       ),
     );
 
-    dio.interceptors.add(ApiInterceptors(storage));
+    dio.interceptors.add(
+      ApiInterceptors(
+        storage,
+        onSessionExpired: () => onSessionExpired?.call(),
+      ),
+    );
   }
 }

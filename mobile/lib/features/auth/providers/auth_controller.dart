@@ -17,14 +17,18 @@ class AuthController extends Notifier<AuthState> {
     _repository = ref.read(authRepositoryProvider);
     _storage = ref.read(secureStorageProvider);
 
+    final client = ref.read(apiClientProvider);
+    client.onSessionExpired = _expireSession;
+    ref.onDispose(() => client.onSessionExpired = null);
+
     return const AuthState(status: AuthStatus.initializing);
   }
 
-  Future<void> login(LoginRequest request) async {
+  Future<void> login(LoginRequest request, {bool rememberMe = true}) async {
     state = const AuthState(status: AuthStatus.loading);
 
     try {
-      final response = await _repository.login(request);
+      final response = await _repository.login(request, rememberMe: rememberMe);
 
       state = AuthState(status: AuthStatus.authenticated, user: response.user);
     } on DioException catch (e, stackTrace) {
@@ -36,7 +40,7 @@ class AuthController extends Notifier<AuthState> {
 
       state = AuthState(
         status: AuthStatus.unauthenticated,
-        errorMessage: _getErrorMessage(e),
+        errorMessage: _getLoginErrorMessage(e),
       );
     } catch (e, stackTrace) {
       debugPrint('LOGIN UNEXPECTED ERROR: $e');
@@ -90,6 +94,31 @@ class AuthController extends Notifier<AuthState> {
       state = const AuthState(status: AuthStatus.unauthenticated);
     }
   }
+
+  Future<void> _expireSession() async {
+    // Pemulihan sesi menangani token kedaluwarsa sendiri.
+    if (state.status != AuthStatus.authenticated) return;
+    state = const AuthState(
+      status: AuthStatus.unauthenticated,
+      errorMessage: 'Sesi berakhir. Silakan masuk kembali.',
+    );
+    try {
+      await _storage.clearSession();
+    } catch (error) {
+      debugPrint('CLEAR SESSION ERROR: ${error.runtimeType}');
+    }
+  }
+
+  /// Server menjawab dalam bahasa Inggris, jadi pesannya tidak ditampilkan.
+  String _getLoginErrorMessage(DioException e) =>
+      switch (e.response?.statusCode) {
+        401 => 'Email atau kata sandi salah, atau akun belum aktif.',
+        422 => 'Periksa kembali email dan kata sandi Anda.',
+        429 =>
+          'Terlalu banyak percobaan masuk. Tunggu sebentar, lalu coba lagi.',
+        null => _getErrorMessage(e),
+        _ => 'Terjadi kesalahan. Silakan coba kembali.',
+      };
 
   String _getErrorMessage(DioException e) {
     final data = e.response?.data;

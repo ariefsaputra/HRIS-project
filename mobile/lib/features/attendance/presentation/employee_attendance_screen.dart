@@ -25,6 +25,9 @@ class EmployeeAttendanceScreen extends StatefulWidget {
   final DeviceLocationService? locationService;
   final VoidCallback? onAttendanceChanged;
 
+  /// Naikkan nilainya untuk membuka riwayat dari luar layar ini.
+  final int historyRequestVersion;
+
   const EmployeeAttendanceScreen({
     super.key,
     this.tenantId,
@@ -34,6 +37,7 @@ class EmployeeAttendanceScreen extends StatefulWidget {
     this.camera,
     this.locationService,
     this.onAttendanceChanged,
+    this.historyRequestVersion = 0,
   });
 
   @override
@@ -51,13 +55,31 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
   AttendanceClockAttempt? _pendingAttempt;
   late AttendanceCamera _camera;
   late DeviceLocationService _location;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _camera = widget.camera ?? AttendanceCamera();
     _location = widget.locationService ?? DeviceLocationService();
+    _lifecycle = AppLifecycleListener(onShow: _refreshAfterReturn);
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Status bisa sudah berganti hari selama aplikasi di latar belakang.
+  /// Kamera juga memindahkan aplikasi ke latar, jadi proses absen dibiarkan.
+  void _refreshAfterReturn() {
+    if (_busy || _pendingAttempt != null) return;
+    setState(() {
+      _message = null;
+      _reload();
+    });
   }
 
   Future<AttendanceClockSession> _prepareSession(
@@ -75,6 +97,9 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     _session = tenantId == null || repository == null
         ? null
         : _prepareSession(tenantId, repository);
+    // Kesalahan ditampilkan FutureBuilder, termasuk bila datang lebih dulu.
+    _today?.ignore();
+    _session?.ignore();
   }
 
   @override
@@ -90,6 +115,9 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
       _pendingAttempt = null;
       _message = null;
       _reload();
+    }
+    if (oldWidget.historyRequestVersion != widget.historyRequestVersion) {
+      _showHistory = true;
     }
   }
 

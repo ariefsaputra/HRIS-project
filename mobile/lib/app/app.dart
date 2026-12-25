@@ -22,6 +22,7 @@ import '../features/employee/data/employee_profile_repository.dart';
 import '../features/organization/data/organization_repository.dart';
 import '../features/leave/data/admin_leave_repository.dart';
 import '../features/splash/presentation/splash_screen.dart';
+import '../features/tenant/presentation/tenant_selection_screen.dart';
 import '../features/tenant/providers/tenant_providers.dart';
 import '../features/tenant/providers/tenant_state.dart';
 import 'navigation/main_navigation_screen.dart';
@@ -35,6 +36,9 @@ class OrvantaApp extends StatelessWidget {
       title: 'ORVANTA HRIS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const AppEntryScreen(),
     );
   }
@@ -61,8 +65,32 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
     ref.read(appInitializerProvider);
   }
 
+  Future<void> _logout() async {
+    try {
+      await ref.read(authControllerProvider.notifier).logout();
+    } catch (_) {
+      // Sesi lokal sudah dibersihkan meski permintaan ke server gagal.
+    }
+  }
+
+  void _handleSessionChange(AuthState? previous, AuthState next) {
+    if (previous?.status != AuthStatus.authenticated ||
+        next.status != AuthStatus.unauthenticated) {
+      return;
+    }
+    // Halaman dan dialog milik sesi lama tidak boleh menutupi layar masuk.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final message = next.errorMessage;
+    if (message != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(authControllerProvider, _handleSessionChange);
     final initialization = ref.watch(appInitializerProvider);
 
     if (!_splashFinished || initialization.isLoading) {
@@ -71,8 +99,9 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
 
     if (initialization.hasError) {
       return _InitializationErrorScreen(
-        message: initialization.error.toString(),
+        message: 'Terjadi kesalahan saat menyiapkan aplikasi.',
         onRetry: _retryInitialization,
+        onLogout: _logout,
       );
     }
 
@@ -82,6 +111,7 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
       return _InitializationErrorScreen(
         message: authState.errorMessage ?? 'Gagal memulihkan sesi.',
         onRetry: _retryInitialization,
+        onLogout: _logout,
       );
     }
 
@@ -93,13 +123,19 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
 
     if (tenantState.status == TenantStatus.error) {
       return _InitializationErrorScreen(
-        message: tenantState.errorMessage ?? 'Gagal memuat tenant.',
+        message: tenantState.errorMessage ?? 'Gagal memuat perusahaan.',
         onRetry: _retryInitialization,
+        onLogout: _logout,
       );
     }
 
     if (tenantState.status == TenantStatus.selectionRequired) {
-      return const _TenantSelectionPlaceholder();
+      return TenantSelectionScreen(
+        tenants: tenantState.tenants,
+        onSelected: (tenant) =>
+            ref.read(tenantControllerProvider.notifier).selectTenant(tenant),
+        onLogout: _logout,
+      );
     }
 
     if (tenantState.status == TenantStatus.selected) {
@@ -107,18 +143,18 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
       final user = authState.user;
 
       if (tenant == null || user == null) {
-        return const Scaffold(
-          body: Center(
-            child: Text('Data pengguna atau tenant tidak tersedia.'),
-          ),
+        return _InitializationErrorScreen(
+          message: 'Data pengguna atau perusahaan tidak tersedia.',
+          onRetry: _retryInitialization,
+          onLogout: _logout,
         );
       }
 
       if (!tenant.canAccessAdminDashboard && !tenant.isEmployee) {
-        return const Scaffold(
-          body: Center(
-            child: Text('Role akun belum dikenali. Hubungi administrator.'),
-          ),
+        return _InitializationErrorScreen(
+          message: 'Role akun belum dikenali. Hubungi administrator.',
+          onRetry: _retryInitialization,
+          onLogout: _logout,
         );
       }
 
@@ -147,13 +183,7 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
         employeeListRepository: ref.read(employeeListRepositoryProvider),
         employeeProfileRepository: ref.read(employeeProfileRepositoryProvider),
         organizationRepository: ref.read(organizationRepositoryProvider),
-        onLogout: () async {
-          try {
-            await ref.read(authControllerProvider.notifier).logout();
-          } catch (_) {
-            // Sesi lokal sudah dibersihkan meski permintaan ke server gagal.
-          }
-        },
+        onLogout: _logout,
       );
     }
 
@@ -164,10 +194,12 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
 class _InitializationErrorScreen extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback onLogout;
 
   const _InitializationErrorScreen({
     required this.message,
     required this.onRetry,
+    required this.onLogout,
   });
 
   @override
@@ -193,22 +225,11 @@ class _InitializationErrorScreen extends StatelessWidget {
                 onPressed: onRetry,
                 child: const Text('Coba Lagi'),
               ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: onLogout, child: const Text('Keluar')),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TenantSelectionPlaceholder extends StatelessWidget {
-  const _TenantSelectionPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Text('Tenant Selection akan dibuat pada tahap berikutnya.'),
       ),
     );
   }
