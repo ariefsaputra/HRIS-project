@@ -535,6 +535,7 @@ class AttendanceEngineTest extends TestCase
         $this->actingAs($owner)->withHeader('X-Tenant-ID', $tenant->id)->getJson($report)
             ->assertOk()
             ->assertJsonPath('data.0.id', $recordId)
+            ->assertJsonPath('data.0.outside_window_reason', null)
             ->assertJsonPath('data.0.early_departure_reason', 'Sakit kepala');
         $this->actingAs($otherOwner)->withHeader('X-Tenant-ID', $otherTenant->id)->getJson($report)
             ->assertOk()->assertJsonCount(0, 'data');

@@ -76,9 +76,19 @@ class AttendanceRecord extends Model
         return $this->hasMany(AttendanceEvent::class);
     }
 
+    public function clockInEvent(): HasOne
+    {
+        return $this->hasOne(AttendanceEvent::class)->where('punch_slot', 'clock_in');
+    }
+
     public function clockOutEvent(): HasOne
     {
         return $this->hasOne(AttendanceEvent::class)->where('punch_slot', 'clock_out');
+    }
+
+    public function outsideWindowReason(): ?string
+    {
+        return $this->clockInEvent?->metadata['outside_window_reason'] ?? null;
     }
 
     public function earlyDepartureReason(): ?string

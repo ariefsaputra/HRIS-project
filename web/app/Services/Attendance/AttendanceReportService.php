@@ -21,7 +21,7 @@ class AttendanceReportService
             ->whereNotNull('clocked_in_at')
             ->whereDate('work_date', '>=', $filters['from'])
             ->whereDate('work_date', '<=', $filters['to'])
-            ->with(['employee' => fn ($query) => $query->withTrashed(), 'workLocation', 'shift', 'clockOutEvent']);
+            ->with(['employee' => fn ($query) => $query->withTrashed(), 'workLocation', 'shift', 'clockInEvent', 'clockOutEvent']);
 
         foreach (['employee_id', 'work_location_id', 'status'] as $field) {
             if (isset($filters[$field])) {

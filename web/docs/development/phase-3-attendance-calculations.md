@@ -58,7 +58,7 @@ early_departure_minutes = max(0, ceil((departure_grace_deadline - clocked_out_at
 
 The API returns minute values as non-negative integers and stores only calculated values plus the rule snapshot used. Any positive lateness/early departure after grace is rounded up to one minute. Policy must define whether grace is applied before reporting late/early; this proposal treats grace as a threshold, not credited work time.
 
-For clock eligibility, fixed shifts accept a clock-in from `scheduled_start - early_clock_in_minutes` through `scheduled_start + late_clock_in_cutoff_minutes`. The upper boundary is inclusive. A clock-in later than that is rejected; the occurrence remains scheduled until its closure instant, at which point it can become absent. Flexible shifts use the start-window rule above and the same tenant late-cutoff duration measured from `latest_start`.
+For clock eligibility, fixed shifts accept a clock-in from `scheduled_start - early_clock_in_minutes` through `scheduled_start + late_clock_in_cutoff_minutes`. The upper boundary is inclusive. A clock-in outside that range needs an `outside_window_reason` and is rejected after the closure instant; the occurrence remains scheduled until its closure instant, at which point it can become absent. Flexible shifts use the start-window rule above and the same tenant late-cutoff duration measured from `latest_start`.
 
 ## Worked minutes and breaks
 

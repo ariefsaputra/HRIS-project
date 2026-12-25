@@ -26,6 +26,7 @@ class OwnerAttendanceReportResource extends JsonResource
             'departure_status' => $this->departure_status,
             'core_hours_covered' => $this->core_hours_covered,
             'late_minutes' => $this->late_minutes,
+            'outside_window_reason' => $this->outsideWindowReason(),
             'early_departure_minutes' => $this->early_departure_minutes,
             'early_departure_reason' => $this->earlyDepartureReason(),
             'worked_minutes' => $this->worked_minutes,

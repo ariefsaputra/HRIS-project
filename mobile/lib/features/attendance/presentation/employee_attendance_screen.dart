@@ -214,6 +214,18 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           return;
         }
       }
+      String? windowReason;
+      final opens = today.clockInOpensAt;
+      final closes = today.clockInClosesAt;
+      if (action == AttendanceClockAction.clockIn &&
+          opens != null &&
+          closes != null &&
+          (DateTime.now().isBefore(opens) || DateTime.now().isAfter(closes))) {
+        windowReason = await _windowReason(opens: opens, closes: closes);
+        if (windowReason == null || !mounted || generation != _generation) {
+          return;
+        }
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -280,6 +292,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         mimeSubtype: selfie.mimeSubtype,
         outsideGeofenceReason: confirmation.outsideReason,
         earlyDepartureReason: earlyReason,
+        outsideWindowReason: windowReason,
       );
       await _send(attempt, generation);
     } on AttendanceClockException catch (error) {
@@ -346,6 +359,20 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         return;
       }
       await _send(attempt.withOutsideReason(reason), generation);
+    } on AttendanceClockInReasonException catch (error) {
+      if (!mounted || generation != _generation) return;
+      final reason = attempt.outsideWindowReason == null
+          ? await _windowReason(action: 'Kirim absensi')
+          : null;
+      if (!mounted || generation != _generation) return;
+      if (reason == null) {
+        setState(() {
+          _message = error.message;
+          _reload();
+        });
+        return;
+      }
+      await _send(attempt.withOutsideWindowReason(reason), generation);
     } on AttendanceEarlyDepartureException catch (error) {
       // Jam perangkat bisa berbeda dari server, jadi alasan diminta di sini.
       if (!mounted || generation != _generation) return;
@@ -384,6 +411,21 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     action: 'Kirim absensi',
   );
 
+  Future<String?> _windowReason({
+    DateTime? opens,
+    DateTime? closes,
+    String action = 'Lanjut',
+  }) => _askReason(
+    title: 'Di luar jam absensi masuk',
+    description: opens == null || closes == null
+        ? 'Anda tetap bisa absensi masuk dengan mengisi alasannya.'
+        : 'Absensi masuk dibuka pukul ${attendanceClockTime(opens)} sampai '
+              '${attendanceClockTime(closes)}. Anda tetap bisa absensi masuk '
+              'sekarang dengan mengisi alasannya.',
+    label: 'Alasan absensi di luar jam',
+    action: action,
+  );
+
   Future<String?> _earlyReason(
     DateTime? onTimeFrom, {
     String action = 'Lanjut',
@@ -391,17 +433,11 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     title: 'Belum jam pulang',
     description: onTimeFrom == null
         ? 'Anda tetap bisa absensi pulang dengan mengisi alasannya.'
-        : 'Jam pulang Anda mulai ${_clockTime(onTimeFrom)}. Anda tetap bisa '
+        : 'Jam pulang Anda mulai ${attendanceClockTime(onTimeFrom)}. Anda tetap bisa '
               'absensi pulang sekarang dengan mengisi alasannya.',
     label: 'Alasan pulang lebih awal',
     action: action,
   );
-
-  static String _clockTime(DateTime time) {
-    final local = time.toLocal();
-    String twoDigits(int number) => number.toString().padLeft(2, '0');
-    return '${twoDigits(local.hour)}.${twoDigits(local.minute)}';
-  }
 
   Future<String?> _askReason({
     required String title,
