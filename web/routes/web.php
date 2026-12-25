@@ -42,6 +42,7 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
     ->group(function (): void {
         Route::post('/', [PortalEmployeeController::class, 'store'])->name('portal.employees.store');
         Route::get('/{employee}/profil', [PortalController::class, 'employeeProfile'])->whereUuid('employee')->name('portal.employees.profile');
+        Route::get('/{employee}/foto', [PortalEmployeeFileController::class, 'showPhoto'])->whereUuid('employee')->name('portal.employees.photo');
         Route::middleware(EnsureTenantOwner::class)->group(function (): void {
             Route::middleware('throttle:hr-core-files')->group(function (): void {
                 Route::get('/impor/template', [PortalEmployeeImportController::class, 'template'])->name('portal.employees.import.template');
@@ -62,6 +63,8 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
                 Route::put('/{employee}/dokumen/{document}/bagikan', [PortalEmployeeFileController::class, 'shareDocument'])->name('portal.employees.documents.share');
                 Route::delete('/{employee}/dokumen/{document}', [PortalEmployeeFileController::class, 'archiveDocument'])->name('portal.employees.documents.archive');
                 Route::get('/{employee}/dokumen/{document}/unduh', [PortalEmployeeFileController::class, 'downloadDocument'])->name('portal.employees.documents.download');
+                Route::post('/{employee}/foto', [PortalEmployeeFileController::class, 'storePhoto'])->middleware('throttle:hr-core-files')->name('portal.employees.photo.store');
+                Route::delete('/{employee}/foto', [PortalEmployeeFileController::class, 'deletePhoto'])->name('portal.employees.photo.destroy');
             });
             Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
                 Route::post('/{employee}/undangan', [PortalEmployeeInvitationController::class, 'store'])->name('portal.employees.invitations.store');

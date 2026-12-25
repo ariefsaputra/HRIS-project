@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { EnvelopeSimpleIcon } from '@phosphor-icons/react/EnvelopeSimple';
 import { useState } from 'react';
 import { panelClass } from '../../PortalLayout';
-import { StatusBadge } from '../../PortalPreview';
+import { SectionHeading, StatusBadge } from '../../PortalPreview';
 
 export type EmployeeAccountProps = {
     account: {
@@ -19,7 +19,7 @@ export type EmployeeAccountProps = {
     email: string | null;
 };
 
-const statuses: Record<EmployeeAccountProps['account']['status'], { label: string; tone: 'green' | 'amber' | 'red' | 'neutral' }> = {
+export const accountStatuses: Record<EmployeeAccountProps['account']['status'], { label: string; tone: 'green' | 'amber' | 'red' | 'neutral' }> = {
     active: { label: 'Akun aktif', tone: 'green' },
     suspended: { label: 'Akses dinonaktifkan', tone: 'red' },
     invited: { label: 'Menunggu aktivasi', tone: 'amber' },
@@ -66,13 +66,10 @@ export default function EmployeeAccount({ account, email }: EmployeeAccountProps
         send('post', url, 'Akses karyawan dinonaktifkan.', { reason });
     }
 
-    const status = statuses[account.status];
+    const status = accountStatuses[account.status];
 
     return <section className={`${panelClass} mt-5`} aria-labelledby="account-title">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3"><span className="rounded-xl bg-[#edf6ee] p-2 text-[#28744d]"><EnvelopeSimpleIcon size={20} /></span><div><h2 id="account-title" className="font-heading text-base font-bold">Akun Aplikasi</h2><p className="mt-1 text-xs leading-5 text-[#8a9990]">Karyawan memakai akun ini untuk masuk ke aplikasi mobile.</p></div></div>
-            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-        </div>
+        <SectionHeading id="account-title" icon={EnvelopeSimpleIcon} title="Akun Aplikasi" description="Karyawan memakai akun ini untuk masuk ke aplikasi mobile."><StatusBadge tone={status.tone}>{status.label}</StatusBadge></SectionHeading>
         {account.delivery && <p className={`mt-4 text-xs leading-5 ${account.delivery === 'failed' ? 'text-[#a64942]' : 'text-[#52665a]'}`}>{deliveries[account.delivery]}{account.expires_at && ` Undangan berlaku sampai ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(account.expires_at))}.`}</p>}
         {account.invite_url && <p className="mt-4 text-xs leading-5 text-[#52665a]">Undangan akan dikirim ke <strong className="break-all">{email}</strong> dan berlaku 72 jam.</p>}
         {account.status === 'suspended' && <p className="mt-4 text-xs leading-5 text-[#52665a]">Karyawan tidak bisa membuka data perusahaan ini. Data dan riwayatnya tetap tersimpan.</p>}

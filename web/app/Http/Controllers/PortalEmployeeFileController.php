@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\TranslatesServiceErrors;
 use App\Http\Requests\Api\V1\EmployeeDocumentRequest;
+use App\Http\Requests\Api\V1\EmployeePhotoRequest;
 use App\Http\Requests\Api\V1\EmploymentContractRequest;
 use App\Http\Requests\Api\V1\ShareEmployeeDocumentRequest;
 use App\Services\HrCore\EmployeeDocumentService;
+use App\Services\HrCore\EmployeeService;
 use App\Services\HrCore\EmploymentContractService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalEmployeeFileController extends Controller
@@ -19,6 +22,7 @@ class PortalEmployeeFileController extends Controller
     public function __construct(
         private readonly EmploymentContractService $contracts,
         private readonly EmployeeDocumentService $documents,
+        private readonly EmployeeService $employees,
     ) {}
 
     public function storeContract(EmploymentContractRequest $request, string $tenant, string $employee): RedirectResponse
@@ -59,6 +63,30 @@ class PortalEmployeeFileController extends Controller
     public function downloadDocument(string $tenant, string $employee, string $document): StreamedResponse
     {
         return $this->documents->download($employee, $document);
+    }
+
+    public function showPhoto(string $tenant, string $employee): StreamedResponse
+    {
+        $path = $this->employees->photoPath($employee);
+
+        return Storage::disk('hr-private')->response($path, 'foto-karyawan', [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function storePhoto(EmployeePhotoRequest $request, string $tenant, string $employee): RedirectResponse
+    {
+        $this->employees->storePhoto($employee, $request->file('file'));
+
+        return back();
+    }
+
+    public function deletePhoto(string $tenant, string $employee): RedirectResponse
+    {
+        $this->employees->deletePhoto($employee);
+
+        return back();
     }
 
     private function actorId(Request $request): string

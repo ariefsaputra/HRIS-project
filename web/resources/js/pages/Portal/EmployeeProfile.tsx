@@ -1,15 +1,24 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { AirplaneTiltIcon } from '@phosphor-icons/react/AirplaneTilt';
 import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft';
+import { DeviceMobileIcon } from '@phosphor-icons/react/DeviceMobile';
+import { FilesIcon } from '@phosphor-icons/react/Files';
+import { IdentificationCardIcon } from '@phosphor-icons/react/IdentificationCard';
 import { MapPinIcon } from '@phosphor-icons/react/MapPin';
-import { useState, type FormEvent } from 'react';
+import { SignatureIcon } from '@phosphor-icons/react/Signature';
+import { WalletIcon } from '@phosphor-icons/react/Wallet';
+import { formatDate } from '../../PortalApprovals';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
-import { PageHeading, StatusBadge } from '../../PortalPreview';
+import { StatusBadge } from '../../PortalPreview';
+import { TabList, TabPanel, useHashTab, type PortalTab } from '../../PortalTabs';
+import EmployeeAccount, { accountStatuses, type EmployeeAccountProps } from './EmployeeAccount';
+import EmployeeFiles, { contractTypes, type EmployeeFilesProps } from './EmployeeFiles';
 import EmployeeLeave, { type EmployeeLeaveProps } from './EmployeeLeave';
-import EmployeeFiles, { type EmployeeFilesProps } from './EmployeeFiles';
+import EmployeeLocations, { type EmployeeLocationsProps } from './EmployeeLocations';
 import EmployeePayroll, { type EmployeePayrollProps } from './EmployeePayroll';
-import EmployeeAccount, { type EmployeeAccountProps } from './EmployeeAccount';
+import EmployeePhoto, { type EmployeePhotoProps } from './EmployeePhoto';
 
-type Props = PortalPageProps & {
+type Props = PortalPageProps & EmployeeLocationsProps & {
     companyName: string;
     backUrl: string;
     employee: {
@@ -23,15 +32,11 @@ type Props = PortalPageProps & {
         position: string | null;
         primary_location: string | null;
     };
+    photo: EmployeePhotoProps['photo'];
     account: EmployeeAccountProps['account'];
     leave: EmployeeLeaveProps['leave'];
     payroll: EmployeePayrollProps['payroll'] | null;
     files: EmployeeFilesProps['files'];
-    assignments: { id: string; location: string | null; effective_from: string; effective_to: string | null; archived: boolean; archive_url: string | null }[];
-    locations: { id: string; name: string; timezone: string }[];
-    canAssign: boolean;
-    isLocalEnvironment: boolean;
-    assignUrl: string | null;
 };
 
 const statuses: Record<string, string> = {
@@ -42,89 +47,67 @@ const statuses: Record<string, string> = {
     terminated: 'Diberhentikan',
 };
 
-const inputClass = 'mt-1.5 w-full rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm text-[#34473b] outline-none focus:border-[#6b9b7c] focus:ring-4 focus:ring-[#edf5ec]';
+function DetailGroup({ title, items }: { title: string; items: [string, string | null][] }) {
+    return <section className={panelClass}>
+        <h2 className="font-heading text-base font-bold">{title}</h2>
+        <dl className="mt-3 divide-y divide-[#f0f3ef] text-xs">{items.map(([label, value]) => <div key={label} className="flex justify-between gap-6 py-3"><dt className="shrink-0 text-[#7d8d83]">{label}</dt><dd className="min-w-0 text-right font-semibold break-words text-[#34473b]">{value || '—'}</dd></div>)}</dl>
+    </section>;
+}
 
 export default function EmployeeProfile(props: Props) {
-    const { employee, assignments, locations, canAssign, assignUrl } = props;
-    const form = useForm({ work_location_id: '', effective_from: '', effective_to: '' });
-    const [message, setMessage] = useState('');
-    const [actionError, setActionError] = useState('');
-    const [busy, setBusy] = useState(false);
+    const { employee, account, files, leave, payroll } = props;
+    const accountStatus = accountStatuses[account.status];
+    const activeContract = files.contracts.find((contract) => contract.status === 'active');
+    const year = new Date().getFullYear();
+    const balances = leave.balances.filter((balance) => balance.year === year);
+    const sharedDocuments = files.documents.filter((document) => document.shared_with_employee).length;
 
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (!assignUrl) return;
-        setMessage('');
-        setActionError('');
-        form.post(assignUrl, {
-            preserveScroll: true,
-            onSuccess: () => { form.reset(); setMessage('Lokasi tambahan berhasil dicatat.'); },
-        });
-    }
+    const tabs: PortalTab[] = [
+        { id: 'ringkasan', label: 'Ringkasan', icon: IdentificationCardIcon },
+        { id: 'akun', label: 'Akun', icon: DeviceMobileIcon, attention: account.delivery === 'failed' ? 'Email undangan gagal dikirim' : account.status === 'expired' ? 'Undangan kedaluwarsa' : null },
+        { id: 'berkas', label: 'Kontrak & Dokumen', icon: FilesIcon, count: files.contracts.length + files.documents.length },
+        ...(payroll ? [{ id: 'gaji', label: 'Gaji & Pajak', icon: WalletIcon, attention: payroll.salaries.length === 0 ? 'Gaji pokok belum dicatat' : null }] : []),
+        { id: 'cuti', label: 'Cuti', icon: AirplaneTiltIcon },
+        { id: 'lokasi', label: 'Lokasi', icon: MapPinIcon, count: props.assignments.filter((item) => !item.archived).length },
+    ];
+    const [active, setActive] = useHashTab(tabs);
 
-    function archive(url: string) {
-        if (!window.confirm('Arsipkan penugasan lokasi tambahan ini? Riwayat penugasan tetap tersimpan.')) return;
-        setMessage('');
-        setActionError('');
-        router.delete(url, {
-            preserveScroll: true,
-            onStart: () => setBusy(true),
-            onFinish: () => setBusy(false),
-            onSuccess: () => setMessage('Penugasan lokasi berhasil diarsipkan.'),
-            onError: (errors) => setActionError(Object.values(errors).join(' ')),
-        });
-    }
-
-    const details = [
-        ['Nomor karyawan', employee.employee_number],
-        ['Email', employee.email],
-        ['Telepon', employee.phone],
-        ['Tanggal bergabung', employee.join_date],
-        ['Departemen', employee.department],
-        ['Jabatan', employee.position],
-        ['Lokasi kerja utama', employee.primary_location],
+    const shortcuts = [
+        { tab: 'akun', icon: DeviceMobileIcon, label: 'Akun aplikasi', value: accountStatus.label, detail: 'Untuk masuk ke aplikasi mobile' },
+        { tab: 'berkas', icon: SignatureIcon, label: 'Kontrak aktif', value: activeContract ? contractTypes[activeContract.contract_type] ?? activeContract.contract_type : 'Belum ada', detail: activeContract ? activeContract.end_date ? `Sampai ${formatDate(activeContract.end_date)}` : 'Tanpa batas waktu' : 'Tidak ada kontrak berstatus aktif' },
+        { tab: 'berkas', icon: FilesIcon, label: 'Dokumen', value: `${files.documents.length} berkas`, detail: `${sharedDocuments} dibagikan ke karyawan` },
+        { tab: 'cuti', icon: AirplaneTiltIcon, label: `Sisa cuti ${year}`, value: balances.length > 0 ? `${balances[0].available_days} hari` : 'Belum ada', detail: balances.length > 0 ? `${balances[0].type ?? 'Cuti'}${balances.length > 1 ? ` · ${balances.length - 1} jenis lain` : ''}` : 'Saldo belum diisi' },
     ];
 
     return <PortalLayout {...props} active="employees" title="Profil Karyawan">
         <Link href={props.backUrl} className="inline-flex items-center gap-2 text-xs font-semibold text-[#28744d]"><ArrowLeftIcon size={16} /> Kembali ke karyawan</Link>
-        <div className="mt-5"><PageHeading eyebrow={props.companyName} title="Profil Karyawan" description="Data, akun, kontrak, dokumen, gaji, dan cuti karyawan." /></div>
-        <section className={`${panelClass} mt-6`} aria-labelledby="employee-name">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><p className="text-xs font-semibold text-[#91a095]">KARYAWAN</p><h2 id="employee-name" className="mt-1 font-heading text-xl font-bold">{employee.name}</h2><p className="mt-1 text-xs text-[#8a9990]">{employee.employee_number}</p></div>
-                <StatusBadge tone={employee.status === 'active' ? 'green' : 'neutral'}>{statuses[employee.status] ?? employee.status}</StatusBadge>
-            </div>
-            <dl className="mt-6 grid gap-5 border-t border-[#edf1ed] pt-5 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                {details.map(([label, value]) => <div key={label}><dt className="text-[#91a095]">{label}</dt><dd className="mt-1 break-words font-semibold text-[#52665a]">{value || '—'}</dd></div>)}
-            </dl>
-        </section>
-        <EmployeeAccount account={props.account} email={employee.email} />
-        <EmployeeFiles files={props.files} />
-        {props.payroll && <EmployeePayroll payroll={props.payroll} />}
-        <EmployeeLeave leave={props.leave} />
-        <div role="note" className="mt-5 rounded-xl border border-[#eadfbb] bg-[#fffbef] px-4 py-3 text-xs leading-5 text-[#856d35]"><strong>Pencatatan percobaan.</strong> Lokasi tambahan yang dicatat belum dapat digunakan untuk absensi dan tidak mengubah lokasi utama. Penugasan saat ini atau mendatang juga membatasi perubahan geofence dan zona waktu lokasi.</div>
-        {!props.isLocalEnvironment && <p role="note" className="mt-3 text-xs text-[#856d35]">Penugasan lokasi tambahan hanya tersedia di lingkungan lokal dan pengujian, bukan produksi.</p>}
-        {message && <p role="status" className="mt-4 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{message}</p>}
-        {actionError && <p role="alert" className="mt-4 rounded-xl bg-[#fceceb] px-4 py-3 text-xs text-[#a64942]">{actionError}</p>}
-        <section className={`${panelClass} mt-5`} aria-labelledby="locations-title">
-            <div className="flex items-start gap-3"><span className="rounded-xl bg-[#edf6ee] p-2 text-[#28744d]"><MapPinIcon size={20} /></span><div><h2 id="locations-title" className="font-heading text-base font-bold">Lokasi Tambahan</h2><p className="mt-1 text-xs leading-5 text-[#8a9990]">Riwayat lokasi tambahan dan masa berlakunya.</p></div></div>
-            {canAssign && locations.length > 0 && <form onSubmit={submit} className="mt-5 border-t border-[#edf1ed] pt-5">
-                <div className="grid gap-4 md:grid-cols-3">
-                    <label className="text-xs font-semibold text-[#52665a]">Lokasi kerja *<select required value={form.data.work_location_id} onChange={(event) => form.setData('work_location_id', event.target.value)} aria-invalid={Boolean(form.errors.work_location_id)} className={inputClass}><option value="">Pilih lokasi</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name} ({location.timezone})</option>)}</select>{form.errors.work_location_id && <span role="alert" className="mt-1 block text-red-700">{form.errors.work_location_id}</span>}</label>
-                    <label className="text-xs font-semibold text-[#52665a]">Mulai berlaku *<input type="date" required value={form.data.effective_from} onChange={(event) => form.setData('effective_from', event.target.value)} aria-invalid={Boolean(form.errors.effective_from)} className={inputClass} />{form.errors.effective_from && <span role="alert" className="mt-1 block text-red-700">{form.errors.effective_from}</span>}</label>
-                    <label className="text-xs font-semibold text-[#52665a]">Berakhir pada <span className="font-normal">(opsional)</span><input type="date" value={form.data.effective_to} onChange={(event) => form.setData('effective_to', event.target.value)} aria-invalid={Boolean(form.errors.effective_to)} className={inputClass} />{form.errors.effective_to && <span role="alert" className="mt-1 block text-red-700">{form.errors.effective_to}</span>}</label>
+        <div className={`${panelClass} mt-5 overflow-hidden !p-0`}>
+            <div className="flex flex-col items-center gap-5 bg-gradient-to-br from-[#eef7f0] via-[#fafcf8] to-[#fbf6e8] px-5 py-7 text-center sm:flex-row sm:items-center sm:gap-7 sm:px-7 sm:text-left">
+                <EmployeePhoto photo={props.photo} name={employee.name} />
+                <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold tracking-[0.12em] text-[#5c8a6c] uppercase">{props.companyName}</p>
+                    <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.045em] break-words text-[#142b20] sm:text-[30px]">{employee.name}</h1>
+                    <p className="mt-1.5 text-sm text-[#5f7267]">{[employee.position, employee.department].filter(Boolean).join(' · ') || 'Jabatan belum ditentukan'}</p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start"><StatusBadge tone={employee.status === 'active' ? 'green' : 'neutral'}>{statuses[employee.status] ?? employee.status}</StatusBadge><span className="rounded-full border border-[#e3e8e0] bg-white/70 px-2.5 py-1 text-[10px] font-semibold text-[#5f7267]">{employee.employee_number}</span></div>
                 </div>
-                <p className="mt-3 text-xs leading-5 text-[#8a9990]">Tanggal mulai tidak boleh lewat menurut zona waktu lokasi. Kosongkan tanggal akhir jika belum ditentukan.</p>
-                {Object.entries(form.errors).filter(([key]) => !['work_location_id', 'effective_from', 'effective_to'].includes(key)).map(([key, error]) => <p role="alert" key={key} className="mt-2 text-xs text-red-700">{error}</p>)}
-                <button type="submit" disabled={form.processing || busy} className="mt-4 rounded-xl bg-[#174e40] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#103d32] disabled:opacity-60">{form.processing ? 'Menyimpan...' : 'Catat lokasi tambahan'}</button>
-            </form>}
-            {canAssign && locations.length === 0 && <p className="mt-5 text-xs leading-5 text-[#8a9990]">Belum ada lokasi aktif dengan geofence dan zona waktu absensi yang valid. Konfigurasikan lokasi terlebih dahulu.</p>}
-            {!canAssign && props.isLocalEnvironment && <p className="mt-5 text-xs text-[#8a9990]">{employee.status !== 'active' ? 'Hanya karyawan aktif yang dapat menerima penugasan baru.' : 'Hanya owner yang dapat mencatat lokasi tambahan.'}</p>}
-            <div className="mt-5 overflow-x-auto border-t border-[#edf1ed]">
-                <table className="w-full min-w-[560px] text-left text-xs"><thead className="text-[10px] tracking-wider text-[#91a095] uppercase"><tr><th scope="col" className="py-3 pr-4">Lokasi</th><th scope="col" className="py-3 pr-4">Mulai</th><th scope="col" className="py-3 pr-4">Berakhir</th><th scope="col" className="py-3 pr-4">Riwayat</th><th scope="col" className="py-3">Tindakan</th></tr></thead><tbody className="divide-y divide-[#f0f3ef]">
-                    {assignments.map((item) => <tr key={item.id}><td className="py-4 pr-4 font-semibold text-[#52665a]">{item.location ?? 'Lokasi tidak tersedia'}</td><td className="py-4 pr-4 text-[#74847a]">{item.effective_from}</td><td className="py-4 pr-4 text-[#74847a]">{item.effective_to ?? 'Tanpa batas'}</td><td className="py-4 pr-4 text-[#74847a]">{item.archived ? 'Diarsipkan' : 'Tercatat'}</td><td className="py-4">{item.archive_url && <button type="button" disabled={busy || form.processing} onClick={() => archive(item.archive_url!)} className="font-semibold text-[#ae514b] disabled:opacity-40">Arsipkan</button>}</td></tr>)}
-                </tbody></table>
-                {assignments.length === 0 && <p className="py-8 text-center text-xs text-[#8a9990]">Belum ada lokasi tambahan yang dicatat.</p>}
             </div>
-        </section>
+            <div className="border-t border-[#edf1ed]"><TabList tabs={tabs} active={active} onChange={setActive} label="Bagian profil karyawan" /></div>
+        </div>
+
+        <TabPanel id="ringkasan" active={active}>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{shortcuts.map(({ tab, icon: Icon, label, value, detail }) => <button key={label} type="button" onClick={() => setActive(tab)} className="flex items-start gap-3.5 rounded-2xl border border-[#e5ebe5] bg-white p-4 text-left shadow-[0_2px_8px_rgba(27,52,40,0.025)] transition hover:border-[#bcd5c3] hover:shadow-[0_6px_18px_rgba(27,52,40,0.07)] focus-visible:outline-2 focus-visible:outline-[#176748]">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#08734b]"><Icon size={22} /></span>
+                <span className="min-w-0"><span className="block text-xs text-[#6b7d72]">{label}</span><span className="mt-1 block font-heading text-base leading-tight font-bold tracking-[-0.03em] text-[#172d21]">{value}</span><span className="mt-1.5 block text-[11px] leading-4 text-[#7d8d83]">{detail}</span></span>
+            </button>)}</div>
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+                <DetailGroup title="Kontak" items={[['Email', employee.email], ['Telepon', employee.phone]]} />
+                <DetailGroup title="Kepegawaian" items={[['Tanggal bergabung', employee.join_date && formatDate(employee.join_date)], ['Departemen', employee.department], ['Jabatan', employee.position], ['Lokasi kerja utama', employee.primary_location]]} />
+            </div>
+        </TabPanel>
+        <TabPanel id="akun" active={active}><EmployeeAccount account={account} email={employee.email} /></TabPanel>
+        <TabPanel id="berkas" active={active}><EmployeeFiles files={files} /></TabPanel>
+        {payroll && <TabPanel id="gaji" active={active}><EmployeePayroll payroll={payroll} /></TabPanel>}
+        <TabPanel id="cuti" active={active}><EmployeeLeave leave={leave} /></TabPanel>
+        <TabPanel id="lokasi" active={active}><EmployeeLocations assignments={props.assignments} locations={props.locations} canAssign={props.canAssign} isLocalEnvironment={props.isLocalEnvironment} assignUrl={props.assignUrl} employeeStatus={employee.status} /></TabPanel>
     </PortalLayout>;
 }

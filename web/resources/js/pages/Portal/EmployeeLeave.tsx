@@ -1,6 +1,8 @@
 import { useForm } from '@inertiajs/react';
+import { AirplaneTiltIcon } from '@phosphor-icons/react/AirplaneTilt';
 import { useState, type FormEvent } from 'react';
 import { panelClass } from '../../PortalLayout';
+import { SectionHeading } from '../../PortalPreview';
 
 export type EmployeeLeaveProps = {
     leave: {
@@ -28,8 +30,8 @@ export default function EmployeeLeave({ leave }: EmployeeLeaveProps) {
         });
     }
 
-    return <section className={`${panelClass} mt-4`} aria-labelledby="leave-title">
-        <h2 id="leave-title" className="font-heading text-base font-bold">Saldo Cuti</h2>
+    return <section className={`${panelClass} mt-5`} aria-labelledby="leave-title">
+        <SectionHeading id="leave-title" icon={AirplaneTiltIcon} title="Saldo Cuti" description="Jatah, pemakaian, dan sisa cuti per tahun." />
         {message && <p role="status" className="mt-4 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{message}</p>}
         {errors && <p role="alert" className="mt-4 rounded-xl bg-[#fceceb] px-4 py-3 text-xs text-[#a64942]">{errors}</p>}
         {leave.balances.length === 0 ? <p className="mt-3 text-xs text-[#8a9990]">Belum ada saldo cuti.</p> : <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead className="text-[10px] font-semibold tracking-wider text-[#91a095] uppercase"><tr>{['Tahun', 'Jenis', 'Jatah', 'Terpakai', 'Diajukan', 'Sisa'].map((heading) => <th key={heading} scope="col" className="py-2 pr-4">{heading}</th>)}</tr></thead><tbody className="divide-y divide-[#f0f3ef] text-[#74847a]">{leave.balances.map((balance) => <tr key={balance.id}>

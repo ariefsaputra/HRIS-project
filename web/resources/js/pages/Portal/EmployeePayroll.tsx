@@ -1,8 +1,10 @@
 import { useForm } from '@inertiajs/react';
+import { WalletIcon } from '@phosphor-icons/react/Wallet';
 import type { FormEvent } from 'react';
 import { formatDate } from '../../PortalApprovals';
 import { Errors, inputClass, labelClass, primaryClass, rupiah } from '../../PortalForm';
 import { panelClass } from '../../PortalLayout';
+import { SectionHeading } from '../../PortalPreview';
 
 type PayrollProfile = { ptkp_status: string; bpjs_employment: boolean; bpjs_pension: boolean; bpjs_health: boolean };
 
@@ -30,10 +32,9 @@ export default function EmployeePayroll({ payroll }: EmployeePayrollProps) {
         profile.put(payroll.profile_url, { preserveScroll: true, onSuccess: () => profile.setDefaults() });
     }
 
-    return <section className={`${panelClass} mt-4`} aria-labelledby="payroll-title">
-        <h2 id="payroll-title" className="font-heading text-base font-bold">Gaji, Pajak, dan BPJS</h2>
-        <p className="mt-1 text-xs text-[#8a9990]">Hanya owner yang dapat melihat bagian ini.</p>
-        <div className="mt-4 grid gap-6 lg:grid-cols-2">
+    return <section className={`${panelClass} mt-5`} aria-labelledby="payroll-title">
+        <SectionHeading id="payroll-title" icon={WalletIcon} title="Gaji, Pajak, dan BPJS" description="Hanya owner yang dapat melihat bagian ini." />
+        <div className="mt-5 grid gap-6 lg:grid-cols-2">
             <div><h3 className={labelClass}>Gaji pokok per bulan</h3>
                 <ul className="mt-2 divide-y divide-[#f0f3ef] text-xs">{payroll.salaries.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2.5"><span className="text-[#74847a]">Mulai {formatDate(item.effective_date)}</span><strong className="text-[#34473b]">{rupiah(item.monthly_amount)}</strong></li>)}{payroll.salaries.length === 0 && <li className="py-2.5 text-[#8a9990]">Belum ada gaji pokok. Slip belum bisa dihitung.</li>}</ul>
                 <form onSubmit={saveSalary} className="mt-3 flex flex-wrap items-end gap-3">

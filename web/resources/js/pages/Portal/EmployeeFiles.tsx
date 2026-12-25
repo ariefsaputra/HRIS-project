@@ -1,9 +1,11 @@
 import { router, useForm } from '@inertiajs/react';
+import { FilesIcon } from '@phosphor-icons/react/Files';
+import { SignatureIcon } from '@phosphor-icons/react/Signature';
 import { useRef, useState, type FormEvent } from 'react';
 import { formatDate } from '../../PortalApprovals';
 import { Errors, inputClass, labelClass, primaryClass, quietClass } from '../../PortalForm';
 import { panelClass } from '../../PortalLayout';
-import { StatusBadge } from '../../PortalPreview';
+import { SectionHeading, StatusBadge } from '../../PortalPreview';
 
 type Contract = { id: string; contract_number: string; contract_type: string; status: string; notes: string | null; start_date: string; end_date: string | null; update_url: string | null };
 
@@ -16,7 +18,7 @@ export type EmployeeFilesProps = {
     };
 };
 
-const contractTypes: Record<string, string> = { permanent: 'Tetap', fixed_term: 'Kontrak waktu tertentu', probation: 'Masa percobaan', internship: 'Magang', freelance: 'Lepas' };
+export const contractTypes: Record<string, string> = { permanent: 'Tetap', fixed_term: 'Kontrak waktu tertentu', probation: 'Masa percobaan', internship: 'Magang', freelance: 'Lepas' };
 const contractStatuses: Record<string, string> = { active: 'Aktif', completed: 'Selesai', terminated: 'Dihentikan' };
 const documentTypes: Record<string, string> = { employment_contract: 'Kontrak kerja', identity: 'Identitas', certificate: 'Sertifikat', supporting: 'Pendukung', other: 'Lainnya' };
 
@@ -62,8 +64,8 @@ export default function EmployeeFiles({ files }: EmployeeFilesProps) {
     }
 
     return <>
-        <section className={`${panelClass} mt-4`} aria-labelledby="contracts-title">
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="contracts-title" className="font-heading text-base font-bold">Kontrak Kerja</h2>{files.contract_url && editing !== 'new' && <button type="button" onClick={() => setEditing('new')} className={quietClass}>Tambah kontrak</button>}</div>
+        <section className={`${panelClass} mt-5`} aria-labelledby="contracts-title">
+            <SectionHeading id="contracts-title" icon={SignatureIcon} title="Kontrak Kerja" description="Riwayat kontrak beserta masa berlakunya.">{files.contract_url && editing !== 'new' && <button type="button" onClick={() => setEditing('new')} className={quietClass}>Tambah kontrak</button>}</SectionHeading>
             {editing === 'new' && files.contract_url && <ContractForm contract={null} url={files.contract_url} onDone={() => setEditing(null)} />}
             <ul className="mt-3 divide-y divide-[#f0f3ef]">{files.contracts.map((contract) => <li key={contract.id} className="py-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-[#385a49]">{contract.contract_number} <span className="font-normal text-[#8a9990]">· {contractTypes[contract.contract_type] ?? contract.contract_type}</span></p><p className="mt-1 text-[#8a9990]">{formatDate(contract.start_date)} – {contract.end_date ? formatDate(contract.end_date) : 'tanpa batas waktu'}{contract.notes && ` · ${contract.notes}`}</p></div>
@@ -72,9 +74,8 @@ export default function EmployeeFiles({ files }: EmployeeFilesProps) {
             </li>)}{files.contracts.length === 0 && <li className="py-3 text-xs text-[#8a9990]">Belum ada kontrak.</li>}</ul>
         </section>
 
-        <section className={`${panelClass} mt-4`} aria-labelledby="documents-title">
-            <h2 id="documents-title" className="font-heading text-base font-bold">Dokumen</h2>
-            <p className="mt-1 text-xs text-[#8a9990]">Karyawan hanya melihat dokumen yang dibagikan.</p>
+        <section className={`${panelClass} mt-5`} aria-labelledby="documents-title">
+            <SectionHeading id="documents-title" icon={FilesIcon} title="Dokumen" description="Karyawan hanya melihat dokumen yang dibagikan." />
             <ul className="mt-3 divide-y divide-[#f0f3ef]">{files.documents.map((document) => <li key={document.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
                 <div className="min-w-0"><p className="font-semibold text-[#385a49]">{document.title}</p><p className="mt-1 break-all text-[#8a9990]">{documentTypes[document.document_type] ?? document.document_type} · {document.original_filename} · {Math.max(1, Math.round(document.size_bytes / 1024)).toLocaleString('id-ID')} KB</p></div>
                 <div className="flex flex-wrap items-center gap-4"><StatusBadge tone={document.shared_with_employee ? 'green' : 'neutral'}>{document.shared_with_employee ? 'Dibagikan' : 'Internal'}</StatusBadge>
