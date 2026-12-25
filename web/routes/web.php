@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\EmailVerificationController;
+use App\Http\Controllers\EmployeeActivationController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalWorkLocationController;
@@ -68,6 +69,20 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner
 Route::post('/portal/logout', [PortalController::class, 'logout'])
     ->middleware('auth')
     ->name('portal.logout');
+
+Route::prefix('/employee-invitations/{invitation}')
+    ->whereUuid('invitation')
+    ->group(function (): void {
+        Route::get('/', [EmployeeActivationController::class, 'show'])
+            ->middleware('throttle:30,1')
+            ->name('employee-activation.show');
+        Route::post('/register', [EmployeeActivationController::class, 'register'])
+            ->middleware('throttle:employee-invitation-register')
+            ->name('employee-activation.register');
+        Route::post('/activate', [EmployeeActivationController::class, 'activate'])
+            ->middleware('throttle:portal-login')
+            ->name('employee-activation.activate');
+    });
 
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'show'])
     ->middleware(['signed', 'throttle:email-verification-link'])
