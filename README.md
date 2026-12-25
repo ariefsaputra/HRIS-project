@@ -134,11 +134,19 @@ flutter pub get
 flutter run
 ```
 
-API origin default berada di `mobile/lib/core/config/api_config.dart` dan
-mengarah ke `http://127.0.0.1:8080/api/v1`. Android Emulator biasanya perlu
-mengakses host development melalui `http://10.0.2.2:8080/api/v1`; perangkat
-fisik perlu menggunakan alamat IP LAN komputer. Pastikan perubahan alamat
-development tidak ikut dikomit.
+Alamat API bawaan adalah `http://127.0.0.1:8080/api/v1`. Gunakan alamat lain
+tanpa mengubah kode lewat `--dart-define`:
+
+```powershell
+# Android Emulator
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
+# Ponsel di Wi-Fi yang sama; ganti dengan IP LAN komputer
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8080/api/v1
+```
+
+Domain Laragon seperti `http://absensi.test` hanya dikenali komputer itu
+sendiri, bukan ponsel. Cara membuat rilis Android ada di
+[panduan mobile](mobile/README.md#rilis-android).
 
 Peta lokasi dan pencarian tempat memerlukan konfigurasi Overpass yang
 dijelaskan di [panduan mobile](mobile/README.md). Key yang ditanam di aplikasi

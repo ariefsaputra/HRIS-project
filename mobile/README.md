@@ -155,3 +155,34 @@ leave and payroll do not apply the dashboard report period automatically.
 The project requires a Dart SDK compatible with the constraint in
 `pubspec.yaml`. Run `flutter analyze` and `flutter test` to check the project.
 On Windows, Flutter plugin setup may require Windows Developer Mode for symlinks.
+
+## Rilis Android
+
+Build rilis menolak berjalan tanpa kunci rilis dan alamat API `https://`.
+
+1. Buat kunci sekali saja, di luar folder repo. Simpan cadangan file dan kata
+   sandinya; pembaruan aplikasi harus memakai kunci yang sama.
+
+   ```powershell
+   keytool -genkeypair -v -keystore C:\kunci\orvanta-release.jks -alias orvanta -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Buat `mobile/android/key.properties`. File ini diabaikan Git. Gunakan garis
+   miring biasa pada path.
+
+   ```properties
+   storeFile=C:/kunci/orvanta-release.jks
+   storePassword=KATA_SANDI
+   keyAlias=orvanta
+   keyPassword=KATA_SANDI
+   ```
+
+3. Naikkan `version` di `pubspec.yaml`, lalu build dari folder `mobile`.
+   `OVERPASS_BASE_URL` opsional; tanpa itu peta tidak tampil.
+
+   ```powershell
+   flutter build apk --release --dart-define=API_BASE_URL=https://ALAMAT_API/api/v1 --dart-define=OVERPASS_BASE_URL=https://api.overpass.ch/v1/KEY
+   ```
+
+   Hasilnya di `build/app/outputs/flutter-apk/app-release.apk`. Untuk Play
+   Store, ganti `apk` dengan `appbundle`.

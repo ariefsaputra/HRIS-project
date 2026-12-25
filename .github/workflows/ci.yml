@@ -66,3 +66,45 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
+
+  android:
+    name: Android (build rilis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      # Diperlukan konfigurasi MapLibre.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      # Kunci sekali pakai: hanya memeriksa bahwa rilis bisa dibuat.
+      - name: Siapkan kunci uji
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -alias ci -keyalg RSA -keysize 2048 \
+            -validity 1 -storepass ci-password -keypass ci-password -dname "CN=CI"
+          printf 'storeFile=%s\nstorePassword=ci-password\nkeyAlias=ci\nkeyPassword=ci-password\n' \
+            "$RUNNER_TEMP/ci.jks" > android/key.properties
+
+      - name: Tolak rilis dengan alamat API lokal
+        run: |
+          if flutter build apk --release --no-pub > build.log 2>&1; then
+            echo "Rilis tanpa API_BASE_URL seharusnya gagal."
+            exit 1
+          fi
+          grep -q "Rilis butuh --dart-define=API_BASE_URL" build.log || { cat build.log; exit 1; }
+
+      - run: flutter build apk --release --no-pub --dart-define=API_BASE_URL=https://api.example.test/api/v1
