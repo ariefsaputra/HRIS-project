@@ -207,6 +207,26 @@ class PortalAdministrationTest extends TestCase
             ->where('workflow.approvers', [$this->owner->id])->where('missingSetup', []));
     }
 
+    public function test_owner_imports_employees_from_a_spreadsheet_file(): void
+    {
+        $this->actingAs($this->owner);
+        $url = "/portal/karyawan/{$this->tenant->id}/impor";
+        $this->get($url.'/template')->assertOk()->assertDownload('template-karyawan.csv');
+
+        $csv = fn (string $rows): array => ['file' => UploadedFile::fake()->createWithContent(
+            'karyawan.csv', "employee_number;first_name;last_name;join_date\n".$rows,
+        )];
+        $this->post($url, $csv("EMP-7;Ayu;Sari;2026-12-01\nEMP-8;;Putra;01/12/2026\n"))->assertSessionHasErrors([
+            'line_2' => 'Baris 2: Nomor karyawan sudah dipakai.',
+            'line_3' => 'Baris 3: Kolom first_name wajib diisi. Isi kolom join_date tidak valid.',
+        ]);
+        $this->assertDatabaseMissing('employees', ['employee_number' => 'EMP-8']);
+        $this->post($url, $csv("EMP-8;Budi;Putra;2026-12-01\n"))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('employees', ['tenant_id' => $this->tenant->id, 'employee_number' => 'EMP-8']);
+
+        $this->actingAs($this->member('hr'))->post($url, $csv("EMP-9;Citra;Dewi;2026-12-01\n"))->assertForbidden();
+    }
+
     private function assertDenied(int $status, Payslip $payslip, Department $department): void
     {
         $tenant = $this->tenant->id;

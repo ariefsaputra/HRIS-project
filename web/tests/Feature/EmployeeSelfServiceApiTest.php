@@ -166,6 +166,15 @@ class EmployeeSelfServiceApiTest extends TestCase
         $this->api($worker['user'], $worker['tenant'], 'GET', 'me/documents')->assertOk()->assertJsonCount(0, 'data');
         $this->api($worker['user'], $worker['tenant'], 'GET', "me/documents/{$document}/download")->assertNotFound();
 
+        $this->api($worker['user'], $worker['tenant'], 'POST', "{$base}/documents/{$document}/link")->assertForbidden();
+        $managed = $this->api($owner, $worker['tenant'], 'POST', "{$base}/documents/{$document}/link")->assertOk()->json('data.url');
+        $this->actingAsGuest('web');
+        $this->get($managed)->assertOk()->assertDownload('surat.pdf');
+        $this->get(str_replace('/'.$owner->id.'/', '/'.$worker['user']->id.'/', $managed))->assertForbidden();
+        $owner->tenants()->updateExistingPivot($worker['tenant']->id, ['role' => 'hr']);
+        $this->get($managed)->assertNotFound();
+        $owner->tenants()->updateExistingPivot($worker['tenant']->id, ['role' => 'owner']);
+
         $this->api($worker['user'], $worker['tenant'], 'PUT', "{$base}/documents/{$document}/sharing", ['shared_with_employee' => true])->assertForbidden();
         $this->api($owner, $worker['tenant'], 'PUT', "{$base}/documents/{$document}/sharing", ['shared_with_employee' => true])->assertOk();
         $this->api($worker['user'], $worker['tenant'], 'GET', 'me/documents')->assertOk()->assertJsonCount(1, 'data')

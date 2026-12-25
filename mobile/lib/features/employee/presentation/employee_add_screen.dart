@@ -80,39 +80,41 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDF6F0),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          AppIcons.infoOutlineRounded,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            canCreate
-                                ? 'Undangan email ditahan sampai tujuan tautan siap. '
-                                      'Penambahan ini belum membuat akun karyawan.'
-                                : 'Pratinjau saja. Penambahan karyawan belum terhubung '
-                                      'ke sistem dan belum dapat digunakan.',
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 12,
-                              height: 1.5,
+                  if (isSingle) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDF6F0),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            AppIcons.infoOutlineRounded,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              canCreate
+                                  ? 'Penambahan ini belum membuat akun karyawan. '
+                                        'Owner mengirim undangannya dari portal web.'
+                                  : 'Pratinjau saja. Penambahan karyawan belum terhubung '
+                                        'ke sistem dan belum dapat digunakan.',
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 12,
+                                height: 1.5,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
+                    const SizedBox(height: 22),
+                  ],
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -312,8 +314,8 @@ class _SingleEmployeeFormState extends State<_SingleEmployeeForm> {
           ],
           if (_saved)
             const Text(
-              'Karyawan tersimpan. Undangan belum dibuat atau dikirim; '
-              'tujuan tautan harus disiapkan terlebih dahulu.',
+              'Karyawan tersimpan. Undangan belum dikirim; owner dapat '
+              'mengirimnya dari profil karyawan di portal web.',
               style: TextStyle(color: AppColors.primary),
             )
           else
@@ -362,58 +364,16 @@ class _BatchPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('Impor data karyawan'),
-        const SizedBox(height: 6),
-        const _Description(
-          'Format berkas dan template akan tersedia setelah kontrak sistem diverifikasi.',
+        _SectionTitle('Impor data karyawan'),
+        SizedBox(height: 6),
+        _Description(
+          'Buka portal web di komputer, pilih menu Karyawan, lalu Impor CSV. '
+          'Di sana owner bisa mengunduh template dan mengunggah hingga 500 '
+          'karyawan sekaligus.',
         ),
-        const SizedBox(height: 20),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const Column(
-            children: [
-              Icon(
-                AppIcons.uploadFileOutlined,
-                color: AppColors.primary,
-                size: 32,
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Belum ada berkas dipilih',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 6),
-              _Description('Pemilihan berkas belum tersedia.'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: null,
-          icon: const Icon(AppIcons.downloadOutlined),
-          label: const Text('Unduh template'),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: null,
-          icon: const Icon(AppIcons.attachFileRounded),
-          label: const Text('Pilih berkas'),
-        ),
-        const SizedBox(height: 10),
-        const FilledButton(onPressed: null, child: Text('Upload karyawan')),
       ],
     );
   }

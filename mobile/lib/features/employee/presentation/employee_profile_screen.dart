@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import '../../../core/network/private_file_link.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../tenant/models/tenant_model.dart';
@@ -27,6 +28,7 @@ class EmployeeProfileScreen extends StatefulWidget {
   final TenantModel tenant;
   final String employeeId;
   final EmployeeProfileRepository repository;
+  final OpenLink? openLink;
   final ValueChanged<EmployeeListItem>? onAttendanceAssignmentSelected;
   final Future<bool> Function(Uri)? launchUri;
   final VoidCallback? onProfileUpdated;
@@ -36,6 +38,7 @@ class EmployeeProfileScreen extends StatefulWidget {
     required this.tenant,
     required this.employeeId,
     required this.repository,
+    this.openLink,
     this.onAttendanceAssignmentSelected,
     this.launchUri,
     this.onProfileUpdated,
@@ -65,6 +68,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
   int _scheduleRequestId = 0;
   List<EmployeeContract>? _contracts;
   List<EmployeeDocument>? _documents;
+  String? _openingDocumentId;
   String? _recordsError;
   bool _recordsLoading = false;
   int _requestId = 0;
@@ -982,6 +986,25 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     ],
   );
 
+  Future<void> _openDocument(EmployeeDocument document) async {
+    setState(() => _openingDocumentId = document.id);
+    final opened = await openPrivateFile(
+      () => widget.repository.documentLink(
+        widget.tenant.id,
+        widget.employeeId,
+        document.id,
+      ),
+      openLink: widget.openLink,
+    );
+    if (!mounted) return;
+    setState(() => _openingDocumentId = null);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Dokumen tidak dapat dibuka.')),
+      );
+    }
+  }
+
   Widget _records() {
     final contracts = _section == _ProfileSection.contracts;
     return Column(
@@ -1036,11 +1059,24 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                         ),
                         Text(item.type),
                         Text(item.filename),
+                        if (widget.tenant.isOwner)
+                          TextButton.icon(
+                            onPressed: _openingDocumentId == null
+                                ? () => _openDocument(item)
+                                : null,
+                            icon: const Icon(AppIcons.downloadOutlined),
+                            label: Text(
+                              _openingDocumentId == item.id
+                                  ? 'Membuka...'
+                                  : 'Buka dokumen',
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ),
-              if (!contracts) const Text('Unduhan dokumen belum tersedia.'),
+              if (!contracts && !widget.tenant.isOwner)
+                const Text('Hanya owner yang dapat membuka berkasnya.'),
             ],
           ),
         ),

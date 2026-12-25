@@ -61,7 +61,7 @@ class EmployeeListScreen extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   canCreateSingle
-                      ? 'Tambah satu karyawan; upload batch masih pratinjau.'
+                      ? 'Tambah satu karyawan di sini, atau impor banyak karyawan lewat portal web.'
                       : 'Pilih cara menambahkan karyawan. Saat ini tersedia sebagai pratinjau.',
                   style: const TextStyle(
                     color: AppColors.textSecondary,

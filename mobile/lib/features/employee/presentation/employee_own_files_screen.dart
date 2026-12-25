@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/private_file_link.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/load_failure.dart';
@@ -12,7 +12,7 @@ import '../data/employee_own_files_repository.dart';
 class EmployeeOwnFilesScreen extends StatefulWidget {
   final TenantModel tenant;
   final EmployeeOwnFilesRepository repository;
-  final Future<bool> Function(Uri link)? openLink;
+  final OpenLink? openLink;
   final PreferredSizeWidget? appBar;
   final Widget? bottomNavigationBar;
 
@@ -52,16 +52,10 @@ class _EmployeeOwnFilesScreenState extends State<EmployeeOwnFilesScreen> {
   Future<void> _open(EmployeeOwnDocument document) async {
     if (_openingId != null) return;
     setState(() => _openingId = document.id);
-    var opened = false;
-    try {
-      final link = await widget.repository.documentLink(
-        widget.tenant.id,
-        document.id,
-      );
-      opened = await (widget.openLink ?? _launch)(link);
-    } catch (_) {
-      // Pesan di bawah mencakup kegagalan server maupun peramban.
-    }
+    final opened = await openPrivateFile(
+      () => widget.repository.documentLink(widget.tenant.id, document.id),
+      openLink: widget.openLink,
+    );
     if (!mounted) return;
     setState(() => _openingId = null);
     if (!opened) {
@@ -70,9 +64,6 @@ class _EmployeeOwnFilesScreenState extends State<EmployeeOwnFilesScreen> {
       );
     }
   }
-
-  static Future<bool> _launch(Uri link) =>
-      launchUrl(link, mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {

@@ -8,6 +8,7 @@ use App\Http\Controllers\PortalAttendanceCorrectionController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalEmployeeFileController;
+use App\Http\Controllers\PortalEmployeeImportController;
 use App\Http\Controllers\PortalEmployeeInvitationController;
 use App\Http\Controllers\PortalHrUserController;
 use App\Http\Controllers\PortalLeaveController;
@@ -42,6 +43,10 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
         Route::post('/', [PortalEmployeeController::class, 'store'])->name('portal.employees.store');
         Route::get('/{employee}/profil', [PortalController::class, 'employeeProfile'])->whereUuid('employee')->name('portal.employees.profile');
         Route::middleware(EnsureTenantOwner::class)->group(function (): void {
+            Route::middleware('throttle:hr-core-files')->group(function (): void {
+                Route::get('/impor/template', [PortalEmployeeImportController::class, 'template'])->name('portal.employees.import.template');
+                Route::post('/impor', [PortalEmployeeImportController::class, 'store'])->name('portal.employees.import');
+            });
             Route::patch('/{employee}', [PortalEmployeeController::class, 'update'])->whereUuid('employee')->name('portal.employees.update');
             Route::patch('/{employee}/status', [PortalEmployeeController::class, 'updateStatus'])->whereUuid('employee')->name('portal.employees.status');
             Route::delete('/{employee}', [PortalEmployeeController::class, 'destroy'])->whereUuid('employee')->name('portal.employees.destroy');
@@ -207,3 +212,15 @@ Route::prefix('/undangan-hr/{invitation}/{token}')->whereUuid('invitation')->gro
     Route::get('/', [HrInvitationController::class, 'show'])->middleware('throttle:30,1')->name('hr-invitation.show');
     Route::post('/', [HrInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('hr-invitation.accept');
 });
+
+Route::get('/berkas/slip-gaji/{tenant}/{user}/{payslip}', [PrivateFileController::class, 'employeePayslip'])
+    ->middleware(['signed:relative', 'throttle:30,1'])
+    ->whereUuid(['tenant', 'payslip'])
+    ->whereNumber('user')
+    ->name('employee-payslips.open');
+
+Route::get('/berkas/karyawan/{tenant}/{user}/{employee}/{document}', [PrivateFileController::class, 'managedDocument'])
+    ->middleware(['signed:relative', 'throttle:30,1'])
+    ->whereUuid(['tenant', 'employee', 'document'])
+    ->whereNumber('user')
+    ->name('managed-documents.open');

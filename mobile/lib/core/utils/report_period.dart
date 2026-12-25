@@ -29,3 +29,21 @@ Future<DateTimeRange?> selectReportPeriod(
 String formatReportDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String formatMonth(DateTime date) =>
+    '${_monthNames[date.month - 1]} ${date.year}';
+
+const _monthNames = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];

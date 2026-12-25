@@ -152,6 +152,10 @@ class PortalController extends Controller
             'selectedTenantId' => $tenant?->id,
             'canEdit' => $tenant?->pivot->role === 'owner',
             'createUrl' => $tenant ? route('portal.employees.store', $tenant->id) : null,
+            'import' => $tenant?->pivot->role === 'owner' ? [
+                'url' => route('portal.employees.import', $tenant->id),
+                'template_url' => route('portal.employees.import.template', $tenant->id),
+            ] : null,
             'employees' => $employees,
             'search' => $input['search'] ?? '',
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');

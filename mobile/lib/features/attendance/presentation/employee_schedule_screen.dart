@@ -114,21 +114,6 @@ class _EmployeeScheduleScreenState extends State<EmployeeScheduleScreen> {
   }
 }
 
-const _monthNames = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
-
 class _MonthlySummary extends StatefulWidget {
   final String tenantId;
   final EmployeeScheduleRepository repository;
@@ -179,7 +164,6 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
           );
         }
         final summary = snapshot.requireData;
-        final month = int.parse(summary.month.substring(5));
         final lines = [
           'Hadir ${summary.presentDays} dari ${summary.scheduledDays} hari kerja',
           'Cuti ${summary.leaveDays} · Tidak hadir ${summary.absentDays}',
@@ -201,8 +185,7 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Rekap ${_monthNames[month - 1]} '
-                      '${summary.month.substring(0, 4)}',
+                      'Rekap ${formatMonth(DateTime.parse('${summary.month}-01'))}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

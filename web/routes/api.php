@@ -189,6 +189,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
             ->middleware('throttle:hr-core-files');
         Route::get('/employees/{employee}/documents/{document}', [EmployeeDocumentController::class, 'show']);
         Route::get('/employees/{employee}/documents/{document}/download', [EmployeeDocumentController::class, 'download']);
+        Route::post('/employees/{employee}/documents/{document}/link', [EmployeeDocumentController::class, 'link'])
+            ->whereUuid(['employee', 'document']);
         Route::post('/employees/{employee}/documents/{document}/archive', [EmployeeDocumentController::class, 'archive']);
         Route::put('/employees/{employee}/documents/{document}/sharing', [EmployeeDocumentController::class, 'share']);
 
@@ -273,6 +275,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::get('/payroll/me/payslips', [EmployeePayslipController::class, 'index']);
         Route::get('/payroll/me/payslips/{payslip}', [EmployeePayslipController::class, 'show']);
         Route::get('/payroll/me/payslips/{payslip}/pdf', [EmployeePayslipController::class, 'download']);
+        Route::post('/payroll/me/payslips/{payslip}/link', [EmployeePayslipController::class, 'link'])->whereUuid('payslip');
         Route::get('/overtime/me/requests', [EmployeeOvertimeController::class, 'index']);
         Route::post('/overtime/me/requests', [EmployeeOvertimeController::class, 'store']);
         Route::get('/overtime/me/requests/{overtime}', [EmployeeOvertimeController::class, 'show']);

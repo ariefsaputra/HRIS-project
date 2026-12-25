@@ -4,6 +4,9 @@ import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/report_period.dart';
+import '../../../features/notifications/data/notification_inbox.dart';
+import '../../../features/notifications/data/notification_repository.dart';
 
 class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenuPressed;
@@ -14,6 +17,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? companyName;
   final bool compact;
   final bool? centerTitle;
+  final NotificationInbox? inbox;
 
   const GlobalAppBar({
     super.key,
@@ -23,6 +27,7 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.companyName,
     this.compact = false,
     this.centerTitle,
+    this.inbox,
   });
 
   static const Color forestGreen = Color(0xFF174E40);
@@ -126,9 +131,9 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
       actions: [
-        const Padding(
-          padding: EdgeInsets.only(right: 14),
-          child: _NotificationMenu(),
+        Padding(
+          padding: const EdgeInsets.only(right: 14),
+          child: _NotificationMenu(inbox: inbox),
         ),
       ],
     );
@@ -136,7 +141,9 @@ class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class _NotificationMenu extends StatefulWidget {
-  const _NotificationMenu();
+  final NotificationInbox? inbox;
+
+  const _NotificationMenu({required this.inbox});
 
   @override
   State<_NotificationMenu> createState() => _NotificationMenuState();
@@ -145,6 +152,7 @@ class _NotificationMenu extends StatefulWidget {
 class _NotificationMenuState extends State<_NotificationMenu> {
   final _anchorKey = GlobalKey();
   final _tipKey = GlobalKey();
+  final _controller = MenuController();
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +162,8 @@ class _NotificationMenuState extends State<_NotificationMenu> {
     final maxHeight = (size.height - padding.vertical - 100).clamp(0.0, 360.0);
 
     return MenuAnchor(
+      controller: _controller,
+      onOpen: widget.inbox?.load,
       style: MenuStyle(
         backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
@@ -207,52 +217,13 @@ class _NotificationMenuState extends State<_NotificationMenu> {
                       const SizedBox(height: 16),
                       const Divider(height: 1, color: AppColors.border),
                       const SizedBox(height: 18),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEDF6F0),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              AppIcons.notificationsNoneRounded,
-                              color: AppColors.primary,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Notifikasi belum terhubung',
-                                  style: TextStyle(
-                                    fontFamily: AppTypography.headingFont,
-                                    color: AppColors.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.4,
-                                  ),
-                                ),
-                                SizedBox(height: 5),
-                                Text(
-                                  'Notifikasi akan tersedia setelah integrasi '
-                                  'dengan sistem selesai.',
-                                  style: TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 12,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                      if (widget.inbox case final inbox?)
+                        ListenableBuilder(
+                          listenable: inbox,
+                          builder: (context, _) => _inboxContent(inbox),
+                        )
+                      else
+                        const _NotificationPlaceholder(),
                     ],
                   ),
                 ),
@@ -288,9 +259,187 @@ class _NotificationMenuState extends State<_NotificationMenu> {
               controller.open();
             }
           },
-          icon: const Icon(AppIcons.notificationsNoneRounded, size: 29),
+          icon: switch (widget.inbox) {
+            final inbox? => ListenableBuilder(
+              listenable: inbox,
+              builder: (context, _) => _bell(inbox.hasUnread),
+            ),
+            null => _bell(false),
+          },
         );
       },
+    );
+  }
+
+  Widget _inboxContent(NotificationInbox inbox) {
+    final items = inbox.items;
+    if (items == null) {
+      return inbox.failed
+          ? const _Hint('Notifikasi tidak dapat dimuat. Tutup lalu buka lagi.')
+          : const Center(child: CircularProgressIndicator());
+    }
+    if (items.isEmpty) return const _Hint('Belum ada notifikasi.');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in items)
+          InkWell(
+            onTap: () {
+              _controller.close();
+              inbox.open(item);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5, right: 10),
+                    child: Icon(
+                      AppIcons.notificationsNoneRounded,
+                      size: 16,
+                      color: item.isRead
+                          ? AppColors.textDisabled
+                          : AppColors.primary,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _notificationText(item),
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                            height: 1.4,
+                            fontWeight: item.isRead
+                                ? FontWeight.w400
+                                : FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${formatReportDate(item.createdAt)} '
+                          '${_two(item.createdAt.hour)}.'
+                          '${_two(item.createdAt.minute)}'
+                          '${item.isRead ? '' : ' · Belum dibaca'}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _bell(bool hasUnread) => Badge(
+    isLabelVisible: hasUnread,
+    smallSize: 9,
+    child: const Icon(AppIcons.notificationsNoneRounded, size: 29),
+  );
+}
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
+String _notificationText(AppNotification item) {
+  final details = item.details;
+  final date = DateTime.tryParse('${details['work_date']}');
+  final day = date == null ? '' : ' ${formatReportDate(date)}';
+  final approved = details['status'] == 'approved';
+  return switch (item.eventType) {
+    'leave_approval_needed' => 'Pengajuan cuti menunggu keputusan Anda.',
+    'leave_decided' =>
+      approved
+          ? 'Pengajuan cuti Anda disetujui.'
+          : 'Pengajuan cuti Anda ditolak.',
+    'attendance_correction_requested' =>
+      'Ada pengajuan koreksi absensi$day. Putuskan di portal web.',
+    'attendance_correction_decided' =>
+      'Koreksi absensi$day ${approved ? 'disetujui' : 'ditolak'}.',
+    'payslip_published' => switch (DateTime.tryParse(
+      '${details['period']}-01',
+    )) {
+      final DateTime period => 'Slip gaji ${formatMonth(period)} sudah terbit.',
+      null => 'Slip gaji baru sudah terbit.',
+    },
+    _ => 'Ada pemberitahuan baru.',
+  };
+}
+
+class _Hint extends StatelessWidget {
+  final String text;
+
+  const _Hint(this.text);
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(
+      color: AppColors.textSecondary,
+      fontSize: 12,
+      height: 1.5,
+    ),
+  );
+}
+
+class _NotificationPlaceholder extends StatelessWidget {
+  const _NotificationPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDF6F0),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(
+            AppIcons.notificationsNoneRounded,
+            color: AppColors.primary,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Notifikasi belum terhubung',
+                style: TextStyle(
+                  fontFamily: AppTypography.headingFont,
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                ),
+              ),
+              SizedBox(height: 5),
+              Text(
+                'Notifikasi akan tersedia setelah integrasi '
+                'dengan sistem selesai.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

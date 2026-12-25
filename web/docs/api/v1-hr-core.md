@@ -33,9 +33,10 @@ Reading company profile creates an empty profile if one does not yet exist.
 | `GET`, `POST` | `/employees/{employee}/documents` | List or upload private employee documents |
 | `GET` | `/employees/{employee}/documents/{document}` | Read document metadata |
 | `GET` | `/employees/{employee}/documents/{document}/download` | Privately download document bytes |
+| `POST` | `/employees/{employee}/documents/{document}/link` | Two-minute browser link to a document, owner only |
 | `POST` | `/employees/{employee}/documents/{document}/archive` | Archive document metadata without deleting its file |
 | `GET` | `/employees/import/template` | Download CSV template |
-| `POST` | `/employees/import` | Atomically import employee CSV |
+| `POST` | `/employees/import` | Atomically import employee CSV separated by commas or semicolons |
 
 Collection endpoints support `page` and `per_page` (1–100), plus allowlisted
 `search`, `sort`, and `direction` filters. Departments, positions, and locations

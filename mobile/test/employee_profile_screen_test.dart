@@ -167,11 +167,17 @@ class _Adapter implements HttpClientAdapter {
               ]
             : [
                 {
+                  'id': 'doc-1',
                   'title': '$tenant Certificate',
                   'document_type': 'supporting',
                   'original_filename': 'certificate.pdf',
                 },
               ],
+      }, 200);
+    }
+    if (path == '/employees/e1/documents/doc-1/link') {
+      return _json({
+        'data': {'url': 'https://hris.example.test/berkas/1?signature=x'},
       }, 200);
     }
     if (path == '/employees/e1/photo') {
@@ -315,10 +321,7 @@ void main() {
       find.textContaining('kelayakan absensi ditentukan server'),
       findsOneWidget,
     );
-    expect(
-      find.text('Belum ada lokasi tambahan.'),
-      findsOneWidget,
-    );
+    expect(find.text('Belum ada lokasi tambahan.'), findsOneWidget);
     expect(
       adapter.requests
           .where((r) => r.path == '/work-locations/w1')
@@ -535,7 +538,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('tenant-a Certificate'), findsOneWidget);
     expect(find.text('certificate.pdf'), findsOneWidget);
-    expect(find.text('Unduhan dokumen belum tersedia.'), findsOneWidget);
+    expect(find.textContaining('Hanya owner'), findsOneWidget);
     expect(
       adapter.requests
           .where(
@@ -545,6 +548,40 @@ void main() {
           .every((r) => r.headers['X-Tenant-ID'] == 'tenant-a'),
       isTrue,
     );
+  });
+
+  testWidgets('owner opens an employee document', (tester) async {
+    final adapter = _Adapter();
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: EmployeeProfileScreen(
+          tenant: const TenantModel(
+            id: 'tenant-a',
+            name: 'Perusahaan',
+            role: 'owner',
+          ),
+          employeeId: 'e1',
+          repository: EmployeeProfileRepository(
+            Dio()..httpClientAdapter = adapter,
+          ),
+          openLink: (link) async {
+            opened.add(link);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openOthers(tester);
+    await tester.tap(find.text('Dokumen'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Buka dokumen'));
+    await tester.tap(find.text('Buka dokumen'));
+    await tester.pumpAndSettle();
+    expect(opened.single.path, '/berkas/1');
+    expect(adapter.requests.last.method, 'POST');
   });
 
   testWidgets('card arrow opens profile and assignment preview remains there', (

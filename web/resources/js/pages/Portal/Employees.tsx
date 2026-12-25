@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { useState, type FormEvent } from 'react';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
+import { Errors, primaryClass, quietClass } from '../../PortalForm';
 import { PageHeading, SearchField, StatusBadge } from '../../PortalPreview';
 
 type Employee = {
@@ -30,6 +31,7 @@ type Props = PortalPageProps & {
     selectedTenantId: string | null;
     canEdit: boolean;
     createUrl: string | null;
+    import: { url: string; template_url: string } | null;
     employees: { data: Employee[]; total: number; current_page: number; last_page: number; prev_page_url: string | null; next_page_url: string | null } | null;
     search: string;
 };
@@ -91,16 +93,38 @@ function EmployeeForm({ employee, createUrl, onClose, onSaved }: { employee: Emp
     </section>;
 }
 
+function ImportForm({ urls, onClose, onSaved }: { urls: { url: string; template_url: string }; onClose: () => void; onSaved: () => void }) {
+    const form = useForm<{ file: File | null }>({ file: null });
+    const failures = Object.entries(form.errors);
+
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        form.post(urls.url, { preserveScroll: true, forceFormData: true, onSuccess: onSaved });
+    }
+
+    return <section className={`${panelClass} mt-4`} aria-labelledby="import-title">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="import-title" className="font-heading text-base font-bold">Impor Karyawan</h2><p className="mt-1 text-xs leading-5 text-[#8a9990]">Isi template dengan Excel atau Google Sheets, lalu simpan sebagai CSV. Maksimal 500 karyawan. Tanggal ditulis seperti 2026-01-31. Jika satu baris bermasalah, tidak ada karyawan yang disimpan.</p></div><button type="button" onClick={onClose} disabled={form.processing} className="text-xs font-semibold text-[#60766a]">Tutup</button></div>
+        <form onSubmit={submit} className="mt-4 flex flex-wrap items-center gap-3">
+            <a href={urls.template_url} className={quietClass}>Unduh template</a>
+            <label className="text-xs font-semibold text-[#52665a]"><span className="sr-only">Berkas CSV</span><input type="file" accept=".csv,text/csv" required onChange={(event) => { form.clearErrors(); form.setData('file', event.target.files?.[0] ?? null); }} className="text-xs" /></label>
+            <button type="submit" disabled={form.processing || !form.data.file} className={primaryClass}>{form.processing ? 'Mengimpor...' : 'Impor'}</button>
+        </form>
+        {form.errors.file ? <Errors errors={{ file: 'Berkas harus berformat CSV dan maksimal 5 MB.' }} /> : failures.length > 0 && <ul role="alert" className="mt-3 space-y-1 rounded-xl bg-[#fceceb] px-4 py-3 text-xs text-[#a64942]">{failures.map(([key, text]) => <li key={key}>{text}</li>)}</ul>}
+    </section>;
+}
+
 export default function Employees(props: Props) {
     const { tenants, selectedTenantId, canEdit, createUrl, employees } = props;
     const [search, setSearch] = useState(props.search);
     const [editing, setEditing] = useState<Employee | 'new' | null>(null);
+    const [importing, setImporting] = useState(false);
     const [details, setDetails] = useState<Employee | null>(null);
     const [message, setMessage] = useState('');
     const [actionError, setActionError] = useState('');
     const [busy, setBusy] = useState(false);
 
     function changeTenant(tenant: string) {
+        setImporting(false);
         setEditing(null);
         setDetails(null);
         setSearch('');
@@ -150,10 +174,11 @@ export default function Employees(props: Props) {
     }
 
     return <PortalLayout {...props} active="employees" title="Karyawan">
-        <div className="flex flex-wrap items-end justify-between gap-4"><PageHeading eyebrow="Manajemen SDM" title="Karyawan" description="Lihat dan kelola informasi karyawan perusahaan." />{createUrl && <button type="button" onClick={() => { setEditing('new'); setDetails(null); setMessage(''); }} className="flex items-center gap-2 rounded-xl bg-[#174e40] px-4 py-3 text-xs font-semibold text-white hover:bg-[#103d32]"><PlusIcon size={16} />Tambah Karyawan</button>}</div>
+        <div className="flex flex-wrap items-end justify-between gap-4"><PageHeading eyebrow="Manajemen SDM" title="Karyawan" description="Lihat dan kelola informasi karyawan perusahaan." /><div className="flex flex-wrap gap-2">{props.import && <button type="button" onClick={() => { setImporting(true); setEditing(null); setDetails(null); setMessage(''); }} className={quietClass}>Impor CSV</button>}{createUrl && <button type="button" onClick={() => { setEditing('new'); setImporting(false); setDetails(null); setMessage(''); }} className="flex items-center gap-2 rounded-xl bg-[#174e40] px-4 py-3 text-xs font-semibold text-white hover:bg-[#103d32]"><PlusIcon size={16} />Tambah Karyawan</button>}</div></div>
         <div className={`${panelClass} mt-6 flex flex-wrap items-end gap-4`}><label className="min-w-[220px] flex-1 text-xs font-semibold text-[#52665a]">Perusahaan<select value={selectedTenantId ?? ''} onChange={(event) => changeTenant(event.target.value)} disabled={busy} className="mt-1.5 w-full rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#6b9b7c]"><option value="">Pilih perusahaan</option>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} ({tenant.role === 'owner' ? 'Owner' : 'HR'})</option>)}</select></label><p className="pb-2 text-xs text-[#8a9990]">{selectedTenantId ? canEdit ? 'Owner dapat menambah, mengubah, dan mengarsipkan karyawan.' : 'HR dapat melihat dan menambah karyawan. Pengubahan dan arsip hanya untuk owner.' : 'Pilih perusahaan untuk melihat data karyawan.'}</p></div>
         {message && <p role="status" className="mt-4 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{message}</p>}
         {actionError && <p role="alert" className="mt-4 rounded-xl bg-[#fceceb] px-4 py-3 text-xs text-[#a64942]">{actionError}</p>}
+        {importing && props.import && <ImportForm urls={props.import} onClose={() => setImporting(false)} onSaved={() => { setImporting(false); setMessage('Karyawan berhasil diimpor.'); }} />}
         {editing && createUrl && <EmployeeForm key={editing === 'new' ? 'new' : editing.id} employee={editing === 'new' ? null : editing} createUrl={createUrl} onClose={() => setEditing(null)} onSaved={() => { setSearch(''); setEditing(null); setMessage('Data karyawan berhasil disimpan.'); }} />}
         {details && <section className={`${panelClass} mt-4`} aria-labelledby="employee-detail-title"><div className="flex justify-between gap-3"><h2 id="employee-detail-title" className="font-heading text-base font-bold">Detail Karyawan</h2><button type="button" onClick={() => setDetails(null)} className="text-xs font-semibold text-[#60766a]">Tutup</button></div><dl className="mt-4 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">{[
             ['Nomor karyawan', details.employee_number], ['Nama', `${details.first_name} ${details.last_name ?? ''}`], ['Nama tampilan', details.display_name], ['Email', details.email], ['Telepon', details.phone], ['Tanggal bergabung', details.join_date], ['Tanggal lahir', details.birth_date], ['Jenis kelamin', ({ female: 'Perempuan', male: 'Laki-laki', non_binary: 'Nonbiner', prefer_not_to_say: 'Tidak ingin menyebutkan' } as Record<string, string>)[details.gender ?? '']], ['Alamat', details.address], ['Departemen', details.department], ['Jabatan', details.position], ['Status', statuses[details.status] ?? details.status],

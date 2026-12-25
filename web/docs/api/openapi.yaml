@@ -455,6 +455,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+  /api/v1/payroll/me/payslips/{payslip}/link:
+    post:
+      operationId: createMyPayslipLink
+      tags: [Payroll]
+      summary: Create a link that opens an own published payslip PDF in a browser
+      description: >-
+        Anyone holding the link can open the payslip until it expires. The
+        employee link and account status are checked again when it is opened.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - $ref: '#/components/parameters/PayslipId'
+      responses:
+        '200':
+          description: A link valid for two minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/payroll/schedules/{schedule}/workday-versions:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -1533,6 +1564,44 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+  /api/v1/employees/{employee}/documents/{document}/link:
+    post:
+      operationId: createEmployeeDocumentLink
+      tags: [Employees]
+      summary: Create a link that opens an employee document in a browser as an owner
+      description: >-
+        Anyone holding the link can open the document until it expires. The
+        owner membership and account status are checked again when it is opened.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TenantContext'
+        - name: employee
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A link valid for two minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url, expires_at]
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/employees/{employee}/documents/{document}/archive:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -2670,7 +2739,8 @@ paths:
       description: >-
         The expected approver prevents stale updates. The original workflow snapshot
         and completed approvals remain unchanged; an audit event is recorded.
-        Owner leave request responses include approver_user_id for each step.
+        Owner leave request responses include approver_user_id for each step and
+        can_decide, which is true when the caller is the current approver.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

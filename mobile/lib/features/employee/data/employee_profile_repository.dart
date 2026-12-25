@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/private_file_link.dart';
 import '../../auth/providers/auth_providers.dart';
 import 'employee_list_repository.dart';
 
@@ -156,12 +157,14 @@ class EmployeeContract {
 }
 
 class EmployeeDocument {
+  final String id;
   final String title;
   final String type;
   final String filename;
 
   EmployeeDocument.fromJson(Map<String, dynamic> data)
-    : title = _requiredString(data, 'title'),
+    : id = _requiredString(data, 'id'),
+      title = _requiredString(data, 'title'),
       type = _requiredString(data, 'document_type'),
       filename = _requiredString(data, 'original_filename');
 }
@@ -389,6 +392,16 @@ class EmployeeProfileRepository {
     String tenantId,
     String employeeId,
   ) => _records(tenantId, employeeId, 'documents', EmployeeDocument.fromJson);
+
+  Future<Uri> documentLink(
+    String tenantId,
+    String employeeId,
+    String documentId,
+  ) => createPrivateFileLink(
+    _dio,
+    '/employees/${Uri.encodeComponent(employeeId)}/documents/$documentId/link',
+    tenantId,
+  );
 
   Future<EmployeeProfile> profile(String tenantId, String employeeId) async {
     final response = await _dio.get<Object?>(

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/private_file_link.dart';
 import '../../auth/providers/auth_providers.dart';
 
 final employeeOwnFilesRepositoryProvider = Provider<EmployeeOwnFilesRepository>(
@@ -68,31 +69,18 @@ class EmployeeOwnFilesRepository {
           )
           .toList(growable: false);
 
-  /// Tautan singkat yang bisa dibuka peramban tanpa token aplikasi.
-  Future<Uri> documentLink(String tenantId, String documentId) async {
-    final response = await _dio.post<Object?>(
-      '/me/documents/$documentId/link',
-      options: _tenant(tenantId),
-    );
-    final body = response.data;
-    final data = body is Map<String, dynamic> ? body['data'] : null;
-    final url = data is Map<String, dynamic> ? data['url'] : null;
-    final link = url is String ? Uri.tryParse(url) : null;
-    if (link == null || !const ['http', 'https'].contains(link.scheme)) {
-      throw const FormatException('Invalid document link.');
-    }
-    return link;
-  }
+  Future<Uri> documentLink(String tenantId, String documentId) =>
+      createPrivateFileLink(_dio, '/me/documents/$documentId/link', tenantId);
 
   Future<List<Map<String, dynamic>>> _list(String path, String tenantId) async {
-    final response = await _dio.get<Object?>(path, options: _tenant(tenantId));
+    final response = await _dio.get<Object?>(
+      path,
+      options: Options(headers: {'X-Tenant-ID': tenantId}),
+    );
     final body = response.data;
     if (body is! Map<String, dynamic> || body['data'] is! List) {
       throw const FormatException('Invalid employee files response.');
     }
     return (body['data'] as List).cast<Map<String, dynamic>>();
   }
-
-  static Options _tenant(String tenantId) =>
-      Options(headers: {'X-Tenant-ID': tenantId});
 }

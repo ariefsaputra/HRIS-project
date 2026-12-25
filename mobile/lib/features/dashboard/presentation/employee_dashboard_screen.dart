@@ -21,6 +21,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
   final VoidCallback? onOvertimePressed;
   final VoidCallback? onSchedulePressed;
   final VoidCallback? onDocumentsPressed;
+  final VoidCallback? onPayslipsPressed;
   final int refreshVersion;
 
   const EmployeeDashboardScreen({
@@ -35,6 +36,7 @@ class EmployeeDashboardScreen extends StatefulWidget {
     this.onOvertimePressed,
     this.onSchedulePressed,
     this.onDocumentsPressed,
+    this.onPayslipsPressed,
     this.refreshVersion = 0,
   });
 
@@ -192,6 +194,7 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                                 width: width,
                                 icon: AppIcons.requestQuoteOutlined,
                                 label: 'Slip Gaji',
+                                onPressed: widget.onPayslipsPressed,
                               ),
                               _MenuTile(
                                 width: width,

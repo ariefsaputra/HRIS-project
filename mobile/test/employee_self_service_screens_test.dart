@@ -9,6 +9,10 @@ import 'package:absensi/features/attendance/presentation/attendance_history_scre
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/employee/data/employee_own_files_repository.dart';
 import 'package:absensi/features/employee/presentation/employee_own_files_screen.dart';
+import 'package:absensi/features/leave/data/employee_leave_repository.dart';
+import 'package:absensi/features/notifications/data/notification_repository.dart';
+import 'package:absensi/features/payroll/data/employee_payslip_repository.dart';
+import 'package:absensi/features/payroll/presentation/employee_payslips_screen.dart';
 import 'package:absensi/features/tenant/models/tenant_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,6 +149,123 @@ void main() {
     expect(sent['reason'], 'Lupa absen');
     expect(find.textContaining('Koreksi menunggu persetujuan'), findsOneWidget);
     expect(find.text('Ajukan koreksi jam pulang'), findsNothing);
+  });
+
+  testWidgets('employee reads a payslip and opens its PDF', (tester) async {
+    final adapter = _Adapter({
+      '/payroll/me/payslips': {
+        'data': [
+          {
+            'id': 'slip-1',
+            'period': '2026-11',
+            'paid_workdays': 21,
+            'total_workdays': 22,
+            'base_amount': '5000000.00',
+            'allowances': [
+              {'name': 'Transport', 'amount': '750000'},
+            ],
+            'overtime_amount': '125000.50',
+            'gross_amount': '5875000.50',
+            'deductions': <Object>[],
+            'statutory_deductions': [
+              {'name': 'BPJS JHT', 'amount': '100000.00'},
+              {'name': 'PPh 21', 'amount': '-44827.00'},
+            ],
+            'deduction_amount': '55173.00',
+            'net_amount': '5819827.50',
+          },
+        ],
+        'meta': {'current_page': 1, 'last_page': 1},
+      },
+      '/payroll/me/payslips/slip-1/link': {
+        'data': {'url': 'https://hris.example.test/berkas/slip?signature=x'},
+      },
+    });
+    final opened = <Uri>[];
+    var result = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: EmployeePayslipsScreen(
+          tenant: _tenant,
+          repository: EmployeePayslipRepository(adapter.dio()),
+          openLink: (link) async {
+            opened.add(link);
+            return result;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Gaji bersih Rp 5.819.827,50'), findsOneWidget);
+    await _tap(tester, 'November 2026');
+    for (final text in [
+      '21 dari 22',
+      'Rp 750.000',
+      'Rp 125.000,50',
+      '-Rp 100.000',
+      'PPh 21 (pengembalian)',
+      'Rp 44.827',
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
+    await _tap(tester, 'Buka PDF');
+    expect(opened.single.path, '/berkas/slip');
+    result = false;
+    await _tap(tester, 'Buka PDF');
+    expect(find.text('Slip gaji tidak dapat dibuka.'), findsOneWidget);
+  });
+
+  testWidgets('employee reads notifications and opens the subject', (
+    tester,
+  ) async {
+    Map<String, Object?> notification(String event, {String? readAt}) => {
+      'id': event,
+      'event_type': event,
+      'details': event == 'payslip_published'
+          ? {'period': '2026-11'}
+          : {'status': 'approved'},
+      'read_at': readAt,
+      'created_at': '2026-12-20T03:00:00.000000Z',
+    };
+    final adapter = _Adapter({
+      '/notifications': {
+        'data': [
+          notification('payslip_published'),
+          notification('leave_decided', readAt: '2026-12-20T04:00:00Z'),
+        ],
+      },
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MainNavigationScreen(
+          user: const UserModel(name: 'Ayu', email: 'ayu@example.test'),
+          tenant: _tenant,
+          employeeLeaveRepository: EmployeeLeaveRepository(adapter.dio()),
+          employeePayslipRepository: EmployeePayslipRepository(adapter.dio()),
+          notificationRepository: NotificationRepository(adapter.dio()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pengajuan cuti Anda disetujui.'), findsOneWidget);
+    expect(find.textContaining('Belum dibaca'), findsOneWidget);
+    adapter.responses['/notifications'] = {
+      'data': [
+        notification('payslip_published', readAt: '2026-12-20T05:00:00Z'),
+      ],
+    };
+    await tester.tap(find.text('Slip gaji November 2026 sudah terbit.'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmployeePayslipsScreen), findsOneWidget);
+    final read = adapter.requests.singleWhere((r) => r.method == 'PATCH');
+    expect(read.path, '/notifications/payslip_published/read');
+    expect(read.headers['X-Tenant-ID'], 'tenant-1');
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
   });
 
   testWidgets('employee sees contracts and opens a shared document', (
