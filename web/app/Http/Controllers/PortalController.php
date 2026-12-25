@@ -197,6 +197,7 @@ class PortalController extends Controller
                 'position' => $currentAssignment?->position?->name,
                 'primary_location' => $currentAssignment?->workLocation?->name,
             ],
+            'photo' => $this->employeePhoto($company, $employee),
             'assignments' => $assignments->map(fn (EmployeeAttendanceLocationAssignment $item): array => [
                 'id' => $item->id,
                 'location' => $item->workLocation?->name,
@@ -587,6 +588,22 @@ class PortalController extends Controller
             'profile' => $profile?->only(['ptkp_status', 'bpjs_employment', 'bpjs_pension', 'bpjs_health']),
             'profile_url' => route('portal.payroll.employees.profile', [$company->id, $employee->id]),
             'ptkp_statuses' => array_keys(config('statutory_payroll.ptkp')),
+        ];
+    }
+
+    /**
+     * @return array{url: string|null, store_url: string|null, delete_url: string|null}
+     */
+    private function employeePhoto(Tenant $company, Employee $employee): array
+    {
+        $path = $employee->profile_photo_path;
+        $canManage = $company->pivot->role === 'owner';
+
+        return [
+            // The version changes with every upload, so a replaced photo shows at once.
+            'url' => $path === null ? null : route('portal.employees.photo', [$company->id, $employee->id, 'v' => substr(hash('sha256', $path), 0, 12)]),
+            'store_url' => $canManage ? route('portal.employees.photo.store', [$company->id, $employee->id]) : null,
+            'delete_url' => $canManage && $path !== null ? route('portal.employees.photo.destroy', [$company->id, $employee->id]) : null,
         ];
     }
 

@@ -147,6 +147,57 @@ class PortalAdministrationTest extends TestCase
         $this->get("{$base}/profil")->assertInertia(fn (Assert $page) => $page->has('files.documents', 0));
     }
 
+    public function test_owner_manages_the_employee_photo_and_hr_only_views_it(): void
+    {
+        Storage::fake('hr-private');
+        $this->actingAs($this->owner);
+        $base = "/portal/karyawan/{$this->tenant->id}/{$this->employee->id}";
+
+        $this->get("{$base}/foto")->assertNotFound();
+        $this->get("{$base}/profil")->assertInertia(fn (Assert $page) => $page
+            ->where('photo.url', null)->has('photo.store_url')->where('photo.delete_url', null));
+        $this->post("{$base}/foto", ['file' => UploadedFile::fake()->create('foto.pdf', 20, 'application/pdf')])->assertSessionHasErrors('file');
+        $this->post("{$base}/foto", ['file' => UploadedFile::fake()->image('foto.jpg')->size(5121)])->assertSessionHasErrors('file');
+        $this->post("{$base}/foto", ['file' => UploadedFile::fake()->image('foto.jpg')])->assertSessionHasNoErrors();
+        $first = $this->employee->refresh()->profile_photo_path;
+        $this->get("{$base}/foto")->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->post("{$base}/foto", ['file' => UploadedFile::fake()->image('baru.png')])->assertSessionHasNoErrors();
+        Storage::disk('hr-private')->assertMissing($first);
+        $second = $this->employee->refresh()->profile_photo_path;
+
+        $this->actingAs($this->member('hr'));
+        $url = null;
+        $this->get("{$base}/profil")->assertInertia(function (Assert $page) use (&$url): void {
+            $page->where('photo.store_url', null)->where('photo.delete_url', null)->etc();
+            $url = $page->toArray()['props']['photo']['url'];
+        });
+        $this->assertStringNotContainsString(basename($second), $url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->post("{$base}/foto")->assertForbidden();
+        $this->delete("{$base}/foto")->assertForbidden();
+
+        $other = Tenant::factory()->create();
+        $stranger = User::factory()->create();
+        $stranger->tenants()->attach($other, ['role' => 'owner']);
+        $this->actingAs($stranger);
+        foreach ([$this->tenant->id, $other->id] as $tenant) {
+            $path = "/portal/karyawan/{$tenant}/{$this->employee->id}/foto";
+            $this->get($path)->assertNotFound();
+            $this->post($path, ['file' => UploadedFile::fake()->image('foto.jpg')])->assertNotFound();
+            $this->delete($path)->assertNotFound();
+        }
+        Storage::disk('hr-private')->assertExists($second);
+
+        $this->actingAs($this->owner);
+        $this->delete("{$base}/foto")->assertSessionHasNoErrors();
+        Storage::disk('hr-private')->assertMissing($second);
+        $this->get("{$base}/profil")->assertInertia(fn (Assert $page) => $page->where('photo.url', null));
+    }
+
     public function test_hr_can_view_but_not_manage_and_other_companies_are_isolated(): void
     {
         EmployeeSalary::factory()->forEmployee($this->employee, $this->owner)->create(['effective_date' => '2024-06-01']);

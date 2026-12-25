@@ -5,6 +5,13 @@ export function PageHeading({ eyebrow, title, description }: { eyebrow: string; 
     return <div><p className="mb-2 text-xs font-bold tracking-[0.12em] text-[#6b9b7c] uppercase">{eyebrow}</p><h1 className="font-heading text-2xl font-bold tracking-[-0.045em] text-[#142b20] sm:text-[30px]">{title}</h1><p className="mt-2 text-sm leading-6 text-[#829189]">{description}</p></div>;
 }
 
+export function SectionHeading({ id, icon: Icon, title, description, children }: { id: string; icon: ComponentType<{ size?: number }>; title: string; description: string; children?: ReactNode }) {
+    return <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3"><span className="rounded-xl bg-[#edf6ee] p-2 text-[#28744d]"><Icon size={20} /></span><div className="min-w-0"><h2 id={id} className="font-heading text-base font-bold">{title}</h2><p className="mt-1 text-xs leading-5 text-[#8a9990]">{description}</p></div></div>
+        {children}
+    </div>;
+}
+
 export function PreviewStats({ items }: { items: { label: string; value: string | number; detail: string; icon: ComponentType<{ size?: number; className?: string }> }[] }) {
     return <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{items.map(({ label, value, detail, icon: Icon }) => <section key={label} className="rounded-2xl border border-[#e5ebe5] bg-gradient-to-br from-[#f6fcf9] to-white p-4 shadow-[0_2px_8px_rgba(27,52,40,0.025)]"><div className="flex items-start gap-3.5"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#08734b]"><Icon size={22} /></span><div><h2 className="text-xs font-semibold text-[#52645a]">{label}</h2><p className="mt-1.5 font-heading text-[27px] leading-none font-bold tracking-[-0.05em] text-[#172d21]">{value}</p><p className="mt-2 text-[11px] leading-4 text-[#8a9990]">{detail}</p></div></div></section>)}</div>;
 }
