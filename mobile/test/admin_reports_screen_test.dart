@@ -47,6 +47,8 @@ void main() {
       findsOneWidget,
     );
     repository.forbidden = false;
+    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(repository.tenantId, tenant.id);

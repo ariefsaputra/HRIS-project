@@ -5,6 +5,12 @@ import '../../../core/theme/app_icons.dart';
 import '../../attendance_admin/data/location_picker_services.dart';
 import '../../dashboard/data/employee_dashboard_repository.dart';
 import 'attendance_location_map.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
+import '../../../core/widgets/state_visuals.dart';
 
 class AttendanceLocationConfirmation {
   final DeviceLocation location;
@@ -141,20 +147,31 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (location != null) ...[
-                    AttendanceLocationMap(
-                      styleUrl: _styleUrl,
-                      point: location.point,
-                      geofence: widget.geofence,
+                    ClipRRect(
+                      borderRadius: AppRadius.card,
+                      child: AttendanceLocationMap(
+                        styleUrl: _styleUrl,
+                        point: location.point,
+                        geofence: widget.geofence,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    _LocationSummary(
-                      location: location,
-                      geofence: widget.geofence,
+                    Reveal(
+                      child: _LocationSummary(
+                        location: location,
+                        geofence: widget.geofence,
+                      ),
                     ),
                   ],
                   if (_locating) ...[
                     const SizedBox(height: 16),
-                    const Center(child: CircularProgressIndicator()),
+                    const Center(
+                      child: PulseRings(
+                        size: 132,
+                        repeating: true,
+                        child: IconTile(AppIcons.locationOnRounded, size: 64),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     const Text(
                       'Mengambil lokasi GPS...',
@@ -163,10 +180,7 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                   ],
                   if ((_message ?? problem) != null) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      (_message ?? problem)!,
-                      style: const TextStyle(color: AppColors.error),
-                    ),
+                    InlineNotice.error((_message ?? problem)!),
                   ],
                   if (location != null && _isOutside(location)) ...[
                     const SizedBox(height: 16),
@@ -205,10 +219,7 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                     const Text(
                       'Peta dimuat dari Overpass. Area peta yang terlihat dan '
                       'alamat IP perangkat dikirim ke layanan tersebut.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
+                      style: AppTypography.caption,
                     ),
                   ],
                 ],
@@ -232,37 +243,43 @@ class _LocationSummary extends StatelessWidget {
     final area = geofence;
     final outside = area != null && !area.contains(location.point);
     final accuracy = location.accuracy;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
+    return AppCard(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            area == null
-                ? 'Area kantor tidak tersedia'
-                : outside
-                ? 'Anda di luar area absensi'
-                : 'Anda di dalam area absensi',
-            style: TextStyle(
-              color: outside ? AppColors.error : AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
+          IconTile(
+            AppIcons.locationOnRounded,
+            color: outside ? AppColors.errorDeep : AppColors.primary,
+            background: outside ? AppColors.errorBackground : AppColors.mint,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  area == null
+                      ? 'Area kantor tidak tersedia'
+                      : outside
+                      ? 'Anda di luar area absensi'
+                      : 'Anda di dalam area absensi',
+                  style: AppTypography.cardTitle.copyWith(
+                    color: outside ? AppColors.errorDeep : null,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  area == null
+                      ? 'Server akan memeriksa lokasi Anda saat absensi dikirim.'
+                      : 'Jarak ke titik kantor: '
+                            '${formatDistance(area.distanceTo(location.point))} '
+                            '(radius ${formatDistance(area.radiusMeters)})',
+                ),
+                if (accuracy != null && accuracy > 0)
+                  Text('Akurasi GPS: ±${accuracy.ceil()} m'),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            area == null
-                ? 'Server akan memeriksa lokasi Anda saat absensi dikirim.'
-                : 'Jarak ke titik kantor: '
-                      '${formatDistance(area.distanceTo(location.point))} '
-                      '(radius ${formatDistance(area.radiusMeters)})',
-          ),
-          if (accuracy != null && accuracy > 0)
-            Text('Akurasi GPS: ±${accuracy.ceil()} m'),
         ],
       ),
     );

@@ -7,6 +7,12 @@ import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_schedule_repository.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/progress_ring.dart';
+import '../../../core/widgets/reveal.dart';
 
 const _dayNames = [
   'Senin',
@@ -75,7 +81,7 @@ class _EmployeeScheduleScreenState extends State<EmployeeScheduleScreen> {
           future: _days,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton(rows: 4);
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -87,7 +93,11 @@ class _EmployeeScheduleScreenState extends State<EmployeeScheduleScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final day in days) _DayCard(day: day),
+                for (final (index, day) in days.indexed)
+                  Reveal(
+                    index: index,
+                    child: _DayCard(day: day),
+                  ),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   children: [
@@ -155,7 +165,7 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
       future: _summary,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const AppSkeleton(rows: 1);
         }
         if (snapshot.hasError) {
           return LoadFailure(
@@ -172,12 +182,9 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
           'Total kerja ${summary.workedMinutes ~/ 60} jam '
               '${summary.workedMinutes % 60} menit',
         ];
-        return Container(
+        return AppCard(
+          raised: true,
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
-          decoration: BoxDecoration(
-            color: AppColors.successBackground,
-            borderRadius: BorderRadius.circular(16),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -186,7 +193,7 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
                   Expanded(
                     child: Text(
                       'Rekap ${formatMonth(DateTime.parse('${summary.month}-01'))}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: AppTypography.cardTitle,
                     ),
                   ),
                   IconButton(
@@ -201,7 +208,42 @@ class _MonthlySummaryState extends State<_MonthlySummary> {
                   ),
                 ],
               ),
-              for (final line in lines) Text(line),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (summary.scheduledDays > 0) ...[
+                    ExcludeSemantics(
+                      child: ProgressRing(
+                        value: summary.presentDays / summary.scheduledDays,
+                        child: CountUp(
+                          summary.presentDays,
+                          style: AppTypography.pageTitle,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final (index, line) in lines.indexed)
+                          Text(
+                            line,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.6,
+                              color: index == 0
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                              fontWeight: index == 0 ? FontWeight.w600 : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         );
@@ -230,45 +272,65 @@ class _DayCard extends StatelessWidget {
         : minutes == null
         ? 'Jam fleksibel'
         : 'Jam fleksibel, wajib ${(minutes / 60).toStringAsFixed(1).replaceFirst('.0', '').replaceFirst('.', ',')} jam';
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
+      color: working ? AppColors.surface : AppColors.background,
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${_dayNames[day.date.weekday - 1]}, ${formatReportDate(day.date)}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            switch (day.status) {
-              'working' => '${day.shiftName ?? 'Shift'} · $hours',
-              'day_off' => 'Libur',
-              _ => 'Belum ada jadwal',
-            },
-            style: TextStyle(
-              color: working ? AppColors.textPrimary : AppColors.textSecondary,
+          Container(
+            width: 4,
+            height: 40,
+            decoration: BoxDecoration(
+              color: day.holiday != null
+                  ? AppColors.gold
+                  : working
+                  ? AppColors.primaryLight
+                  : AppColors.border,
+              borderRadius: AppRadius.pill,
             ),
           ),
-          if (day.holiday != null)
-            Text(
-              'Hari libur: ${day.holiday}',
-              style: const TextStyle(color: AppColors.primary, fontSize: 12),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_dayNames[day.date.weekday - 1]}, ${formatReportDate(day.date)}',
+                  style: AppTypography.cardTitle,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  switch (day.status) {
+                    'working' => '${day.shiftName ?? 'Shift'} · $hours',
+                    'day_off' => 'Libur',
+                    _ => 'Belum ada jadwal',
+                  },
+                  style: TextStyle(
+                    color: working
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                if (day.holiday != null)
+                  Text(
+                    'Hari libur: ${day.holiday}',
+                    style: const TextStyle(
+                      color: AppColors.goldDeep,
+                      fontSize: 12,
+                    ),
+                  ),
+                if (working && day.location != null)
+                  Text(
+                    day.location!,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
             ),
-          if (working && day.location != null)
-            Text(
-              day.location!,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-              ),
-            ),
+          ),
         ],
       ),
     );

@@ -9,6 +9,12 @@ import '../../tenant/models/tenant_model.dart';
 import '../data/admin_overtime_repository.dart';
 import '../data/admin_settings_repository.dart';
 import '../data/admin_payroll_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 enum AdminFeaturePage {
   overtime(
@@ -84,7 +90,9 @@ class AdminFeatureScreen extends StatelessWidget {
                 onHrUsersPressed: onHrUsersPressed,
               )
             : const Center(
-                child: Text('Anda tidak memiliki izin melihat pengaturan.'),
+                child: LoadFailure(
+                  message: 'Anda tidak memiliki izin melihat pengaturan.',
+                ),
               ),
       );
     }
@@ -99,80 +107,10 @@ class AdminFeatureScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  page.heading,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  page.description,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
+              children: revealAll([
+                PageIntro(title: page.heading, description: page.description),
                 const SizedBox(height: 22),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          AppIcons.apartmentRounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'PERUSAHAAN',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              tenant.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.headingFont,
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                CompanyBanner(tenant.name),
                 const SizedBox(height: 28),
                 if (page == AdminFeaturePage.overtime)
                   ApprovalRequestList(
@@ -186,7 +124,7 @@ class AdminFeatureScreen extends StatelessWidget {
                     tenant: tenant,
                     repository: payrollRepository,
                   ),
-              ],
+              ]),
             ),
           ),
         ),
@@ -278,69 +216,65 @@ class _PayrollResultsState extends State<_PayrollResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        const SectionTitle(
           'Daftar payslip',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Nilai dan identitas berasal dari snapshot payslip. Pengelolaan tidak tersedia di layar ini.',
+          subtitle:
+              'Nilai dan identitas berasal dari snapshot payslip. Pengelolaan tidak tersedia di layar ini.',
         ),
         const SizedBox(height: 14),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 4)
         else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
+          LoadFailure(message: _error!, onRetry: () => _load(_page)),
         ] else if (result != null) ...[
           if (result.payslips.isEmpty)
-            const Text('Belum ada payslip.')
+            const EmptyState(
+              'Belum ada payslip.',
+              icon: AppIcons.requestQuoteOutlined,
+            )
           else
-            for (final payslip in result.payslips)
-              Card(
-                child: ListTile(
-                  title: Text(payslip.employeeName),
-                  subtitle: Text(
-                    '${payslip.employeeNumber} · ${payslip.period} · ${payslip.status}\n'
-                    'Bersih: ${payslip.currency} ${payslip.netAmount}',
+            for (final (index, payslip) in result.payslips.indexed)
+              Reveal(
+                index: index,
+                child: AppCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InitialAvatar(payslip.employeeName),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              payslip.employeeName,
+                              style: AppTypography.cardTitle,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${payslip.employeeNumber} · ${payslip.period} · ${payslip.status}',
+                              style: AppTypography.caption,
+                            ),
+                            const SizedBox(height: 6),
+                            LabeledText(
+                              'Bersih',
+                              '${payslip.currency} ${payslip.netAmount}',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} payslip · Halaman ${result.page}'),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: result.page > 1
-                        ? () => _load(result.page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  TextButton(
-                    onPressed: result.page < result.lastPage
-                        ? () => _load(result.page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: () => _load(1),
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
+          ListPager(
+            summary: '${result.total} payslip',
+            page: result.page,
+            lastPage: result.lastPage,
+            onPage: _load,
+            onReload: () => _load(1),
           ),
         ],
       ],
@@ -400,7 +334,7 @@ class _SettingsMenu extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                children: [
+                children: revealAll([
                   _SettingsMenuCard(
                     icon: AppIcons.calendarMonthOutlined,
                     title: 'Pengaturan Kerja',
@@ -433,7 +367,7 @@ class _SettingsMenu extends StatelessWidget {
                       subtitle: 'Undang atau cabut akses HR',
                       onTap: onHrUsersPressed,
                     ),
-                ],
+                ]),
               ),
             ),
           ),
@@ -459,63 +393,13 @@ class _SettingsMenuCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: highlighted ? AppColors.successBackground : AppColors.surface,
-        elevation: highlighted ? 0 : 1,
-        shadowColor: AppColors.textPrimary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 68),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(icon, color: AppColors.primaryLight, size: 26),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.headingFont,
-                            color: AppColors.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    AppIcons.chevronRightRounded,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MenuCard(
+    leading: highlighted ? IconTile.gold(icon) : IconTile(icon),
+    title: title,
+    description: subtitle,
+    onTap: onTap,
+    color: highlighted ? AppColors.mint : AppColors.surface,
+  );
 }
 
 class _SettingsResults extends StatefulWidget {
@@ -596,63 +480,28 @@ class _SettingsResultsState extends State<_SettingsResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Pengaturan hanya dapat dilihat di layar ini.'),
+        const InlineNotice('Pengaturan hanya dapat dilihat di layar ini.'),
         const SizedBox(height: 14),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 4)
         else if (_error != null) ...[
-          Text(_error!),
-          TextButton(onPressed: _load, child: const Text('Coba lagi')),
+          LoadFailure(message: _error!, onRetry: _load),
         ] else if (settings != null) ...[
-          const Text(
-            'Profil perusahaan',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          ListTile(
-            title: const Text('Nama perusahaan'),
-            subtitle: Text(settings.companyName ?? 'Belum tersedia'),
-          ),
-          ListTile(
-            title: const Text('Nama legal'),
-            subtitle: Text(settings.legalName ?? 'Belum tersedia'),
-          ),
-          ListTile(
-            title: const Text('Kode perusahaan'),
-            subtitle: Text(settings.companyCode ?? 'Belum tersedia'),
-          ),
-          ListTile(
-            title: const Text('Zona waktu'),
-            subtitle: Text(settings.timezone ?? 'Belum tersedia'),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Pengaturan absensi',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          ListTile(
-            title: const Text('Akurasi GPS maksimum'),
-            subtitle: Text('${settings.gpsAccuracy} meter'),
-          ),
-          ListTile(
-            title: const Text('Batas usia lokasi'),
-            subtitle: Text('${settings.captureFreshness} detik'),
-          ),
-          ListTile(
-            title: const Text('Clock-in awal'),
-            subtitle: Text('${settings.earlyClockIn} menit'),
-          ),
-          ListTile(
-            title: const Text('Batas clock-in terlambat'),
-            subtitle: Text('${settings.lateCutoff} menit'),
-          ),
-          ListTile(
-            title: const Text('Tenggang clock-out'),
-            subtitle: Text('${settings.missingClockOutGrace} menit'),
-          ),
-          ListTile(
-            title: const Text('Ukuran selfie maksimum'),
-            subtitle: Text('${settings.selfieMaxBytes} byte'),
-          ),
+          _SettingsGroup('Profil perusahaan', [
+            ('Nama perusahaan', settings.companyName ?? 'Belum tersedia'),
+            ('Nama legal', settings.legalName ?? 'Belum tersedia'),
+            ('Kode perusahaan', settings.companyCode ?? 'Belum tersedia'),
+            ('Zona waktu', settings.timezone ?? 'Belum tersedia'),
+          ]),
+          const SizedBox(height: 24),
+          _SettingsGroup('Pengaturan absensi', [
+            ('Akurasi GPS maksimum', '${settings.gpsAccuracy} meter'),
+            ('Batas usia lokasi', '${settings.captureFreshness} detik'),
+            ('Clock-in awal', '${settings.earlyClockIn} menit'),
+            ('Batas clock-in terlambat', '${settings.lateCutoff} menit'),
+            ('Tenggang clock-out', '${settings.missingClockOutGrace} menit'),
+            ('Ukuran selfie maksimum', '${settings.selfieMaxBytes} byte'),
+          ]),
           TextButton.icon(
             onPressed: _load,
             icon: const Icon(AppIcons.refreshRounded),
@@ -662,4 +511,60 @@ class _SettingsResultsState extends State<_SettingsResults> {
       ],
     );
   }
+}
+
+class _SettingsGroup extends StatelessWidget {
+  final String title;
+  final List<(String, String)> rows;
+
+  const _SettingsGroup(this.title, this.rows);
+
+  @override
+  Widget build(BuildContext context) => Reveal(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(title),
+        const SizedBox(height: 12),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            children: [
+              for (final (index, (label, value)) in rows.indexed) ...[
+                if (index > 0) const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          value,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

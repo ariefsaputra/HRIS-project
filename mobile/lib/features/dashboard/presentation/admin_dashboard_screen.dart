@@ -8,6 +8,11 @@ import '../../../core/utils/report_period.dart';
 import '../data/dashboard_repository.dart';
 import '../../tenant/models/tenant_model.dart';
 import 'dashboard_activity_panel.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
+import '../../../core/widgets/wave_header.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -61,8 +66,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _sectionHeading('Ringkasan', 'Data dari tenant terpilih.'),
+                  children: revealAll(from: 1, [
+                    const SectionTitle(
+                      'Ringkasan',
+                      subtitle: 'Data dari tenant terpilih.',
+                    ),
                     const SizedBox(height: 14),
                     _SummaryPanel(
                       key: _summaryKey,
@@ -74,7 +82,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _menuPanel(context),
                     const SizedBox(height: 28),
                     _activityPanel(),
-                  ],
+                  ]),
                 ),
               ),
             ),
@@ -102,86 +110,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // Nama perusahaan tampil di app bar hijau (MainNavigationScreen) bila
   // dashboard ditampilkan di dalam navigasi; standalone ditampilkan di sini.
   Widget _header() {
-    const radius = BorderRadius.vertical(bottom: Radius.circular(32));
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: radius,
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: CustomPaint(
-          painter: const _HeaderWavePainter(),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 36),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Assalamu’alaikum,',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Admin HR',
-                      style: TextStyle(
-                        fontFamily: AppTypography.headingFont,
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'Kelola data SDM perusahaan Anda dengan mudah dan efisien.',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return WaveHeader(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: revealAll(const [
+          Text(
+            'Assalamu’alaikum,',
+            style: TextStyle(
+              color: AppColors.goldLight,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
             ),
           ),
-        ),
+          SizedBox(height: 6),
+          Text(
+            'Admin HR',
+            style: TextStyle(
+              fontFamily: AppTypography.headingFont,
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.8,
+            ),
+          ),
+          SizedBox(height: 10),
+          Padding(
+            padding: EdgeInsets.only(right: 40),
+            child: Text(
+              'Kelola data SDM perusahaan Anda dengan mudah dan efisien.',
+              style: TextStyle(color: Colors.white, fontSize: 14, height: 1.5),
+            ),
+          ),
+        ]),
       ),
-    );
-  }
-
-  Widget _sectionHeading(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 12,
-            height: 1.4,
-          ),
-        ),
-      ],
     );
   }
 
@@ -194,8 +155,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final item in items)
-              SizedBox(width: width, child: _summaryCard(item)),
+            for (final (index, item) in items.indexed)
+              SizedBox(
+                width: width,
+                child: Reveal(index: index, child: _summaryCard(item)),
+              ),
           ],
         );
       },
@@ -209,85 +173,70 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _SummaryTarget.leave => widget.onLeavePressed,
       _SummaryTarget.payroll => widget.onPayrollPressed,
     };
-    return Container(
-      decoration: _panelDecoration(),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: item.tint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(item.icon, color: item.color, size: 20),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          item.value,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.headingFont,
-                            color: AppColors.textPrimary,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconTile(
+                item.icon,
+                color: item.color,
+                background: item.tint,
+                size: 40,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: item.value == null
+                      ? const Text('—', style: _summaryNumber)
+                      : CountUp(item.value!, style: _summaryNumber),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  item.title,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: item.tint,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    item.badge,
-                    style: TextStyle(
-                      color: item.color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            item.title,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              height: 1.3,
             ),
           ),
-        ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: item.tint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              item.badge,
+              style: TextStyle(
+                color: item.color,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  static const _summaryNumber = TextStyle(
+    fontFamily: AppTypography.headingFont,
+    color: AppColors.textPrimary,
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
 
   Widget _menuPanel(BuildContext context) {
     final menus = [
@@ -300,35 +249,45 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'Organisasi',
         AppIcons.accountTreeRounded,
         widget.onOrganizationPressed,
+        gold: true,
       ),
       _MenuItem(
         'Absensi',
         AppIcons.calendarMonthRounded,
         widget.onAttendancePressed,
       ),
-      _MenuItem('Cuti', AppIcons.flightRounded, widget.onLeavePressed),
+      _MenuItem(
+        'Cuti',
+        AppIcons.flightRounded,
+        widget.onLeavePressed,
+        gold: true,
+      ),
       _MenuItem('Lembur', AppIcons.accessTimeRounded, widget.onOvertimePressed),
       _MenuItem(
         'Payroll',
         AppIcons.accountBalanceWalletRounded,
         widget.onPayrollPressed,
+        gold: true,
       ),
       _MenuItem('Laporan', AppIcons.barChartRounded, widget.onReportsPressed),
       _MenuItem(
         'Pengaturan',
         AppIcons.settingsRounded,
         widget.onSettingsPressed,
+        gold: true,
       ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading('Menu Utama', 'Akses fitur pengelolaan SDM.'),
+        const SectionTitle(
+          'Menu Utama',
+          subtitle: 'Akses fitur pengelolaan SDM.',
+        ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: _panelDecoration(),
+        AppCard(
+          padding: const EdgeInsets.all(12),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth / 4;
@@ -338,41 +297,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   for (final item in menus)
                     SizedBox(
                       width: width,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: item.onPressed,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 2,
-                            vertical: 4,
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEDF6F0),
-                                  borderRadius: BorderRadius.circular(16),
+                      child: PressScale(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: item.onPressed,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 4,
+                            ),
+                            child: Column(
+                              children: [
+                                if (item.gold)
+                                  IconTile.gold(item.icon, size: 48)
+                                else
+                                  IconTile(item.icon, size: 48),
+                                const SizedBox(height: 8),
+                                Text(
+                                  item.label,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.3,
+                                  ),
                                 ),
-                                child: Icon(
-                                  item.icon,
-                                  color: AppColors.primary,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                item.label,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -390,38 +342,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
+        const SectionTitle(
           'Aktivitas Terkini',
-          'Kehadiran, pengajuan, dan agenda perusahaan.',
+          subtitle: 'Kehadiran, pengajuan, dan agenda perusahaan.',
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: _panelDecoration(),
-          width: double.infinity,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: SizedBox(
+            width: double.infinity,
             child: DashboardActivityPanel(
               key: _activityKey,
               tenantId: tenant.id,
               repository: widget.repository,
             ),
           ),
-        ),
-      ],
-    );
-  }
-
-  BoxDecoration _panelDecoration() {
-    return BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppColors.border),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.primary.withValues(alpha: 0.04),
-          blurRadius: 20,
-          offset: const Offset(0, 6),
         ),
       ],
     );
@@ -581,34 +516,34 @@ class _SummaryPanelState extends State<_SummaryPanel> {
       _SummaryItem(
         target: _SummaryTarget.activeEmployees,
         title: 'Karyawan Aktif',
-        value: _active?.toString() ?? '—',
+        value: _active,
         badge: _activeLoading ? 'Memuat' : 'Saat ini',
         icon: AppIcons.groupsRounded,
-        color: const Color(0xFF16845B),
-        tint: const Color(0xFFE6F5EA),
+        color: AppColors.primaryLight,
+        tint: AppColors.mint,
       ),
       _SummaryItem(
         target: _SummaryTarget.attendance,
         title: 'Absensi Tercatat',
-        value: report?.recordedAttendance.toString() ?? '—',
+        value: report?.recordedAttendance,
         badge: _reportLoading ? 'Memuat' : 'Tanggal akhir',
         icon: AppIcons.eventAvailableRounded,
-        color: const Color(0xFF16845B),
-        tint: const Color(0xFFE6F5EA),
+        color: AppColors.primaryLight,
+        tint: AppColors.mint,
       ),
       _SummaryItem(
         target: _SummaryTarget.leave,
         title: 'Cuti Menunggu',
-        value: report?.pendingLeave.toString() ?? '—',
+        value: report?.pendingLeave,
         badge: _reportLoading ? 'Memuat' : 'Dalam periode',
         icon: AppIcons.flightRounded,
-        color: const Color(0xFF9A681A),
-        tint: const Color(0xFFFFF3DB),
+        color: AppColors.goldDeep,
+        tint: AppColors.goldBackground,
       ),
       _SummaryItem(
         target: _SummaryTarget.payroll,
         title: 'Payslip Terbit',
-        value: report?.publishedPayslips.toString() ?? '—',
+        value: report?.publishedPayslips,
         badge: _reportLoading ? 'Memuat' : 'Bulan tanggal akhir',
         icon: AppIcons.accountBalanceWalletRounded,
         color: const Color(0xFF6653A5),
@@ -637,8 +572,10 @@ class _SummaryPanelState extends State<_SummaryPanel> {
         widget.buildGrid(items),
         if (_activeError != null || _reportError != null) ...[
           const SizedBox(height: 8),
-          if (_activeError != null) Text(_activeError!),
-          if (_reportError != null) Text(_reportError!),
+          if (_activeError != null) InlineNotice.error(_activeError!),
+          if (_activeError != null && _reportError != null)
+            const SizedBox(height: 8),
+          if (_reportError != null) InlineNotice.error(_reportError!),
           TextButton(onPressed: refresh, child: const Text('Coba lagi')),
         ],
       ],
@@ -651,7 +588,7 @@ enum _SummaryTarget { activeEmployees, attendance, leave, payroll }
 class _SummaryItem {
   final _SummaryTarget target;
   final String title;
-  final String value;
+  final int? value;
   final String badge;
   final IconData icon;
   final Color color;
@@ -672,50 +609,7 @@ class _MenuItem {
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool gold;
 
-  const _MenuItem(this.label, this.icon, this.onPressed);
-}
-
-class _HeaderWavePainter extends CustomPainter {
-  const _HeaderWavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final back = Path()
-      ..moveTo(size.width * 0.45, size.height)
-      ..cubicTo(
-        size.width * 0.7,
-        size.height * 0.95,
-        size.width * 0.85,
-        size.height * 0.7,
-        size.width,
-        size.height * 0.62,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-      back,
-      Paint()..color = Colors.white.withValues(alpha: 0.07),
-    );
-
-    final front = Path()
-      ..moveTo(size.width * 0.65, size.height)
-      ..cubicTo(
-        size.width * 0.8,
-        size.height * 0.9,
-        size.width * 0.9,
-        size.height * 0.8,
-        size.width,
-        size.height * 0.76,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-      front,
-      Paint()..color = Colors.white.withValues(alpha: 0.08),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeaderWavePainter oldDelegate) => false;
+  const _MenuItem(this.label, this.icon, this.onPressed, {this.gold = false});
 }

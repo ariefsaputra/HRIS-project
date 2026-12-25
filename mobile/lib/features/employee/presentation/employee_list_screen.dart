@@ -9,6 +9,15 @@ import '../data/employee_list_repository.dart';
 import '../data/employee_profile_repository.dart';
 import 'employee_add_screen.dart';
 import 'employee_photo.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/wave_header.dart';
 
 class EmployeeListScreen extends StatelessWidget {
   final TenantModel tenant;
@@ -47,35 +56,21 @@ class EmployeeListScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const SectionTitle(
                   'Tambah karyawan',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Tambah satu karyawan di sini, atau impor banyak karyawan lewat portal web.',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
+                  subtitle:
+                      'Tambah satu karyawan di sini, atau impor banyak karyawan lewat portal web.',
                 ),
                 const SizedBox(height: 16),
-                _AddMethodCard(
-                  icon: AppIcons.personAddAlt1Outlined,
+                MenuCard(
+                  leading: const IconTile(AppIcons.personAddAlt1Outlined),
                   title: 'Tambah satu',
                   description: 'Isi data untuk satu karyawan.',
                   onTap: () =>
                       Navigator.pop(sheetContext, EmployeeAddMethod.single),
                 ),
-                const SizedBox(height: 10),
-                _AddMethodCard(
-                  icon: AppIcons.uploadFileOutlined,
+                MenuCard(
+                  leading: const IconTile.gold(AppIcons.uploadFileOutlined),
                   title: 'Upload batch',
                   description: 'Tambahkan beberapa karyawan melalui berkas.',
                   onTap: () =>
@@ -99,62 +94,35 @@ class EmployeeListScreen extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            Container(
-              color: AppColors.primary,
-              padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Karyawan',
-                              style: TextStyle(
-                                fontFamily: AppTypography.headingFont,
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.8,
-                              ),
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Kelola data karyawan dan penugasan lokasi.',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      IconButton.filled(
-                        tooltip: 'Tambah karyawan',
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.primary,
-                          disabledBackgroundColor: Colors.white54,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: onAddSelected == null
-                            ? null
-                            : () => _showAddMethods(context),
-                        icon: const Icon(AppIcons.addRounded, size: 28),
-                      ),
-                    ],
+            WaveHeader(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Expanded(
+                    child: WaveHeaderText(
+                      title: 'Karyawan',
+                      subtitle: 'Kelola data karyawan dan penugasan lokasi.',
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  IconButton.filled(
+                    tooltip: 'Tambah karyawan',
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.goldLight,
+                      foregroundColor: AppColors.primaryDark,
+                      disabledBackgroundColor: Colors.white54,
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: onAddSelected == null
+                        ? null
+                        : () => _showAddMethods(context),
+                    icon: const Icon(AppIcons.addRounded, size: 28),
+                  ),
+                ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
@@ -331,7 +299,7 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
             Material(
               color: AppColors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.field,
                 side: const BorderSide(color: AppColors.border),
               ),
               child: PopupMenuButton<String>(
@@ -394,35 +362,32 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
         ),
         const SizedBox(height: 16),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 5)
         else if (_error != null)
-          _ListMessage(
-            title: _error!,
-            action: TextButton(
-              onPressed: () => _load(_requestedPage),
-              child: const Text('Coba lagi'),
-            ),
-          )
+          LoadFailure(message: _error!, onRetry: () => _load(_requestedPage))
         else if (result != null) ...[
           if (result.employees.isEmpty)
-            _ListMessage(
-              title: _search.isEmpty && _status != null
+            EmptyState(
+              _search.isEmpty && _status != null
                   ? 'Tidak ada karyawan dengan status ini.'
                   : _search.isEmpty
                   ? 'Belum ada karyawan pada halaman ini.'
                   : 'Tidak ada karyawan yang cocok dengan pencarian.',
+              icon: AppIcons.groupsRounded,
             )
           else
-            ...result.employees.map(
-              (employee) => _EmployeeCard(
-                employee,
-                tenantId: widget.tenant.id,
-                photoRepository: widget.profileRepository,
-                onTap: widget.onEmployeeSelected == null
-                    ? null
-                    : () => widget.onEmployeeSelected!(employee),
+            for (final (index, employee) in result.employees.indexed)
+              Reveal(
+                index: index,
+                child: _EmployeeCard(
+                  employee,
+                  tenantId: widget.tenant.id,
+                  photoRepository: widget.profileRepository,
+                  onTap: widget.onEmployeeSelected == null
+                      ? null
+                      : () => widget.onEmployeeSelected!(employee),
+                ),
               ),
-            ),
           const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -431,10 +396,7 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
             children: [
               Text(
                 '${result.total} karyawan · Halaman ${result.currentPage}',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
+                style: AppTypography.caption,
               ),
               Wrap(
                 children: [
@@ -467,31 +429,6 @@ class _EmployeeResultsState extends State<_EmployeeResults> {
   }
 }
 
-class _ListMessage extends StatelessWidget {
-  final String title;
-  final Widget? action;
-
-  const _ListMessage({required this.title, this.action});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Text(title, textAlign: TextAlign.center),
-          ?action,
-        ],
-      ),
-    );
-  }
-}
-
 class _EmployeeCard extends StatelessWidget {
   final EmployeeListItem employee;
   final VoidCallback? onTap;
@@ -515,167 +452,42 @@ class _EmployeeCard extends StatelessWidget {
       'terminated' => 'Diberhentikan',
       _ => employee.status,
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    if (photoRepository != null)
-                      EmployeePhoto(
-                        key: ValueKey(
-                          '$tenantId:${employee.id}:${employee.hasPhoto}',
-                        ),
-                        tenantId: tenantId,
-                        employeeId: employee.id,
-                        name: employee.name,
-                        hasPhoto: employee.hasPhoto,
-                        radius: 25,
-                        repository: photoRepository!,
-                      )
-                    else
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundColor: AppColors.successBackground,
-                        child: Text(
-                          employee.name.characters.first.toUpperCase(),
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            employee.name,
-                            style: const TextStyle(
-                              fontFamily: AppTypography.headingFont,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: employee.status == 'active'
-                                  ? AppColors.successBackground
-                                  : AppColors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              status,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (onTap != null)
-                      const Icon(
-                        AppIcons.chevronRightRounded,
-                        color: AppColors.textSecondary,
-                      ),
-                  ],
-                ),
-              ),
+    return AppCard(
+      onTap: onTap,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          if (photoRepository != null)
+            EmployeePhoto(
+              key: ValueKey('$tenantId:${employee.id}:${employee.hasPhoto}'),
+              tenantId: tenantId,
+              employeeId: employee.id,
+              name: employee.name,
+              hasPhoto: employee.hasPhoto,
+              radius: 25,
+              repository: photoRepository!,
+            )
+          else
+            InitialAvatar(employee.name, radius: 25),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(employee.name, style: AppTypography.cardTitle),
+                const SizedBox(height: 4),
+                StatusBadge(status, tone: employeeTone(employee.status)),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddMethodCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback onTap;
-
-  const _AddMethodCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDF6F0),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: AppColors.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.headingFont,
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                AppIcons.chevronRightRounded,
-                color: AppColors.textSecondary,
-              ),
-            ],
           ),
-        ),
+          const SizedBox(width: 8),
+          if (onTap != null)
+            const Icon(
+              AppIcons.chevronRightRounded,
+              color: AppColors.textSecondary,
+            ),
+        ],
       ),
     );
   }

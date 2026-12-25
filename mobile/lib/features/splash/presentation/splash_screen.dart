@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/brand_logo.dart';
+import '../../../core/widgets/brand_landscape.dart';
 
 class SplashScreen extends StatefulWidget {
   final ValueChanged<BuildContext>? onFinished;
@@ -18,6 +22,9 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _progressAnimation;
+  late final Animation<double> _ringAnimation;
+  late final Animation<double> _nameAnimation;
+  late final Animation<double> _footerAnimation;
 
   @override
   void initState() {
@@ -45,6 +52,21 @@ class _SplashScreenState extends State<SplashScreen>
       curve: Curves.easeInOut,
     );
 
+    _ringAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.12, 0.68, curve: Curves.easeInOutCubic),
+    );
+
+    _nameAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.18, 0.62, curve: AppMotion.enter),
+    );
+
+    _footerAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0, 0.5, curve: AppMotion.enter),
+    );
+
     _controller.forward().whenComplete(() {
       if (mounted) {
         widget.onFinished?.call(context);
@@ -60,6 +82,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final reduced = AppMotion.reduced(context);
     final screenSize = MediaQuery.sizeOf(context);
     final isWide = screenSize.width > 700;
     final isCompact = screenSize.height < 680;
@@ -97,13 +120,14 @@ class _SplashScreenState extends State<SplashScreen>
               child: SizedBox(
                 width: isWide ? 700 : double.infinity,
                 height: isWide ? 175 : screenSize.height * 0.19,
-                child: Image.asset(
-                  'assets/images/orvanta_login_footer.png',
-                  fit: isWide ? BoxFit.contain : BoxFit.cover,
-                  alignment: Alignment.bottomCenter,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const SizedBox.shrink();
-                  },
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: Offset(0, reduced ? 0 : 0.5),
+                    end: Offset.zero,
+                  ).animate(_footerAnimation),
+                  child: BrandLandscape(
+                    fit: isWide ? BoxFit.contain : BoxFit.cover,
+                  ),
                 ),
               ),
             ),
@@ -121,7 +145,7 @@ class _SplashScreenState extends State<SplashScreen>
                   child: SlideTransition(
                     position:
                         Tween<Offset>(
-                          begin: const Offset(0, 0.05),
+                          begin: Offset(0, reduced ? 0 : 0.05),
                           end: Offset.zero,
                         ).animate(
                           CurvedAnimation(
@@ -138,56 +162,34 @@ class _SplashScreenState extends State<SplashScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ScaleTransition(
-                          scale: _scaleAnimation,
-                          child: Container(
-                            width: logoSize,
-                            height: logoSize,
-                            padding: EdgeInsets.all(isCompact ? 18 : 22),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.accent.withValues(alpha: 0.55),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  blurRadius: 32,
-                                  offset: const Offset(0, 14),
-                                ),
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  blurRadius: 0,
-                                  spreadRadius: 7,
-                                ),
-                              ],
-                            ),
-                            child: Image.asset(
-                              'assets/images/orvanta_logo.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Icon(
-                                  AppIcons.businessRounded,
-                                  size: logoSize * 0.62,
-                                  color: AppColors.primary,
-                                );
-                              },
-                            ),
+                          scale: reduced
+                              ? kAlwaysCompleteAnimation
+                              : _scaleAnimation,
+                          child: BrandLogo(
+                            size: logoSize,
+                            progress: reduced
+                                ? kAlwaysCompleteAnimation
+                                : _ringAnimation,
                           ),
                         ),
 
-                        SizedBox(height: isCompact ? 20 : 26),
+                        SizedBox(height: isCompact ? 24 : 30),
 
-                        Text(
-                          'ORVANTA',
-                          style: TextStyle(
-                            fontFamily: 'PlusJakartaSans',
-                            fontSize: isWide ? 32 : 29,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 2.4,
-                            color: AppColors.primary,
+                        AnimatedBuilder(
+                          animation: _nameAnimation,
+                          builder: (context, _) => Text(
+                            'ORVANTA',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontFamily: AppTypography.headingFont,
+                              fontSize: isWide ? 32 : 29,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: reduced
+                                  ? 2.4
+                                  : 10 - 7.6 * _nameAnimation.value,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
 
@@ -212,7 +214,7 @@ class _SplashScreenState extends State<SplashScreen>
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 2.2,
-                              color: Color(0xFF9A7A2E),
+                              color: AppColors.goldDeep,
                             ),
                           ),
                         ),
@@ -231,77 +233,25 @@ class _SplashScreenState extends State<SplashScreen>
 
                         SizedBox(height: isCompact ? 28 : 38),
 
-                        Container(
-                          width: isCompact ? 228 : 252,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: AppColors.border.withValues(alpha: 0.8),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.06,
-                                ),
-                                blurRadius: 22,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
+                        SizedBox(
+                          width: isCompact ? 180 : 200,
                           child: Column(
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.primaryLight,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 9),
-                                  Text(
-                                    'Menyiapkan aplikasi...',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                  ),
-                                  const Spacer(),
-                                  Icon(
-                                    AppIcons.autoAwesomeRounded,
-                                    size: 15,
-                                    color: AppColors.accent.withValues(
-                                      alpha: 0.95,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
                               AnimatedBuilder(
                                 animation: _progressAnimation,
-                                builder: (context, child) {
-                                  return ClipRRect(
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: LinearProgressIndicator(
+                                builder: (context, child) =>
+                                    LinearProgressIndicator(
                                       value: _progressAnimation.value,
                                       minHeight: 4,
-                                      backgroundColor: AppColors.sage
-                                          .withValues(alpha: 0.28),
-                                      valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
-                                            AppColors.primary,
-                                          ),
+                                      borderRadius: AppRadius.pill,
+                                      color: AppColors.gold,
+                                      backgroundColor: AppColors.border,
                                     ),
-                                  );
-                                },
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Menyiapkan aplikasi...',
+                                style: AppTypography.caption,
                               ),
                             ],
                           ),

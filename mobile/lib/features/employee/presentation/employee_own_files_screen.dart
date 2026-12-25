@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/network/private_file_link.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_own_files_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class EmployeeOwnFilesScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -82,6 +85,7 @@ class _EmployeeOwnFilesScreenState extends State<EmployeeOwnFilesScreen> {
           failure: 'Kontrak tidak dapat dimuat.',
           onRetry: () => setState(_loadContracts),
           item: (contract) => ListTile(
+            leading: const IconTile.gold(AppIcons.editNoteRounded),
             title: Text(contract.number),
             subtitle: Text(
               '${_contractType(contract.type)} · '
@@ -99,6 +103,7 @@ class _EmployeeOwnFilesScreenState extends State<EmployeeOwnFilesScreen> {
           failure: 'Dokumen tidak dapat dimuat.',
           onRetry: () => setState(_loadDocuments),
           item: (document) => ListTile(
+            leading: const IconTile(AppIcons.folderOpenOutlined),
             title: Text(document.title),
             subtitle: Text(
               '${document.filename} · ${(document.sizeBytes / 1024).ceil()} KB',
@@ -127,31 +132,25 @@ class _EmployeeOwnFilesScreenState extends State<EmployeeOwnFilesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
+        SectionTitle(title),
         const SizedBox(height: 10),
         FutureBuilder<List<T>>(
           future: future,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton(rows: 1);
             }
             if (snapshot.hasError) {
               return LoadFailure(message: failure, onRetry: onRetry);
             }
             if (snapshot.requireData.isEmpty) {
-              return Text(
-                empty,
-                style: const TextStyle(color: AppColors.textSecondary),
-              );
+              return EmptyState(empty, icon: AppIcons.folderOpenOutlined);
             }
-            return Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: Column(children: snapshot.requireData.map(item).toList()),
+            return AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: revealAll(snapshot.requireData.map(item).toList()),
+              ),
             );
           },
         ),

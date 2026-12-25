@@ -13,6 +13,15 @@ import '../data/employee_profile_repository.dart';
 import 'employee_additional_locations.dart';
 import 'employee_edit_screen.dart';
 import 'employee_photo.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/brand_swoosh.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 enum _ProfileSection {
   overview,
@@ -392,7 +401,10 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: AppSkeleton(rows: 4),
+            )
           : _error != null
           ? _Message(message: _error!, onRetry: _load)
           : profile == null
@@ -405,55 +417,55 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     left: 0,
                     right: 0,
                     height: 150,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.vertical(
-                          bottom: Radius.circular(24),
-                        ),
-                      ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.header,
+                      child: BrandSwoosh(child: SizedBox.expand()),
                     ),
                   ),
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _profileCard(profile),
-                            const SizedBox(height: 8),
+                            Reveal(child: _profileCard(profile)),
+                            const SizedBox(height: 16),
                             _tabs(),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-                              child: switch (_section) {
-                                _ProfileSection.overview => _personalData(
-                                  profile,
-                                ),
-                                _ProfileSection.location => _locationSection(),
-                                _ProfileSection.shift => _shiftSection(),
-                                _ProfileSection.others => _otherOptions(
-                                  profile,
-                                ),
-                                _ProfileSection.assignments => Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _otherOptions(profile),
-                                    _assignments(),
-                                  ],
-                                ),
-                                _ProfileSection.contracts ||
-                                _ProfileSection.documents => Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _otherOptions(profile),
-                                    _records(),
-                                  ],
-                                ),
-                              },
+                              padding: const EdgeInsets.only(top: 20),
+                              child: Reveal(
+                                key: ValueKey(_section),
+                                child: switch (_section) {
+                                  _ProfileSection.overview => _personalData(
+                                    profile,
+                                  ),
+                                  _ProfileSection.location =>
+                                    _locationSection(),
+                                  _ProfileSection.shift => _shiftSection(),
+                                  _ProfileSection.others => _otherOptions(
+                                    profile,
+                                  ),
+                                  _ProfileSection.assignments => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _otherOptions(profile),
+                                      _assignments(),
+                                    ],
+                                  ),
+                                  _ProfileSection.contracts ||
+                                  _ProfileSection.documents => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _otherOptions(profile),
+                                      _records(),
+                                    ],
+                                  ),
+                                },
+                              ),
                             ),
                           ],
                         ),
@@ -487,13 +499,13 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
           Text(
             employee.name,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: AppTypography.headingFont,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.pageTitle.copyWith(fontSize: 22),
           ),
-          if (_current?.position != null) Text(_current!.position!),
+          if (_current?.position != null)
+            Text(
+              _current!.position!,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
           const SizedBox(height: 6),
           _Status(employee.status),
           const SizedBox(height: 18),
@@ -566,17 +578,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            'Informasi Karyawan',
-            style: TextStyle(
-              fontFamily: AppTypography.headingFont,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
+        const SectionTitle('Informasi Karyawan'),
         const SizedBox(height: 10),
         _Panel(
           shadow: true,
@@ -638,7 +640,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       children: [
         const SizedBox(height: 16),
         _Panel(
-          color: AppColors.successBackground,
+          color: AppColors.mint,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -677,7 +679,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
               const _Heading('Riwayat Penugasan'),
               const SizedBox(height: 12),
               if (_historyLoading)
-                const Center(child: CircularProgressIndicator())
+                const AppSkeleton(rows: 2, bare: true)
               else if (_historyError != null)
                 _Message(message: _historyError!, onRetry: _loadHistory)
               else if (_history == null || _history!.isEmpty)
@@ -689,10 +691,13 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          AppIcons.circle,
-                          size: 12,
-                          color: AppColors.primary,
+                        const Padding(
+                          padding: EdgeInsets.only(top: 5),
+                          child: Icon(
+                            AppIcons.circle,
+                            size: 10,
+                            color: AppColors.gold,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -701,9 +706,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                             children: [
                               Text(
                                 item.position ?? 'Jabatan tidak tersedia',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: AppTypography.cardTitle,
                               ),
                               Text(
                                 item.department ?? 'Departemen tidak tersedia',
@@ -739,14 +742,15 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       _ => 3,
     };
     final labels = ['Data Diri', 'Penugasan Lokasi', 'Shift', 'Lainnya'];
-    return Container(
-      color: AppColors.surface,
+    return AppCard(
+      padding: const EdgeInsets.all(5),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: List.generate(labels.length, (index) {
             final active = selected == index;
             return InkWell(
+              borderRadius: AppRadius.field,
               onTap: () {
                 if (index == 2) {
                   _openShift();
@@ -760,25 +764,27 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   });
                 }
               },
-              child: Container(
+              child: AnimatedContainer(
+                duration: AppMotion.reduced(context)
+                    ? Duration.zero
+                    : AppMotion.medium,
+                curve: AppMotion.move,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
+                  horizontal: 13,
+                  vertical: 11,
                 ),
                 decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: active ? AppColors.primary : Colors.transparent,
-                      width: 2,
-                    ),
-                  ),
+                  color: active
+                      ? AppColors.primary
+                      : AppColors.primary.withValues(alpha: 0),
+                  borderRadius: AppRadius.field,
                 ),
                 child: Text(
                   labels[index],
                   style: TextStyle(
-                    color: active ? AppColors.primary : AppColors.textSecondary,
+                    color: active ? Colors.white : AppColors.textSecondary,
                     fontSize: 12,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -795,49 +801,33 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        const SectionTitle(
           'Lokasi Penugasan',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
+          subtitle: 'Lokasi kerja pada penugasan HR saat ini.',
         ),
-        const SizedBox(height: 4),
-        const Text('Lokasi kerja pada penugasan HR saat ini.'),
         const SizedBox(height: 14),
         if (_locationLoading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 2, bare: true)
         else if (_locationError != null)
           _Message(message: _locationError!, onRetry: _loadLocation)
         else if (assignment?.locationId == null)
-          const _Panel(child: Text('Belum ada lokasi pada penugasan saat ini.'))
+          const EmptyState(
+            'Belum ada lokasi pada penugasan saat ini.',
+            icon: AppIcons.locationOnOutlined,
+          )
         else if (location != null)
           _Panel(
             shadow: true,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.successBackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    AppIcons.locationOnOutlined,
-                    color: AppColors.primary,
-                  ),
-                ),
+                const IconTile(AppIcons.locationOnOutlined),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        location.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      Text(location.name, style: AppTypography.cardTitle),
                       Text(
                         location.address?.trim().isNotEmpty == true
                             ? location.address!
@@ -890,14 +880,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Riwayat jadwal',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
+        const SectionTitle('Riwayat jadwal'),
         if (widget.tenant.canAccessAdminDashboard &&
             widget.onAssignSchedule != null) ...[
           const SizedBox(height: 12),
@@ -909,7 +892,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
         ],
         const SizedBox(height: 12),
         if (_scheduleLoading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 2, bare: true)
         else if (_scheduleError != null)
           _Message(
             message: _scheduleError!,
@@ -917,7 +900,10 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
           )
         else if (result != null) ...[
           if (result.assignments.isEmpty)
-            const _Panel(child: Text('Belum ada penugasan jadwal.'))
+            const EmptyState(
+              'Belum ada penugasan jadwal.',
+              icon: AppIcons.eventNoteOutlined,
+            )
           else
             for (final item in result.assignments)
               Padding(
@@ -928,7 +914,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     children: [
                       Text(
                         item.name ?? 'Nama jadwal tidak tersedia',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: AppTypography.cardTitle,
                       ),
                       Text(
                         '${_date(item.from)} – ${item.to == null ? 'Tanpa tanggal akhir' : _date(item.to!)}',
@@ -963,16 +949,34 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     spacing: 8,
     runSpacing: 8,
     children: [
-      TextButton(onPressed: _openAssignments, child: const Text('Penugasan')),
-      TextButton(
-        onPressed: () => _openRecords(_ProfileSection.contracts),
-        child: const Text('Kontrak'),
+      _option('Penugasan', _ProfileSection.assignments, _openAssignments),
+      _option(
+        'Kontrak',
+        _ProfileSection.contracts,
+        () => _openRecords(_ProfileSection.contracts),
       ),
-      TextButton(
-        onPressed: () => _openRecords(_ProfileSection.documents),
-        child: const Text('Dokumen'),
+      _option(
+        'Dokumen',
+        _ProfileSection.documents,
+        () => _openRecords(_ProfileSection.documents),
       ),
     ],
+  );
+
+  Widget _option(
+    String label,
+    _ProfileSection section,
+    VoidCallback onTap,
+  ) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      backgroundColor: _section == section ? AppColors.mint : AppColors.surface,
+      side: BorderSide(
+        color: _section == section ? AppColors.primaryLight : AppColors.border,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    ),
+    child: Text(label),
   );
 
   Future<void> _openDocument(EmployeeDocument document) async {
@@ -1007,7 +1011,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
               _Heading(contracts ? 'Kontrak Karyawan' : 'Dokumen Karyawan'),
               const SizedBox(height: 12),
               if (_recordsLoading)
-                const Center(child: CircularProgressIndicator())
+                const AppSkeleton(rows: 2, bare: true)
               else if (_recordsError != null)
                 _Message(message: _recordsError!, onRetry: _loadRecords)
               else if (contracts && (_contracts?.isEmpty ?? true))
@@ -1021,10 +1025,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.number,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        Text(item.number, style: AppTypography.cardTitle),
                         Text('${item.type} · ${item.status}'),
                         Text(
                           '${_date(item.start)} – ${item.end == null ? 'Tanpa tanggal akhir' : _date(item.end!)}',
@@ -1042,10 +1043,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        Text(item.title, style: AppTypography.cardTitle),
                         Text(item.type),
                         Text(item.filename),
                         if (widget.tenant.isOwner)
@@ -1084,24 +1082,8 @@ class _Panel extends StatelessWidget {
     this.shadow = false,
   });
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppColors.border),
-      boxShadow: shadow
-          ? [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 5),
-              ),
-            ]
-          : null,
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      AppCard(color: color, raised: shadow, child: child);
 }
 
 class _Info extends StatelessWidget {
@@ -1127,7 +1109,15 @@ class _Info extends StatelessWidget {
           children: [
             Icon(icon, size: 19, color: AppColors.primary),
             const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: status != null
@@ -1138,7 +1128,10 @@ class _Info extends StatelessWidget {
                   : Text(
                       value == null || value!.isEmpty ? '—' : value!,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
             ),
           ],
@@ -1159,14 +1152,9 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(AppIcons.workOutline, color: AppColors.primary),
+      const IconTile.gold(AppIcons.workOutline, size: 36),
       const SizedBox(width: 10),
-      Expanded(
-        child: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-        ),
-      ),
+      Expanded(child: SectionTitle(title)),
     ],
   );
 }
@@ -1179,41 +1167,40 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
-    child: Material(
-      color: AppColors.surface,
-      elevation: 2,
-      shadowColor: Colors.black12,
-      borderRadius: BorderRadius.circular(14),
+    child: PressScale(
+      enabled: onTap != null,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
+        borderRadius: AppRadius.tile,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onTap == null)
+                IconTile(
                   icon,
-                  size: 24,
-                  color: onTap == null
-                      ? AppColors.textDisabled
-                      : AppColors.primary,
-                ),
-                const SizedBox(height: 4),
-                Text(
+                  color: AppColors.textDisabled,
+                  background: AppColors.surfaceVariant,
+                )
+              else
+                IconTile(icon),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                   label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,
+                    fontWeight: FontWeight.w600,
                     color: onTap == null
                         ? AppColors.textDisabled
                         : AppColors.textPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1227,14 +1214,7 @@ class _Message extends StatelessWidget {
   const _Message({required this.message, this.onRetry});
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(message, textAlign: TextAlign.center),
-        if (onRetry != null)
-          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-      ],
-    ),
+    child: LoadFailure(message: message, onRetry: onRetry),
   );
 }
 
@@ -1242,19 +1222,8 @@ class _Status extends StatelessWidget {
   final String value;
   const _Status(this.value);
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: value == 'active'
-          ? AppColors.successBackground
-          : AppColors.surfaceVariant,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      _statusText(value),
-      style: const TextStyle(color: AppColors.primary, fontSize: 12),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      StatusBadge(_statusText(value), tone: employeeTone(value));
 }
 
 String _statusText(String status) => switch (status) {

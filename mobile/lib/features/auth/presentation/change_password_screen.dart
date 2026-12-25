@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../providers/auth_providers.dart';
 import 'password_failure.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -98,7 +102,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: revealAll([
+                    const Center(
+                      child: IconTile(AppIcons.lockOutline, size: 72),
+                    ),
+                    const SizedBox(height: 20),
                     _field(
                       _current,
                       'Kata sandi saat ini',
@@ -135,13 +143,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     ),
                     if (_error case final error?) ...[
                       const SizedBox(height: 8),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          style: const TextStyle(color: AppColors.error),
-                        ),
-                      ),
+                      InlineNotice.error(error),
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
@@ -151,7 +153,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       ),
                       child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),

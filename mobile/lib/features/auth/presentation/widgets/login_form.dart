@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/widgets/reveal.dart';
 
 typedef LoginCallback =
     Future<void> Function(String email, String password, bool rememberMe);
@@ -69,7 +71,7 @@ class _LoginFormState extends State<LoginForm> {
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: revealAll(from: 4, [
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
@@ -138,6 +140,7 @@ class _LoginFormState extends State<LoginForm> {
             runSpacing: 4,
             children: [
               InkWell(
+                borderRadius: AppRadius.tile,
                 onTap: () {
                   setState(() {
                     _rememberMe = !_rememberMe;
@@ -203,7 +206,7 @@ class _LoginFormState extends State<LoginForm> {
                     ],
                   ),
           ),
-        ],
+        ]),
       ),
     );
   }

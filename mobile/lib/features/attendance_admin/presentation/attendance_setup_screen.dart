@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../data/location_picker_services.dart';
 import '../data/admin_attendance_configuration_repository.dart';
 import 'work_location_picker_screen.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
 
 enum AttendanceSetupKind { location, timezone, shift, schedule }
 
@@ -222,10 +224,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
       controller: controller,
       keyboardType: keyboardType,
       validator: validator ?? _required,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label),
     ),
   );
 
@@ -257,7 +256,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
               key: _form,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: revealAll([
                   if (widget.kind != AttendanceSetupKind.timezone) ...[
                     _field('Kode', _code, validator: _codeValidator),
                     _field('Nama', _name),
@@ -273,9 +272,10 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                       icon: const Icon(AppIcons.gpsFixed),
                       label: const Text('Pilih lokasi di peta atau GPS'),
                     ),
+                    const SizedBox(height: 8),
                     const Text(
                       'Area peta dan pencarian tempat dikirim ke Overpass. Periksa alamat dan titik lokasi sebelum menyimpan.',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: AppTypography.caption,
                     ),
                     const SizedBox(height: 12),
                     _field(
@@ -302,7 +302,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                       validator: (v) => _number(v, 1, 100000, integer: true),
                       keyboardType: TextInputType.number,
                     ),
-                    const Text(
+                    const InlineNotice(
                       'Setelah lokasi dibuat, atur zona waktu absensi sebelum memilihnya sebagai default.',
                     ),
                   ],
@@ -310,10 +310,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: _locationId,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Lokasi',
-                        border: OutlineInputBorder(),
-                      ),
+                      decoration: const InputDecoration(labelText: 'Lokasi'),
                       items: [
                         for (final location in widget.locationsWithoutTimezone)
                           DropdownMenuItem(
@@ -362,7 +359,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                       validator: (v) => _number(v, 0, 240, integer: true),
                       keyboardType: TextInputType.number,
                     ),
-                    const Text(
+                    const InlineNotice(
                       'Shift yang dibuat di sini tidak memiliki jeda istirahat.',
                     ),
                   ],
@@ -372,7 +369,6 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Shift untuk hari kerja',
-                        border: OutlineInputBorder(),
                       ),
                       items: [
                         for (final shift in widget.shifts)
@@ -389,7 +385,10 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                           _workingDays.isEmpty ? null : _required(value),
                     ),
                     const SizedBox(height: 12),
-                    const Text('Pilih hari kerja:'),
+                    const Text(
+                      'Pilih hari kerja:',
+                      style: AppTypography.cardTitle,
+                    ),
                     for (var index = 0; index < weekdays.length; index++)
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -406,17 +405,14 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: const TextStyle(color: AppColors.error),
-                    ),
+                    InlineNotice.error(_error!),
                   ],
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _busy || _uncertain ? null : _submit,
                     child: Text(_busy ? 'Menyimpan...' : 'Simpan'),
                   ),
-                ],
+                ]),
               ),
             ),
           ),

@@ -5,6 +5,8 @@ import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../data/employee_profile_repository.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/reveal.dart';
 
 class EmployeePhoto extends StatefulWidget {
   final String tenantId;
@@ -93,7 +95,7 @@ class _EmployeePhotoState extends State<EmployeePhoto> {
     radius: widget.radius,
     backgroundColor: AppColors.successBackground,
     child: _loading
-        ? const CircularProgressIndicator()
+        ? const CircularProgressIndicator(strokeWidth: 2)
         : _error != null
         ? IconButton(
             tooltip: _error,
@@ -101,24 +103,21 @@ class _EmployeePhotoState extends State<EmployeePhoto> {
             icon: const Icon(AppIcons.brokenImageOutlined),
           )
         : _bytes != null
-        ? ClipOval(
-            child: Image.memory(
-              _bytes!,
-              width: widget.radius * 2,
-              height: widget.radius * 2,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Tooltip(
-                message: 'Foto tidak dapat ditampilkan.',
-                child: Icon(AppIcons.brokenImageOutlined),
+        ? Reveal(
+            offset: 0,
+            child: ClipOval(
+              child: Image.memory(
+                _bytes!,
+                width: widget.radius * 2,
+                height: widget.radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Tooltip(
+                  message: 'Foto tidak dapat ditampilkan.',
+                  child: Icon(AppIcons.brokenImageOutlined),
+                ),
               ),
             ),
           )
-        : Text(
-            widget.name.characters.first.toUpperCase(),
-            style: TextStyle(
-              fontSize: widget.radius * 0.65,
-              color: AppColors.primary,
-            ),
-          ),
+        : InitialAvatar(widget.name, radius: widget.radius),
   );
 }

@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/reveal.dart';
 
 class LoginHeader extends StatelessWidget {
   const LoginHeader({super.key});
@@ -13,14 +16,17 @@ class LoginHeader extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: topInset + 24),
       child: Column(
-        children: [
-          Image.asset(
-            'assets/images/orvanta_logo.png',
-            width: 96,
-            height: 96,
-            fit: BoxFit.contain,
+        children: revealAll([
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: AppMotion.reduced(context)
+                ? Duration.zero
+                : AppMotion.draw,
+            curve: AppMotion.move,
+            builder: (context, value, _) =>
+                BrandLogo(size: 96, progress: AlwaysStoppedAnimation(value)),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 18),
           const Text(
             'ORVANTA',
             style: TextStyle(
@@ -35,7 +41,7 @@ class LoginHeader extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w700,
               letterSpacing: 4,
-              color: AppColors.accent,
+              color: AppColors.goldDeep,
             ),
           ),
           const SizedBox(height: 22),
@@ -61,7 +67,7 @@ class LoginHeader extends StatelessWidget {
               height: 1.5,
             ),
           ),
-        ],
+        ]),
       ),
     );
   }

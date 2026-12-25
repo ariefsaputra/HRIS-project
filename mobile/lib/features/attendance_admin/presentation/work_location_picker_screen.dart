@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../data/location_picker_services.dart';
 import 'work_location_map.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
 
 class SelectedWorkLocation {
   final GeoPoint point;
@@ -158,6 +160,7 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
             const Text(
               'Pilih titik di peta atau gunakan GPS saat berada di lokasi kerja. '
               'Area peta dan pencarian tempat dikirim ke Overpass.',
+              style: AppTypography.caption,
             ),
             const SizedBox(height: 12),
             widget.mapBuilder?.call(
@@ -179,9 +182,9 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
               label: Text(_locating ? 'Mencari GPS...' : 'Gunakan lokasi GPS'),
             ),
             if (_locationMessage != null)
-              Text(
-                _locationMessage!,
-                style: const TextStyle(color: AppColors.error),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: InlineNotice.error(_locationMessage!),
               ),
             const SizedBox(height: 12),
             TextField(
@@ -190,7 +193,7 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
               onSubmitted: (_) => _search(),
               decoration: const InputDecoration(
                 labelText: 'Filter nama tempat (opsional)',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(AppIcons.searchRounded),
               ),
             ),
             const SizedBox(height: 8),
@@ -204,15 +207,17 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
             if (!_places.isConfigured)
               const Text(
                 'Overpass belum dikonfigurasi. Hubungi administrator untuk menyiapkan URL Overpass.',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: AppTypography.caption,
               ),
             if (_searchMessage != null)
-              Text(
-                _searchMessage!,
-                style: const TextStyle(color: AppColors.error),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: InlineNotice.error(_searchMessage!),
               ),
             for (final place in _results)
               ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const IconTile(AppIcons.locationOnOutlined, size: 40),
                 title: Text(
                   place.name,
                   maxLines: 2,
@@ -230,6 +235,7 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
               _point == null
                   ? 'Belum ada titik dipilih.'
                   : 'Titik: ${_point!.latitude.toStringAsFixed(7)}, ${_point!.longitude.toStringAsFixed(7)}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             if (_selectedFromGps && _gps != null)
               Text(

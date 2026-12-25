@@ -6,6 +6,13 @@ import '../network/request_failure.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'self_service_request_list.dart';
+import 'app_badge.dart';
+import 'app_card.dart';
+import 'app_loading.dart';
+import 'initial_avatar.dart';
+import 'load_failure.dart';
+import 'page_parts.dart';
+import 'reveal.dart';
 
 class ApprovalRequest {
   final String id;
@@ -246,67 +253,36 @@ class _ApprovalRequestListState extends State<ApprovalRequestList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        SectionTitle(
           'Daftar pengajuan',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          widget.isOwner
+          subtitle: widget.isOwner
               ? 'Anda dapat memutuskan pengajuan yang menunggu giliran Anda.'
               : 'HR dapat melihat pengajuan. Keputusan hanya untuk owner.',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
         const SizedBox(height: 14),
         if (_decisionError != null) ...[
-          Text(_decisionError!, style: const TextStyle(color: AppColors.error)),
+          InlineNotice.error(_decisionError!),
           const SizedBox(height: 12),
         ],
         if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
-        ] else if (result != null) ...[
+          const AppSkeleton()
+        else if (_error != null)
+          LoadFailure(message: _error!, onRetry: () => _load(_page))
+        else if (result != null) ...[
           if (result.requests.isEmpty)
-            Text('Belum ada pengajuan ${widget.noun}.')
+            EmptyState(
+              'Belum ada pengajuan ${widget.noun}.',
+              icon: AppIcons.eventNoteOutlined,
+            )
           else
-            for (final request in result.requests) _card(request),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} pengajuan · Halaman ${result.page}'),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: result.page > 1
-                        ? () => _load(result.page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  TextButton(
-                    onPressed: result.page < result.lastPage
-                        ? () => _load(result.page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: () => _load(1),
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
+            for (final (index, request) in result.requests.indexed)
+              Reveal(index: index, child: _card(request)),
+          ListPager(
+            summary: '${result.total} pengajuan',
+            page: result.page,
+            lastPage: result.lastPage,
+            onPage: _load,
+            onReload: () => _load(1),
           ),
         ],
       ],
@@ -314,7 +290,7 @@ class _ApprovalRequestListState extends State<ApprovalRequestList> {
   }
 
   Widget _card(ApprovalRequest request) {
-    const muted = TextStyle(color: AppColors.textSecondary, fontSize: 12);
+    const muted = AppTypography.caption;
     final status = switch (request.status) {
       'pending' => 'Menunggu',
       'approved' => 'Disetujui',
@@ -322,28 +298,33 @@ class _ApprovalRequestListState extends State<ApprovalRequestList> {
       'cancelled' => 'Dibatalkan',
       _ => request.status,
     };
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            request.employeeName,
-            style: const TextStyle(
-              fontFamily: AppTypography.headingFont,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              InitialAvatar(request.employeeName),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(request.employeeName, style: AppTypography.cardTitle),
+                    Text(request.employeeNumber, style: muted),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge(status, tone: requestTone(request.status)),
+            ],
           ),
-          Text('${request.employeeNumber} · $status', style: muted),
-          const SizedBox(height: 6),
-          Text(request.detail, style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 12),
+          Text(
+            request.detail,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 6),
           Text(request.reason, style: muted),
           if (request.currentStep != null && request.stepCount > 1)
@@ -355,27 +336,34 @@ class _ApprovalRequestListState extends State<ApprovalRequestList> {
           if (request.rejectionReason != null)
             Text(
               'Alasan penolakan: ${request.rejectionReason}',
-              style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
+              style: const TextStyle(color: AppColors.errorDeep, fontSize: 12),
             ),
           if (widget.isOwner && request.canDecide) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            const SizedBox(height: 14),
+            Row(
               children: [
-                FilledButton(
-                  onPressed: _decidingId == null
-                      ? () => _decide(request, approve: true)
-                      : null,
-                  child: Text(
-                    _decidingId == request.id ? 'Menyimpan...' : 'Setujui',
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _decidingId == null
+                        ? () => _decide(request, approve: true)
+                        : null,
+                    child: Text(
+                      _decidingId == request.id ? 'Menyimpan...' : 'Setujui',
+                    ),
                   ),
                 ),
-                OutlinedButton(
-                  onPressed: _decidingId == null
-                      ? () => _decide(request, approve: false)
-                      : null,
-                  child: const Text('Tolak'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _decidingId == null
+                        ? () => _decide(request, approve: false)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.errorDeep,
+                      minimumSize: const Size(double.infinity, 52),
+                    ),
+                    child: const Text('Tolak'),
+                  ),
                 ),
               ],
             ),

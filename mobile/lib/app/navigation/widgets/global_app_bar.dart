@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
@@ -7,6 +9,9 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../features/notifications/data/notification_inbox.dart';
 import '../../../features/notifications/notification_text.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/reveal.dart';
 
 class GlobalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMenuPressed;
@@ -192,36 +197,39 @@ class _NotificationMenuState extends State<_NotificationMenu> {
                       ),
                     ],
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Notifikasi',
-                        style: TextStyle(
-                          fontFamily: AppTypography.headingFont,
-                          color: AppColors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                  child: Reveal(
+                    offset: 8,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Notifikasi',
+                          style: TextStyle(
+                            fontFamily: AppTypography.headingFont,
+                            color: AppColors.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Informasi terbaru untuk Anda.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                          height: 1.4,
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Informasi terbaru untuk Anda.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(height: 1, color: AppColors.border),
-                      const SizedBox(height: 18),
-                      ListenableBuilder(
-                        listenable: widget.inbox,
-                        builder: (context, _) => _inboxContent(widget.inbox),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        const Divider(height: 1, color: AppColors.border),
+                        const SizedBox(height: 18),
+                        ListenableBuilder(
+                          listenable: widget.inbox,
+                          builder: (context, _) => _inboxContent(widget.inbox),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -270,7 +278,7 @@ class _NotificationMenuState extends State<_NotificationMenu> {
     if (items == null) {
       return inbox.failed
           ? const _Hint('Notifikasi tidak dapat dimuat. Tutup lalu buka lagi.')
-          : const Center(child: CircularProgressIndicator());
+          : const AppSkeleton(rows: 2, bare: true);
     }
     if (items.isEmpty) return const _Hint('Belum ada notifikasi.');
     return Column(
@@ -337,7 +345,29 @@ class _NotificationMenuState extends State<_NotificationMenu> {
   Widget _bell(bool hasUnread) => Badge(
     isLabelVisible: hasUnread,
     smallSize: 9,
-    child: const Icon(AppIcons.notificationsNoneRounded, size: 29),
+    child: _RingingBell(ringing: hasUnread),
+  );
+}
+
+/// Lonceng yang berayun sekali saat ada notifikasi yang belum dibaca.
+class _RingingBell extends StatelessWidget {
+  final bool ringing;
+
+  const _RingingBell({required this.ringing});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    key: ValueKey(ringing),
+    tween: Tween(begin: 0, end: 1),
+    duration: ringing && !AppMotion.reduced(context)
+        ? AppMotion.draw
+        : Duration.zero,
+    builder: (context, value, child) => Transform.rotate(
+      angle: ringing ? sin(value * pi * 6) * (1 - value) * 0.32 : 0,
+      alignment: Alignment.topCenter,
+      child: child,
+    ),
+    child: const Icon(AppIcons.notificationsNoneRounded, size: 27),
   );
 }
 

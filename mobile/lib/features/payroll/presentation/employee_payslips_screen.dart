@@ -9,6 +9,10 @@ import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_payslip_repository.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/reveal.dart';
 
 class EmployeePayslipsScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -76,7 +80,7 @@ class _EmployeePayslipsScreenState extends State<EmployeePayslipsScreen> {
           future: _result,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton();
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -86,15 +90,16 @@ class _EmployeePayslipsScreenState extends State<EmployeePayslipsScreen> {
             }
             final result = snapshot.requireData;
             if (result.payslips.isEmpty) {
-              return const Text(
+              return const EmptyState(
                 'Belum ada slip gaji yang diterbitkan.',
-                style: TextStyle(color: AppColors.textSecondary),
+                icon: AppIcons.requestQuoteOutlined,
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final payslip in result.payslips) _card(payslip),
+                for (final (index, payslip) in result.payslips.indexed)
+                  Reveal(index: index, child: _card(payslip)),
                 if (result.lastPage > 1)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -122,51 +127,49 @@ class _EmployeePayslipsScreenState extends State<EmployeePayslipsScreen> {
   }
 
   Widget _card(EmployeePayslip payslip) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: ExpansionTile(
-          key: PageStorageKey(payslip.id),
-          shape: const Border(),
-          title: Text(
-            formatMonth(payslip.period),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          subtitle: Text('Gaji bersih ${formatRupiah(payslip.netAmount)}'),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          children: [
-            _line(
-              'Hari kerja dibayar',
-              '${payslip.paidWorkdays} dari ${payslip.totalWorkdays}',
-            ),
-            _line('Gaji pokok', formatRupiah(payslip.baseAmount)),
-            for (final item in payslip.allowances)
-              _line(item.name, formatRupiah(item.amount)),
-            if (payslip.overtimeAmount != '0.00')
-              _line('Upah lembur', formatRupiah(payslip.overtimeAmount)),
-            _line('Gaji kotor', formatRupiah(payslip.grossAmount), bold: true),
-            const Divider(height: 20, color: AppColors.border),
-            // Potongan negatif adalah pajak yang dikembalikan kepada karyawan.
-            for (final item in payslip.deductions)
-              item.amount.startsWith('-')
-                  ? _line(
-                      '${item.name} (pengembalian)',
-                      formatRupiah(item.amount.substring(1)),
-                    )
-                  : _line(item.name, '-${formatRupiah(item.amount)}'),
-            _line('Total potongan', formatRupiah(payslip.deductionAmount)),
-            _line('Gaji bersih', formatRupiah(payslip.netAmount), bold: true),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _openingId == null ? () => _open(payslip) : null,
-              icon: const Icon(AppIcons.downloadOutlined),
-              label: Text(_openingId == payslip.id ? 'Membuka...' : 'Buka PDF'),
-            ),
-          ],
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: PageStorageKey(payslip.id),
+        shape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: const IconTile.gold(AppIcons.requestQuoteOutlined),
+        title: Text(
+          formatMonth(payslip.period),
+          style: AppTypography.cardTitle,
         ),
+        subtitle: Text('Gaji bersih ${formatRupiah(payslip.netAmount)}'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          _line(
+            'Hari kerja dibayar',
+            '${payslip.paidWorkdays} dari ${payslip.totalWorkdays}',
+          ),
+          _line('Gaji pokok', formatRupiah(payslip.baseAmount)),
+          for (final item in payslip.allowances)
+            _line(item.name, formatRupiah(item.amount)),
+          if (payslip.overtimeAmount != '0.00')
+            _line('Upah lembur', formatRupiah(payslip.overtimeAmount)),
+          _line('Gaji kotor', formatRupiah(payslip.grossAmount), bold: true),
+          const Divider(height: 20, color: AppColors.border),
+          // Potongan negatif adalah pajak yang dikembalikan kepada karyawan.
+          for (final item in payslip.deductions)
+            item.amount.startsWith('-')
+                ? _line(
+                    '${item.name} (pengembalian)',
+                    formatRupiah(item.amount.substring(1)),
+                  )
+                : _line(item.name, '-${formatRupiah(item.amount)}'),
+          _line('Total potongan', formatRupiah(payslip.deductionAmount)),
+          _line('Gaji bersih', formatRupiah(payslip.netAmount), bold: true),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _openingId == null ? () => _open(payslip) : null,
+            icon: const Icon(AppIcons.downloadOutlined),
+            label: Text(_openingId == payslip.id ? 'Membuka...' : 'Buka PDF'),
+          ),
+        ],
       ),
     );
   }

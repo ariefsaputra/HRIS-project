@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/picker_form_field.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_leave_repository.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/load_failure.dart';
 
 class EmployeeLeaveFormScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -138,24 +139,20 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
             future: _options,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppSkeleton(rows: 2);
               }
               if (snapshot.hasError) {
-                return Column(
-                  children: [
-                    const Text('Jenis cuti tidak dapat dimuat.'),
-                    TextButton(
-                      onPressed: () => setState(_load),
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
+                return LoadFailure(
+                  message: 'Jenis cuti tidak dapat dimuat.',
+                  onRetry: () => setState(_load),
                 );
               }
               final options = snapshot.requireData;
               if (options.types.isEmpty) {
-                return const Text(
+                return const EmptyState(
                   'Belum ada jenis cuti yang dapat diajukan. Hubungi '
                   'administrator.',
+                  icon: AppIcons.eventNoteOutlined,
                 );
               }
               return _form(options);
@@ -202,14 +199,7 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
           ),
           if (range != null) ...[
             const SizedBox(height: 8),
-            Text(
-              _balanceText(options, range),
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
+            InlineNotice(_balanceText(options, range)),
           ],
           const SizedBox(height: 14),
           TextFormField(
@@ -227,7 +217,7 @@ class _EmployeeLeaveFormScreenState extends State<EmployeeLeaveFormScreen> {
           ),
           const SizedBox(height: 14),
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AppColors.error)),
+            InlineNotice.error(_error!),
             const SizedBox(height: 12),
           ],
           FilledButton(

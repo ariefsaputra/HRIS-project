@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../providers/auth_providers.dart';
 import 'password_failure.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -67,19 +71,27 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: revealAll([
+                    const Center(
+                      child: IconTile.gold(AppIcons.mailOutline, size: 72),
+                    ),
+                    const SizedBox(height: 20),
                     const Text(
                       'Isi email akun Anda. Kami akan mengirim tautan untuk '
                       'membuat kata sandi baru.',
+                      textAlign: TextAlign.center,
                       style: TextStyle(height: 1.5),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
                       onFieldSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(labelText: 'Email'),
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        prefixIcon: Icon(AppIcons.mailOutline),
+                      ),
                       validator: (value) =>
                           RegExp(
                             r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
@@ -97,23 +109,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                     const SizedBox(height: 20),
                     if (_sent)
-                      Semantics(
-                        liveRegion: true,
-                        child: const Text(
-                          'Periksa email Anda. Jika email itu punya akun yang '
-                          'aktif, tautannya segera sampai dan berlaku 60 menit.',
-                          style: TextStyle(height: 1.5),
-                        ),
+                      const InlineNotice(
+                        'Periksa email Anda. Jika email itu punya akun yang '
+                        'aktif, tautannya segera sampai dan berlaku 60 menit.',
+                        tone: NoticeTone.success,
                       ),
-                    if (_error case final error?)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          style: const TextStyle(color: AppColors.error),
-                        ),
-                      ),
-                  ],
+                    if (_error case final error?) InlineNotice.error(error),
+                  ]),
                 ),
               ),
             ),

@@ -11,6 +11,7 @@ import 'forgot_password_screen.dart';
 import 'widgets/login_header.dart';
 import 'widgets/login_form.dart';
 import 'widgets/login_footer.dart';
+import '../../../core/widgets/app_card.dart';
 
 class LoginScreen extends ConsumerWidget {
   const LoginScreen({super.key});
@@ -124,8 +125,13 @@ class LoginScreen extends ConsumerWidget {
             if (authState.status == AuthStatus.loading)
               const Positioned.fill(
                 child: ColoredBox(
-                  color: Color(0x33000000),
-                  child: Center(child: CircularProgressIndicator()),
+                  color: Color(0x40103D32),
+                  child: Center(
+                    child: AppCard(
+                      raised: true,
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
                 ),
               ),
           ],

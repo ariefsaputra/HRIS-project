@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/hr_user_repository.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 /// Owner memberi dan mencabut akses HR.
 class HrUsersScreen extends StatefulWidget {
@@ -137,42 +142,50 @@ class _HrUsersScreenState extends State<HrUsersScreen> {
       appBar: widget.appBar,
       bottomNavigationBar: widget.bottomNavigationBar,
       children: [
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _email,
-                enabled: !_busy,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email HR'),
-                validator: (value) {
-                  final email = value?.trim() ?? '';
-                  return email.length > 255 ||
-                          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
-                      ? 'Masukkan email yang valid.'
-                      : null;
-                },
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: _busy ? null : _invite,
-                child: Text(_busy ? 'Memproses...' : 'Kirim undangan'),
-              ),
-            ],
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _email,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email HR',
+                    prefixIcon: Icon(AppIcons.mailOutline),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    return email.length > 255 ||
+                            !RegExp(
+                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                            ).hasMatch(email)
+                        ? 'Masukkan email yang valid.'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: _busy ? null : _invite,
+                  child: Text(_busy ? 'Memproses...' : 'Kirim undangan'),
+                ),
+              ],
+            ),
           ),
         ),
         if (error != null) ...[
           const SizedBox(height: 12),
-          Text(error, style: const TextStyle(color: AppColors.error)),
+          InlineNotice.error(error),
         ],
         const SizedBox(height: 24),
         FutureBuilder<(List<HrUser>, List<HrInvitation>)>(
           future: _access,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton();
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -207,6 +220,7 @@ class _HrUsersScreenState extends State<HrUsersScreen> {
   }
 
   Widget _userTile(HrUser user) => ListTile(
+    leading: InitialAvatar(user.name),
     title: Text(user.name),
     subtitle: Text(
       '${user.email}${user.isActive ? '' : '\nAkun ini dinonaktifkan'}',
@@ -221,6 +235,7 @@ class _HrUsersScreenState extends State<HrUsersScreen> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       ListTile(
+        leading: const IconTile.gold(AppIcons.mailOutlineRounded, size: 40),
         title: Text(invitation.email),
         subtitle: Text(
           invitation.isExpired
@@ -230,7 +245,7 @@ class _HrUsersScreenState extends State<HrUsersScreen> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.only(left: 8, bottom: 8),
+        padding: const EdgeInsets.only(left: 60, bottom: 8),
         child: Wrap(
           children: [
             TextButton(
@@ -262,18 +277,14 @@ class _HrUsersScreenState extends State<HrUsersScreen> {
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        title,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-      ),
+      SectionTitle(title),
       const SizedBox(height: 10),
       if (items.isEmpty)
-        Text(empty, style: const TextStyle(color: AppColors.textSecondary))
+        EmptyState(empty, icon: AppIcons.peopleOutlineRounded)
       else
-        Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: Column(children: items),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: revealAll(items)),
         ),
     ],
   );

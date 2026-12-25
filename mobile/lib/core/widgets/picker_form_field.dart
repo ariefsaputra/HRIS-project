@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_radius.dart';
+
 /// Kolom formulir yang isinya dipilih lewat dialog, misalnya tanggal atau jam.
 class PickerFormField extends StatelessWidget {
   final String label;
@@ -24,7 +26,7 @@ class PickerFormField extends StatelessWidget {
       validator: (_) => validator(),
       builder: (field) => InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.field,
         child: InputDecorator(
           isEmpty: value == null,
           decoration: InputDecoration(

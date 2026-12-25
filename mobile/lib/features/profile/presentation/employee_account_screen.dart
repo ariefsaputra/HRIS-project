@@ -6,6 +6,11 @@ import '../../../core/theme/app_typography.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/presentation/change_password_screen.dart';
 import '../../tenant/models/tenant_model.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/brand_swoosh.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/reveal.dart';
 
 void openChangePassword(BuildContext context) => Navigator.push(
   context,
@@ -35,13 +40,10 @@ class EmployeeAccountScreen extends StatelessWidget {
           children: [
             Stack(
               children: [
-                Container(
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(32),
-                    ),
+                const ClipRRect(
+                  borderRadius: AppRadius.header,
+                  child: BrandSwoosh(
+                    child: SizedBox(height: 96, width: double.infinity),
                   ),
                 ),
                 Center(
@@ -49,70 +51,65 @@ class EmployeeAccountScreen extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 720),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                      child: _AccountCard(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const CircleAvatar(
-                              radius: 34,
-                              backgroundColor: AppColors.successBackground,
-                              child: Icon(
-                                AppIcons.personOutlineRounded,
-                                size: 38,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.name,
-                                    style: const TextStyle(
-                                      fontFamily: AppTypography.headingFont,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    user.email,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 13,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        AppIcons.apartmentRounded,
-                                        size: 17,
-                                        color: AppColors.textSecondary,
+                      child: Reveal(
+                        child: AppCard(
+                          raised: true,
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              InitialAvatar(user.name, radius: 34),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      user.name,
+                                      style: const TextStyle(
+                                        fontFamily: AppTypography.headingFont,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
                                       ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          tenant.name,
-                                          style: const TextStyle(
-                                            color: AppColors.textSecondary,
-                                            fontSize: 13,
-                                            height: 1.4,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      user.email,
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 13,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Icon(
+                                          AppIcons.apartmentRounded,
+                                          size: 17,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            tenant.name,
+                                            style: const TextStyle(
+                                              color: AppColors.textSecondary,
+                                              fontSize: 13,
+                                              height: 1.4,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -127,8 +124,12 @@ class EmployeeAccountScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _AccountCard(
+                    children: revealAll(from: 1, [
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
                         child: Column(
                           children: [
                             _AccountMenuItem(
@@ -161,7 +162,7 @@ class EmployeeAccountScreen extends StatelessWidget {
                           ),
                         ),
                       ],
-                    ],
+                    ]),
                   ),
                 ),
               ),
@@ -169,36 +170,6 @@ class EmployeeAccountScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AccountCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  const _AccountCard({
-    required this.child,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -221,19 +192,8 @@ class _AccountMenuItem extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       contentPadding: EdgeInsets.zero,
-      leading: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.successBackground,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: AppColors.primary),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-      ),
+      leading: IconTile(icon),
+      title: Text(title, style: AppTypography.cardTitle),
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
       trailing: const Icon(AppIcons.chevronRightRounded),
     );

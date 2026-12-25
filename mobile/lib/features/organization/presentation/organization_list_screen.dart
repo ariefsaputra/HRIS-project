@@ -2,10 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/organization_repository.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 enum OrganizationCategory {
   department(
@@ -66,97 +72,22 @@ class OrganizationListScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  category.title,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  category.description,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
+              children: revealAll([
+                PageIntro(
+                  title: category.title,
+                  description: category.description,
                 ),
                 const SizedBox(height: 22),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          AppIcons.apartmentRounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'PERUSAHAAN',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              tenant.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.headingFont,
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                CompanyBanner(tenant.name),
                 const SizedBox(height: 28),
-                Text(
-                  category.listTitle,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                SectionTitle(category.listTitle),
                 const SizedBox(height: 14),
                 _OrganizationResults(
                   tenant: tenant,
                   category: category,
                   repository: repository,
                 ),
-              ],
+              ]),
             ),
           ),
         ),
@@ -287,53 +218,52 @@ class _OrganizationResultsState extends State<_OrganizationResults> {
         ),
         const SizedBox(height: 16),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 4)
         else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
+          LoadFailure(message: _error!, onRetry: () => _load(_page)),
         ] else if (result != null) ...[
           if (result.items.isEmpty)
-            const Text('Tidak ada data organisasi yang ditemukan.')
+            const EmptyState(
+              'Tidak ada data organisasi yang ditemukan.',
+              icon: AppIcons.accountTreeOutlined,
+            )
           else
-            for (final item in result.items)
-              Card(
-                child: ListTile(
-                  title: Text(item.name),
-                  subtitle: Text(
-                    '${item.code} · ${item.isActive ? 'Aktif' : 'Nonaktif'}',
+            for (final (index, item) in result.items.indexed)
+              Reveal(
+                index: index,
+                child: AppCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      InitialAvatar(item.name),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.name, style: AppTypography.cardTitle),
+                            Text(item.code, style: AppTypography.caption),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusBadge(
+                        item.isActive ? 'Aktif' : 'Nonaktif',
+                        tone: item.isActive
+                            ? BadgeTone.positive
+                            : BadgeTone.neutral,
+                      ),
+                    ],
                   ),
                 ),
               ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} data · Halaman ${result.currentPage}'),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: result.currentPage > 1
-                        ? () => _load(result.currentPage - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  TextButton(
-                    onPressed: result.currentPage < result.lastPage
-                        ? () => _load(result.currentPage + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: () => _load(1),
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
+          ListPager(
+            summary: '${result.total} data',
+            page: result.currentPage,
+            lastPage: result.lastPage,
+            onPage: _load,
+            onReload: () => _load(1),
           ),
         ],
       ],
