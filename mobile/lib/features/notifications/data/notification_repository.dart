@@ -10,6 +10,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
 class AppNotification {
   final String id;
   final String eventType;
+  final String? subjectId;
   final Map<String, dynamic> details;
   final DateTime createdAt;
   final bool isRead;
@@ -17,6 +18,7 @@ class AppNotification {
   const AppNotification({
     required this.id,
     required this.eventType,
+    this.subjectId,
     required this.details,
     required this.createdAt,
     required this.isRead,
@@ -33,6 +35,7 @@ class AppNotification {
     return AppNotification(
       id: value['id'] as String,
       eventType: value['event_type'] as String,
+      subjectId: value['subject_id'] as String?,
       // PHP mengirim array kosong sebagai list.
       details: details is Map<String, dynamic> ? details : const {},
       createdAt: DateTime.parse(value['created_at'] as String).toLocal(),

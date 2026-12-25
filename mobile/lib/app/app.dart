@@ -7,6 +7,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/app_typography.dart';
 import '../core/widgets/app_card.dart';
 import '../core/widgets/app_loading.dart';
+import '../features/announcements/data/announcement_repository.dart';
 import '../features/attendance/data/employee_schedule_repository.dart';
 import '../features/employee/data/employee_own_files_repository.dart';
 import '../features/notifications/data/notification_repository.dart';
@@ -197,6 +198,7 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
           employeeOwnFilesRepositoryProvider,
         ),
         employeePayslipRepository: ref.read(employeePayslipRepositoryProvider),
+        announcementRepository: ref.read(announcementRepositoryProvider),
         notificationRepository: ref.read(notificationRepositoryProvider),
         adminOvertimeRepository: ref.read(adminOvertimeRepositoryProvider),
         adminSettingsRepository: ref.read(adminSettingsRepositoryProvider),

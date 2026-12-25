@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\EmployeeActivationController;
 use App\Http\Controllers\HrInvitationController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PortalAnnouncementController;
 use App\Http\Controllers\PortalAttendanceCorrectionController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
@@ -129,6 +130,17 @@ Route::post('/portal/lembur/{tenant}/{overtime}/keputusan', [PortalOvertimeContr
 Route::put('/portal/lembur/{tenant}/persetujuan', [PortalOvertimeController::class, 'updateWorkflow'])
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->name('portal.overtime.workflow');
+Route::get('/portal/pengumuman', [PortalAnnouncementController::class, 'index'])
+    ->middleware('auth')
+    ->name('portal.announcements');
+Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core'])
+    ->prefix('/portal/pengumuman/{tenant}')
+    ->whereUuid('announcement')
+    ->group(function (): void {
+        Route::post('/', [PortalAnnouncementController::class, 'store'])->name('portal.announcements.store');
+        Route::get('/{announcement}', [PortalAnnouncementController::class, 'show'])->name('portal.announcements.show');
+        Route::post('/{announcement}/batalkan', [PortalAnnouncementController::class, 'cancel'])->name('portal.announcements.cancel');
+    });
 Route::get('/portal/penggajian', [PortalPayrollController::class, 'index'])
     ->middleware('auth')
     ->name('portal.payroll');

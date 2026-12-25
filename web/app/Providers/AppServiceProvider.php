@@ -50,6 +50,14 @@ class AppServiceProvider extends ServiceProvider
                     ->wherePivotIn('role', ['owner', 'hr'])->exists();
         });
 
+        Gate::define('manage-announcements', function (User $user): bool {
+            $tenantId = app(TenantContext::class)->current()->getKey();
+
+            return $user->isActive() && $user->hasVerifiedEmail()
+                && $user->activeTenants()->whereKey($tenantId)
+                    ->wherePivotIn('role', ['owner', 'hr'])->exists();
+        });
+
         Gate::define('manage-attendance-configuration', function (User $user): bool {
             $tenantId = app(TenantContext::class)->current()->getKey();
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AttendanceCorrectionController;
 use App\Http\Controllers\Api\V1\AttendanceCorrectionRequestController;
 use App\Http\Controllers\Api\V1\AttendanceDefaultConfigurationController;
@@ -231,6 +232,14 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:
         Route::get('/work-locations/{workLocation}', [WorkLocationController::class, 'show']);
     });
 
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:manage-announcements', 'throttle:hr-core'])
+    ->group(function (): void {
+        Route::get('/announcements', [AnnouncementController::class, 'index']);
+        Route::post('/announcements', [AnnouncementController::class, 'store']);
+        Route::get('/announcements/{announcement}', [AnnouncementController::class, 'show'])->whereUuid('announcement');
+        Route::post('/announcements/{announcement}/cancel', [AnnouncementController::class, 'cancel'])->whereUuid('announcement');
+    });
+
 Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'can:manage-attendance-configuration', 'throttle:hr-core'])
     ->group(function (): void {
         Route::get('/attendance/default-configurations', [AttendanceDefaultConfigurationController::class, 'index']);
@@ -299,6 +308,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::post('/attendance/me/correction-requests/{correctionRequest}/cancel', [AttendanceCorrectionRequestController::class, 'cancel'])->whereUuid('correctionRequest');
         Route::get('/attendance/me/summary', [AttendanceSummaryController::class, 'mine']);
         Route::get('/attendance/me/schedule', [EmployeeAttendanceController::class, 'schedule']);
+        Route::get('/me/announcements', [AnnouncementController::class, 'mine']);
+        Route::patch('/me/announcements/{announcement}/read', [AnnouncementController::class, 'read'])->whereUuid('announcement');
         Route::get('/me/contracts', [EmployeeOwnFilesController::class, 'contracts']);
         Route::get('/me/documents', [EmployeeOwnFilesController::class, 'documents']);
         Route::post('/me/documents/{document}/link', [EmployeeOwnFilesController::class, 'link'])->whereUuid('document');

@@ -5,6 +5,7 @@ import { ChartBarIcon } from '@phosphor-icons/react/ChartBar';
 import { ClockIcon } from '@phosphor-icons/react/Clock';
 import { GearSixIcon } from '@phosphor-icons/react/GearSix';
 import { HouseIcon } from '@phosphor-icons/react/House';
+import { MegaphoneIcon } from '@phosphor-icons/react/Megaphone';
 import { SignOutIcon } from '@phosphor-icons/react/SignOut';
 import { SparkleIcon } from '@phosphor-icons/react/Sparkle';
 import { SquaresFourIcon } from '@phosphor-icons/react/SquaresFour';
@@ -15,7 +16,7 @@ import type { ReactNode } from 'react';
 export type PortalPageProps = {
     name: string;
     logoutUrl: string;
-    navigation: Record<'dashboard' | 'employees' | 'organization' | 'attendance' | 'leave' | 'overtime' | 'payroll' | 'reports' | 'settings', string>;
+    navigation: Record<'dashboard' | 'employees' | 'organization' | 'attendance' | 'leave' | 'overtime' | 'announcements' | 'payroll' | 'reports' | 'settings', string>;
 };
 
 type PageKey = keyof PortalPageProps['navigation'];
@@ -31,6 +32,7 @@ export default function PortalLayout({ name, logoutUrl, navigation, active, titl
         { label: 'Absensi', icon: CalendarCheckIcon, key: 'attendance' },
         { label: 'Cuti & Perizinan', icon: AirplaneTiltIcon, key: 'leave' },
         { label: 'Lembur', icon: ClockIcon, key: 'overtime' },
+        { label: 'Pengumuman', icon: MegaphoneIcon, key: 'announcements' },
         { label: 'Penggajian', icon: WalletIcon, key: 'payroll' },
         { label: 'Laporan', icon: ChartBarIcon, key: 'reports' },
         { label: 'Pengaturan', icon: GearSixIcon, key: 'settings' },

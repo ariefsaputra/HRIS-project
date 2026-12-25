@@ -1,4 +1,5 @@
 import '../../core/utils/report_period.dart';
+import '../announcements/announcement_text.dart';
 import 'data/notification_repository.dart';
 
 String notificationText(AppNotification item) {
@@ -22,6 +23,16 @@ String notificationText(AppNotification item) {
       final DateTime period => 'Slip gaji ${formatMonth(period)} sudah terbit.',
       null => 'Slip gaji baru sudah terbit.',
     },
+    'announcement_published' =>
+      '${announcementTypeLabel('${details['type']}')}: ${details['title']}',
+    'announcement_reminder' => switch (DateTime.tryParse(
+      '${details['starts_at']}',
+    )) {
+      final DateTime start =>
+        'Pengingat: ${details['title']}, ${formatDateTime(start.toLocal())}',
+      null => 'Pengingat: ${details['title']}',
+    },
+    'announcement_cancelled' => 'Dibatalkan: ${details['title']}',
     _ => 'Ada pemberitahuan baru.',
   };
 }

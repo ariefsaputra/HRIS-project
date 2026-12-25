@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import '../../features/announcements/data/announcement_repository.dart';
+import '../../features/announcements/presentation/employee_announcement_screen.dart';
+import '../../features/announcements/presentation/employee_announcements_screen.dart';
 import '../../features/auth/models/user_model.dart';
 import '../../features/attendance/presentation/employee_attendance_screen.dart';
 import '../../features/attendance/data/attendance_history_repository.dart';
@@ -71,6 +74,7 @@ class MainNavigationScreen extends StatefulWidget {
   final EmployeeScheduleRepository employeeScheduleRepository;
   final EmployeeOwnFilesRepository employeeOwnFilesRepository;
   final EmployeePayslipRepository employeePayslipRepository;
+  final AnnouncementRepository announcementRepository;
   final NotificationRepository notificationRepository;
   final AdminOvertimeRepository adminOvertimeRepository;
   final AdminSettingsRepository adminSettingsRepository;
@@ -99,6 +103,7 @@ class MainNavigationScreen extends StatefulWidget {
     required this.employeeScheduleRepository,
     required this.employeeOwnFilesRepository,
     required this.employeePayslipRepository,
+    required this.announcementRepository,
     required this.notificationRepository,
     required this.adminOvertimeRepository,
     required this.adminSettingsRepository,
@@ -126,11 +131,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _historyRequestVersion = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late NotificationInbox _inbox;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _createInbox();
+    // Pesan dan pengingat baru terlihat begitu aplikasi dibuka lagi.
+    _lifecycle = AppLifecycleListener(onShow: () => _inbox.load());
   }
 
   @override
@@ -145,6 +153,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _inbox.dispose();
     super.dispose();
   }
@@ -165,6 +174,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'leave_decided' => _openEmployeeLeave,
       'payslip_published' => _openEmployeePayslips,
       'attendance_correction_decided' => _openAttendanceHistory,
+      'announcement_published' ||
+      'announcement_reminder' ||
+      'announcement_cancelled' when notification.subjectId != null =>
+        () => _openAnnouncement(notification.subjectId!),
       _ => null,
     };
     if (open == null) return;
@@ -291,6 +304,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onSchedulePressed: _openEmployeeSchedule,
         onDocumentsPressed: _openEmployeeOwnFiles,
         onPayslipsPressed: _openEmployeePayslips,
+        onAnnouncementsPressed: _openAnnouncements,
         onAccountPressed: () => _selectTab(2),
       ),
       EmployeeAttendanceScreen(
@@ -495,6 +509,33 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
     );
   }
+
+  void _openAnnouncements() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => EmployeeAnnouncementsScreen(
+          tenant: widget.tenant,
+          repository: widget.announcementRepository,
+          onOpen: _openAnnouncement,
+          appBar: _subpageAppBar(routeContext, 'Pengumuman'),
+          bottomNavigationBar: _subpageBottomNavigation(routeContext),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAnnouncement(String id) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (routeContext) => EmployeeAnnouncementScreen(
+        tenant: widget.tenant,
+        announcementId: id,
+        repository: widget.announcementRepository,
+        onRead: _inbox.load,
+        appBar: _subpageAppBar(routeContext, 'Pengumuman'),
+        bottomNavigationBar: _subpageBottomNavigation(routeContext),
+      ),
+    ),
+  );
 
   void _openAdminFeature(AdminFeaturePage page) {
     Navigator.of(context).push(
