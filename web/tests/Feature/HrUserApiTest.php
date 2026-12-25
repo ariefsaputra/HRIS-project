@@ -12,6 +12,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -80,19 +81,19 @@ class HrUserApiTest extends TestCase
         $id = $this->invite('hr@example.test')->json('data.id');
         $first = $this->deliver($id);
         $this->invite('hr@example.test')->assertConflict()->assertJsonPath('code', 'INVITATION_PENDING');
-        $this->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertTooManyRequests();
+        $this->asUser($this->owner)->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertTooManyRequests();
         $this->travel(61)->seconds();
-        $this->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertOk();
-        $this->get($first)->assertGone();
+        $this->asUser($this->owner)->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertOk();
+        $this->browse($first)->assertGone();
         $second = $this->deliver($id);
-        $this->get($second)->assertOk();
-        $this->postJson("/api/v1/hr-users/invitations/{$id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
-        $this->get($second)->assertGone();
-        $this->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertConflict();
+        $this->browse($second)->assertOk();
+        $this->asUser($this->owner)->postJson("/api/v1/hr-users/invitations/{$id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->browse($second)->assertGone();
+        $this->asUser($this->owner)->postJson("/api/v1/hr-users/invitations/{$id}/resend")->assertConflict();
 
         $third = $this->deliver($this->invite('hr@example.test')->assertCreated()->json('data.id'));
         $this->travel(73)->hours();
-        $this->get($third)->assertGone();
+        $this->browse($third)->assertGone();
         $this->post($third, ['name' => 'Hana', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD]);
         $this->assertDatabaseMissing('users', ['email' => 'hr@example.test']);
         $this->invite('hr@example.test')->assertCreated();
@@ -134,7 +135,7 @@ class HrUserApiTest extends TestCase
         $this->actingAs($hr)->get($settings)->assertForbidden();
     }
 
-    private function invite(string $email)
+    private function invite(string $email): TestResponse
     {
         return $this->asUser($this->owner)->postJson('/api/v1/hr-users/invitations', ['email' => $email]);
     }
@@ -151,7 +152,18 @@ class HrUserApiTest extends TestCase
             return true;
         });
 
+        $this->browse($url)->assertOk();
+
         return $url;
+    }
+
+    /** Opens a link in a browser that has no session or API token. */
+    private function browse(string $url): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+
+        return $this->get($url);
     }
 
     private function member(string $role): User

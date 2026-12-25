@@ -15,7 +15,7 @@
         p { margin: 0 0 12px; }
         .muted { color: #5c6f64; font-size: .92rem; }
         .card { margin-top: 20px; padding: 20px; border: 1px solid #dbe3da; border-radius: 16px; background: #fff; }
-        .notice { border-color: #b9d3b4; background: #edf4eb; }
+        .notice { margin-bottom: 20px; border-color: #b9d3b4; background: #edf4eb; }
         label { display: block; margin: 14px 0 6px; font-size: .92rem; font-weight: 600; }
         input { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #b9c6bb; border-radius: 12px; background: #fff; color: inherit; font: inherit; }
         input:focus-visible, button:focus-visible { outline: 3px solid #8fb99b; outline-offset: 1px; }

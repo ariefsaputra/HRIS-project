@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        // Mengakhiri sesi portal setelah kata sandi berubah.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);

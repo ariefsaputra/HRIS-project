@@ -8,6 +8,7 @@ use App\Services\Authentication\PasswordService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 
 class PasswordResetController extends Controller
 {
@@ -40,6 +41,11 @@ class PasswordResetController extends Controller
                 'token' => 'Tautan ini sudah dipakai atau kedaluwarsa. Minta tautan baru.',
             ]);
         }
+
+        // Browser ini mungkin masih menyimpan sesi dengan kata sandi lama.
+        Auth::guard('web')->logoutCurrentDevice();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('password.done');
     }

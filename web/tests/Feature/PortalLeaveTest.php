@@ -50,7 +50,7 @@ class PortalLeaveTest extends TestCase
     {
         $id = $this->submitLeave();
 
-        $this->actingAs($this->owner)->get(route('portal.leave'))
+        $this->actingAs($this->owner, 'web')->get(route('portal.leave'))
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertInertia(fn (Assert $page) => $page
@@ -69,7 +69,7 @@ class PortalLeaveTest extends TestCase
                 ->where('requests.data.0.reason', 'Acara keluarga')
                 ->where('requests.data.0.decision_url', route('portal.leave.decide', [$this->tenant->id, $id])));
 
-        $this->actingAs($this->owner)
+        $this->actingAs($this->owner, 'web')
             ->from(route('portal.leave'))
             ->post(route('portal.leave.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
             ->assertRedirect(route('portal.leave'))
@@ -87,11 +87,11 @@ class PortalLeaveTest extends TestCase
         $id = $this->submitLeave();
         $url = route('portal.leave.decide', [$this->tenant->id, $id]);
 
-        $this->actingAs($this->owner)->post($url, ['decision' => 'reject', 'reason' => '   '])
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'reject', 'reason' => '   '])
             ->assertSessionHasErrors('reason');
         $this->assertSame('pending', LeaveRequest::query()->findOrFail($id)->status);
 
-        $this->actingAs($this->owner)->post($url, ['decision' => 'reject', 'reason' => 'Jadwal penuh'])
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'reject', 'reason' => 'Jadwal penuh'])
             ->assertSessionHasNoErrors();
 
         $this->actingAs($this->employeeUser, 'sanctum')
@@ -106,15 +106,15 @@ class PortalLeaveTest extends TestCase
         $url = route('portal.leave.decide', [$this->tenant->id, $id]);
         $otherOwner = $this->member('owner');
 
-        $this->actingAs($otherOwner)->get(route('portal.leave'))
+        $this->actingAs($otherOwner, 'web')->get(route('portal.leave'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Portal/Leave', false)
                 ->where('requests.data.0.decision_url', null));
-        $this->actingAs($otherOwner)->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
+        $this->actingAs($otherOwner, 'web')->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
         $this->assertSame('pending', LeaveRequest::query()->findOrFail($id)->status);
 
-        $this->actingAs($this->owner)->post($url, ['decision' => 'approve'])->assertSessionHasNoErrors();
-        $this->actingAs($this->owner)->post($url, ['decision' => 'reject', 'reason' => 'Terlambat'])
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'approve'])->assertSessionHasNoErrors();
+        $this->actingAs($this->owner, 'web')->post($url, ['decision' => 'reject', 'reason' => 'Terlambat'])
             ->assertSessionHasErrors('decision');
         $this->assertSame('approved', LeaveRequest::query()->findOrFail($id)->status);
     }
@@ -124,15 +124,15 @@ class PortalLeaveTest extends TestCase
         $id = $this->submitLeave();
         $hr = $this->member('hr');
 
-        $this->actingAs($hr)->get(route('portal.leave'))
+        $this->actingAs($hr, 'web')->get(route('portal.leave'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Portal/Leave', false)
                 ->where('canDecide', false)
                 ->has('requests.data', 1)
                 ->where('requests.data.0.decision_url', null));
-        $this->actingAs($hr)->post(route('portal.leave.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
+        $this->actingAs($hr, 'web')->post(route('portal.leave.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
             ->assertForbidden();
-        $this->actingAs($this->employeeUser)->get(route('portal.leave'))->assertForbidden();
+        $this->actingAs($this->employeeUser, 'web')->get(route('portal.leave'))->assertForbidden();
         $this->assertSame('pending', LeaveRequest::query()->findOrFail($id)->status);
     }
 
@@ -142,15 +142,15 @@ class PortalLeaveTest extends TestCase
         $otherTenant = Tenant::factory()->create();
         $outsider = $this->member('owner', $otherTenant);
 
-        $this->actingAs($outsider)->get(route('portal.leave', ['tenant' => $this->tenant->id]))->assertNotFound();
-        $this->actingAs($outsider)->get(route('portal.leave'))
+        $this->actingAs($outsider, 'web')->get(route('portal.leave', ['tenant' => $this->tenant->id]))->assertNotFound();
+        $this->actingAs($outsider, 'web')->get(route('portal.leave'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Portal/Leave', false)
                 ->has('requests.data', 0)
                 ->where('missingSetup', ['jenis cuti', 'alur persetujuan cuti']));
-        $this->actingAs($outsider)->post(route('portal.leave.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
+        $this->actingAs($outsider, 'web')->post(route('portal.leave.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
             ->assertNotFound();
-        $this->actingAs($outsider)->post(route('portal.leave.decide', [$otherTenant->id, $id]), ['decision' => 'approve'])
+        $this->actingAs($outsider, 'web')->post(route('portal.leave.decide', [$otherTenant->id, $id]), ['decision' => 'approve'])
             ->assertNotFound();
         $this->assertSame('pending', LeaveRequest::query()->findOrFail($id)->status);
     }
@@ -165,13 +165,13 @@ class PortalLeaveTest extends TestCase
             [['search' => 'EMP-001'], 1],
             [['search' => 'Budi'], 0],
         ] as [$query, $expected]) {
-            $this->actingAs($this->owner)->get(route('portal.leave', $query))
+            $this->actingAs($this->owner, 'web')->get(route('portal.leave', $query))
                 ->assertInertia(fn (Assert $page) => $page
                     ->component('Portal/Leave', false)
                     ->has('requests.data', $expected)
                     ->where('counts.pending', 1));
         }
-        $this->actingAs($this->owner)->get(route('portal.leave', ['status' => 'unknown']))
+        $this->actingAs($this->owner, 'web')->get(route('portal.leave', ['status' => 'unknown']))
             ->assertSessionHasErrors('status');
     }
 

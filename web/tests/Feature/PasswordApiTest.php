@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendPasswordResetEmail;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\PasswordChangedNotification;
 use App\Notifications\ResetPasswordNotification;
@@ -120,9 +121,27 @@ class PasswordApiTest extends TestCase
             'email' => $user->email, 'token' => Password::createToken($user),
             'password' => self::NEW_PASSWORD, 'password_confirmation' => self::NEW_PASSWORD,
         ];
-        $this->post('/atur-ulang-kata-sandi', $input)->assertRedirect('/atur-ulang-kata-sandi/selesai');
+        $this->actingAs($user)->post('/atur-ulang-kata-sandi', $input)->assertRedirect('/atur-ulang-kata-sandi/selesai');
+        $this->assertGuest();
         $this->get('/atur-ulang-kata-sandi/selesai')->assertOk()->assertSee('Kata sandi baru tersimpan');
         $this->post('/atur-ulang-kata-sandi', $input)->assertSessionHasErrors('token');
+    }
+
+    public function test_portal_session_ends_when_the_password_is_reset_elsewhere(): void
+    {
+        $this->withoutVite();
+        $user = User::factory()->create(['password' => 'OldPassword!1234']);
+        $user->tenants()->attach(Tenant::factory()->create(), ['role' => 'owner']);
+        $this->post('/portal', ['email' => $user->email, 'password' => 'OldPassword!1234']);
+        $this->get('/portal/dashboard')->assertOk();
+
+        app(PasswordService::class)->reset([
+            'email' => $user->email, 'token' => Password::createToken($user), 'password' => self::NEW_PASSWORD,
+        ]);
+        $this->app['auth']->forgetGuards();
+
+        $this->get('/portal/dashboard')->assertRedirect('/portal');
+        $this->assertGuest();
     }
 
     private function runQueuedEmail(): void

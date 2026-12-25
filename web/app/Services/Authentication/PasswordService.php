@@ -82,7 +82,8 @@ class PasswordService
     }
 
     /**
-     * A new password ends every other session on every device.
+     * A new password ends every other session on every device. Portal sessions
+     * end through the session authentication middleware.
      */
     private function store(User $user, string $password, ?int $keepTokenId): void
     {
@@ -91,13 +92,6 @@ class PasswordService
             ->when($keepTokenId !== null, fn ($tokens) => $tokens->whereKeyNot($keepTokenId))
             ->delete();
         Password::deleteToken($user);
-
-        if (config('session.driver') === 'database') {
-            DB::connection(config('session.connection'))
-                ->table((string) config('session.table'))
-                ->where('user_id', $user->getKey())
-                ->delete();
-        }
 
         $this->queue->connection()->push(new SendPasswordChangedEmail((int) $user->getKey()));
     }
