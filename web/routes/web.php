@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\EmployeeActivationController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
+use App\Http\Controllers\PortalEmployeeInvitationController;
 use App\Http\Controllers\PortalWorkLocationController;
 use App\Http\Middleware\EnsureTenantOwner;
 use App\Http\Middleware\ResolvePortalEmployeeTenant;
@@ -34,6 +35,11 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, 'throttle:hr-core
             Route::delete('/{employee}', [PortalEmployeeController::class, 'destroy'])->whereUuid('employee')->name('portal.employees.destroy');
             Route::post('/{employee}/lokasi-tambahan', [PortalEmployeeController::class, 'assignAdditionalLocation'])->whereUuid('employee')->name('portal.employees.additional-location');
             Route::delete('/{employee}/lokasi-tambahan/{assignment}', [PortalEmployeeController::class, 'archiveAdditionalLocation'])->whereUuid('employee')->whereUuid('assignment')->name('portal.employees.additional-location.archive');
+            Route::middleware('throttle:employee-invitations')->whereUuid(['employee', 'invitation'])->group(function (): void {
+                Route::post('/{employee}/undangan', [PortalEmployeeInvitationController::class, 'store'])->name('portal.employees.invitations.store');
+                Route::post('/{employee}/undangan/{invitation}/kirim-ulang', [PortalEmployeeInvitationController::class, 'resend'])->name('portal.employees.invitations.resend');
+                Route::delete('/{employee}/undangan/{invitation}', [PortalEmployeeInvitationController::class, 'cancel'])->name('portal.employees.invitations.cancel');
+            });
         });
     });
 Route::get('/portal/organisasi', [PortalController::class, 'organization'])
