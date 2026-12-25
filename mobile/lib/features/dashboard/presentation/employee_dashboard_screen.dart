@@ -12,6 +12,12 @@ import '../../../core/utils/report_period.dart';
 import '../../notifications/data/notification_inbox.dart';
 import '../../notifications/notification_text.dart';
 import '../data/employee_dashboard_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
+import '../../../core/widgets/state_visuals.dart';
 
 class EmployeeDashboardScreen extends StatefulWidget {
   final UserModel user;
@@ -96,20 +102,19 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
             WaveHeader(
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 32,
-                    backgroundColor: AppColors.surface,
-                    child: Icon(
-                      AppIcons.personOutlineRounded,
-                      size: 38,
-                      color: AppColors.primary,
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      color: AppColors.goldLight,
+                      shape: BoxShape.circle,
                     ),
+                    child: InitialAvatar(widget.user.name, radius: 28),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                      children: revealAll([
                         const Text(
                           'Selamat datang,',
                           style: TextStyle(color: Colors.white, fontSize: 15),
@@ -130,107 +135,98 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                           'Karyawan',
                           style: TextStyle(color: Colors.white70, fontSize: 14),
                         ),
-                      ],
+                      ]),
                     ),
                   ),
                 ],
               ),
             ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _todayPanel(),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Menu',
-                        style: TextStyle(
-                          fontFamily: AppTypography.headingFont,
-                          color: AppColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+            // Kartu hari ini menumpang di tepi header.
+            Transform.translate(
+              offset: const Offset(0, -22),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: revealAll(from: 1, [
+                        _todayPanel(),
+                        const SizedBox(height: 24),
+                        const SectionTitle('Menu'),
+                        const SizedBox(height: 14),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final columns =
+                                constraints.maxWidth >= 300 && textScale <= 1.15
+                                ? 4
+                                : 2;
+                            final width =
+                                (constraints.maxWidth - (columns - 1) * 10) /
+                                columns;
+                            return Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.calendarMonthOutlined,
+                                  label: 'Riwayat Absensi',
+                                  onPressed: widget.onHistoryPressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.eventAvailableOutlined,
+                                  label: 'Pengajuan Cuti',
+                                  gold: true,
+                                  onPressed: widget.onLeavePressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.moreTimeRounded,
+                                  label: 'Lembur',
+                                  onPressed: widget.onOvertimePressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.requestQuoteOutlined,
+                                  label: 'Slip Gaji',
+                                  gold: true,
+                                  onPressed: widget.onPayslipsPressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.eventNoteOutlined,
+                                  label: 'Jadwal Shift',
+                                  onPressed: widget.onSchedulePressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.personOutlineRounded,
+                                  label: 'Akun Saya',
+                                  gold: true,
+                                  onPressed: widget.onAccountPressed,
+                                ),
+                                _MenuTile(
+                                  width: width,
+                                  icon: AppIcons.folderOpenOutlined,
+                                  label: 'Dokumen Kerja',
+                                  onPressed: widget.onDocumentsPressed,
+                                ),
+                              ],
+                            );
+                          },
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns =
-                              constraints.maxWidth >= 300 && textScale <= 1.15
-                              ? 4
-                              : 2;
-                          final width =
-                              (constraints.maxWidth - (columns - 1) * 10) /
-                              columns;
-                          return Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.calendarMonthOutlined,
-                                label: 'Riwayat Absensi',
-                                onPressed: widget.onHistoryPressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.eventAvailableOutlined,
-                                label: 'Pengajuan Cuti',
-                                onPressed: widget.onLeavePressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.moreTimeRounded,
-                                label: 'Lembur',
-                                onPressed: widget.onOvertimePressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.requestQuoteOutlined,
-                                label: 'Slip Gaji',
-                                onPressed: widget.onPayslipsPressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.eventNoteOutlined,
-                                label: 'Jadwal Shift',
-                                onPressed: widget.onSchedulePressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.personOutlineRounded,
-                                label: 'Akun Saya',
-                                onPressed: widget.onAccountPressed,
-                              ),
-                              _MenuTile(
-                                width: width,
-                                icon: AppIcons.folderOpenOutlined,
-                                label: 'Dokumen Kerja',
-                                onPressed: widget.onDocumentsPressed,
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 28),
-                      const Text(
-                        'Informasi',
-                        style: TextStyle(
-                          fontFamily: AppTypography.headingFont,
-                          color: AppColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(height: 28),
+                        const SectionTitle('Informasi'),
+                        const SizedBox(height: 14),
+                        ListenableBuilder(
+                          listenable: widget.inbox,
+                          builder: (context, _) => _informationPanel(),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      ListenableBuilder(
-                        listenable: widget.inbox,
-                        builder: (context, _) => _informationPanel(),
-                      ),
-                    ],
+                      ]),
+                    ),
                   ),
                 ),
               ),
@@ -256,15 +252,11 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
         'Kabar cuti, koreksi, dan slip gaji tampil di sini.',
       ),
     };
-    return _DashboardCard(
+    return AppCard(
       onTap: latest == null ? null : () => inbox.open(latest),
       child: Row(
         children: [
-          const _IconTile(
-            icon: AppIcons.campaignOutlined,
-            background: Color(0xFFFFF3DB),
-            color: Color(0xFF9A681A),
-          ),
+          const IconTile.gold(AppIcons.campaignOutlined),
           const SizedBox(width: 14),
           Expanded(
             child: _CardText(title: title, description: description),
@@ -279,24 +271,39 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
       future: _today,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _DashboardCard(
-            child: Row(
+          return const AppCard(
+            raised: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 16),
-                Expanded(child: Text('Memuat status absensi...')),
+                Text('Memuat status absensi...', style: AppTypography.caption),
+                SizedBox(height: 10),
+                AppSkeleton(rows: 2, bare: true),
               ],
             ),
           );
         }
         if (snapshot.hasError) {
-          return _DashboardCard(
+          return AppCard(
+            raised: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CardText(
-                  title: 'Status absensi tidak tersedia',
-                  description: attendanceTodayError(snapshot.error),
+                Row(
+                  children: [
+                    const IconTile(
+                      AppIcons.cloudOffOutlined,
+                      color: AppColors.errorDeep,
+                      background: AppColors.errorBackground,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _CardText(
+                        title: 'Status absensi tidak tersedia',
+                        description: attendanceTodayError(snapshot.error),
+                      ),
+                    ),
+                  ],
                 ),
                 TextButton(
                   onPressed: () => setState(_load),
@@ -313,12 +320,15 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
             : 'Tanggal kerja: ${today.workDate}'
                   '${today.timezone == null ? '' : ' (${today.timezone})'}';
         final status = attendanceTodayStatus(today);
-        return Column(
-          children: [
-            _DashboardCard(
-              child: Row(
+        final active = today.canClockIn || today.canClockOut;
+        return AppCard(
+          raised: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  const _IconTile(icon: AppIcons.calendarMonthOutlined),
+                  const IconTile(AppIcons.calendarMonthOutlined),
                   const SizedBox(width: 14),
                   Expanded(
                     child: _CardText(
@@ -328,94 +338,48 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            _DashboardCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              const Divider(height: 28),
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      const _IconTile(icon: AppIcons.accessTimeRounded),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: _CardText(
-                          title: status,
-                          description: 'Status berdasarkan data server.',
-                        ),
+                  if (active)
+                    const PulseRings(
+                      size: 44,
+                      child: IconTile.gold(
+                        AppIcons.accessTimeRounded,
+                        size: 36,
                       ),
-                    ],
-                  ),
-                  AttendancePunchInfo(today: today),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: (today.canClockIn || today.canClockOut)
-                        ? widget.onAttendancePressed
-                        : null,
-                    icon: const Icon(AppIcons.fingerprintRounded),
-                    label: Text(
-                      today.canClockOut ? 'Absensi Pulang' : 'Absensi Masuk',
+                    )
+                  else
+                    const IconTile(AppIcons.accessTimeRounded),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _CardText(
+                      title: status,
+                      description: 'Status berdasarkan data server.',
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(_load),
-                    child: const Text('Muat ulang status'),
                   ),
                 ],
               ),
-            ),
-          ],
+              AttendancePunchInfo(today: today),
+              const SizedBox(height: 18),
+              Sheen(
+                enabled: active,
+                child: FilledButton.icon(
+                  onPressed: active ? widget.onAttendancePressed : null,
+                  icon: const Icon(AppIcons.fingerprintRounded),
+                  label: Text(
+                    today.canClockOut ? 'Absensi Pulang' : 'Absensi Masuk',
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(_load),
+                child: const Text('Muat ulang status'),
+              ),
+            ],
+          ),
         );
       },
-    );
-  }
-}
-
-class _DashboardCard extends StatelessWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-
-  const _DashboardCard({required this.child, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class _IconTile extends StatelessWidget {
-  final IconData icon;
-  final Color background;
-  final Color color;
-
-  const _IconTile({
-    required this.icon,
-    this.background = AppColors.successBackground,
-    this.color = AppColors.primary,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Icon(icon, color: color, size: 28),
     );
   }
 }
@@ -431,15 +395,7 @@ class _CardText extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontFamily: AppTypography.headingFont,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        Text(title, style: AppTypography.cardTitle),
         const SizedBox(height: 4),
         Text(
           description,
@@ -458,12 +414,14 @@ class _MenuTile extends StatelessWidget {
   final double width;
   final IconData icon;
   final String label;
+  final bool gold;
   final VoidCallback onPressed;
 
   const _MenuTile({
     required this.width,
     required this.icon,
     required this.label,
+    this.gold = false,
     required this.onPressed,
   });
 
@@ -471,32 +429,25 @@ class _MenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 106),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 28, color: AppColors.primary),
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
+      child: AppCard(
+        onTap: onPressed,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 82),
+          child: Column(
+            children: [
+              if (gold) IconTile.gold(icon) else IconTile(icon),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

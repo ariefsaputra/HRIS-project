@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_profile_repository.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
 
 class EmployeeEditScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -146,7 +147,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                 key: _form,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: revealAll([
                     TextFormField(
                       controller: _first,
                       enabled: enabled,
@@ -205,19 +206,19 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
-                      Text(
-                        _error!,
-                        style: const TextStyle(color: AppColors.error),
-                      ),
+                      InlineNotice.error(_error!),
                     ],
                     const SizedBox(height: 20),
                     FilledButton(
                       onPressed: enabled ? _save : null,
                       child: _loading
-                          ? const CircularProgressIndicator()
+                          ? const SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Text('Simpan perubahan'),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),

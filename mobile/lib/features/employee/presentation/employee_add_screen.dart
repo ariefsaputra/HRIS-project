@@ -2,10 +2,12 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/employee_creation_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 enum EmployeeAddMethod {
   single('Tambah satu'),
@@ -56,69 +58,23 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
               constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSingle ? 'Tambah karyawan' : 'Upload karyawan',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.headingFont,
-                      color: AppColors.textPrimary,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.7,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    isSingle
+                children: revealAll([
+                  PageIntro(
+                    title: isSingle ? 'Tambah karyawan' : 'Upload karyawan',
+                    description: isSingle
                         ? 'Tambahkan satu karyawan ke ${widget.tenant.name}.'
                         : 'Tambahkan beberapa karyawan ke ${widget.tenant.name}.',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
                   ),
                   const SizedBox(height: 22),
                   if (isSingle) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDF6F0),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            AppIcons.infoOutlineRounded,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Penambahan ini belum membuat akun karyawan. '
-                              'Owner mengirim undangannya dari portal web.',
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 12,
-                                height: 1.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const InlineNotice(
+                      'Penambahan ini belum membuat akun karyawan. '
+                      'Owner mengirim undangannya dari portal web.',
                     ),
                     const SizedBox(height: 22),
                   ],
-                  Container(
-                    width: double.infinity,
+                  AppCard(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                    ),
                     child: isSingle
                         ? _SingleEmployeeForm(
                             tenant: widget.tenant,
@@ -128,7 +84,7 @@ class _EmployeeAddScreenState extends State<EmployeeAddScreen> {
                           )
                         : const _BatchGuide(),
                   ),
-                ],
+                ]),
               ),
             ),
           ),
@@ -239,7 +195,7 @@ class _SingleEmployeeFormState extends State<_SingleEmployeeForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SectionTitle('Data karyawan'),
+          const SectionTitle('Data karyawan'),
           const SizedBox(height: 16),
           TextFormField(
             controller: _number,
@@ -303,14 +259,14 @@ class _SingleEmployeeFormState extends State<_SingleEmployeeForm> {
           ),
           const SizedBox(height: 20),
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AppColors.error)),
+            InlineNotice.error(_error!),
             const SizedBox(height: 12),
           ],
           if (_saved)
-            const Text(
+            const InlineNotice(
               'Karyawan tersimpan. Undangan belum dikirim; owner dapat '
               'mengirimnya dari profil karyawan di portal web.',
-              style: TextStyle(color: AppColors.primary),
+              tone: NoticeTone.success,
             )
           else
             FilledButton(
@@ -331,49 +287,16 @@ class _BatchGuide extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle('Impor data karyawan'),
-        SizedBox(height: 6),
-        _Description(
-          'Buka portal web di komputer, pilih menu Karyawan, lalu Impor CSV. '
-          'Di sana owner bisa mengunduh template dan mengunggah hingga 500 '
-          'karyawan sekaligus.',
+        IconTile.gold(AppIcons.uploadFileOutlined, size: 56),
+        SizedBox(height: 16),
+        SectionTitle(
+          'Impor data karyawan',
+          subtitle:
+              'Buka portal web di komputer, pilih menu Karyawan, lalu Impor '
+              'CSV. Di sana owner bisa mengunduh template dan mengunggah '
+              'hingga 500 karyawan sekaligus.',
         ),
       ],
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String text;
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontFamily: AppTypography.headingFont,
-        color: AppColors.textPrimary,
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-}
-
-class _Description extends StatelessWidget {
-  final String text;
-  const _Description(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 12,
-        height: 1.5,
-      ),
     );
   }
 }

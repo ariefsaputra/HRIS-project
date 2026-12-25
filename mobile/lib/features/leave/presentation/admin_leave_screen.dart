@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:absensi/core/theme/app_icons.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/approval_request_list.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/admin_leave_repository.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class AdminLeaveScreen extends StatelessWidget {
   final TenantModel tenant;
@@ -33,80 +32,14 @@ class AdminLeaveScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pengajuan cuti',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                const Text(
-                  'Pantau pengajuan cuti karyawan perusahaan Anda.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
+              children: revealAll([
+                const PageIntro(
+                  title: 'Pengajuan cuti',
+                  description:
+                      'Pantau pengajuan cuti karyawan perusahaan Anda.',
                 ),
                 const SizedBox(height: 22),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          AppIcons.apartmentRounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'PERUSAHAAN',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              tenant.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.headingFont,
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                CompanyBanner(tenant.name),
                 const SizedBox(height: 28),
                 ApprovalRequestList(
                   tenantId: tenant.id,
@@ -114,7 +47,7 @@ class AdminLeaveScreen extends StatelessWidget {
                   isOwner: tenant.isOwner,
                   repository: repository,
                 ),
-              ],
+              ]),
             ),
           ),
         ),

@@ -4,6 +4,9 @@ import 'package:absensi/core/theme/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../models/tenant_model.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/reveal.dart';
 
 class TenantSelectionScreen extends StatelessWidget {
   final List<TenantModel> tenants;
@@ -28,16 +31,13 @@ class TenantSelectionScreen extends StatelessWidget {
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.all(24),
-              children: [
-                const Text(
-                  'Pilih perusahaan',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                  ),
+              children: revealAll([
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconTile(AppIcons.apartmentRounded, size: 64),
                 ),
+                const SizedBox(height: 20),
+                const Text('Pilih perusahaan', style: AppTypography.pageTitle),
                 const SizedBox(height: 6),
                 const Text(
                   'Akun Anda terdaftar di beberapa perusahaan. Untuk berganti '
@@ -50,31 +50,15 @@ class TenantSelectionScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 for (final tenant in tenants)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Material(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        leading: const Icon(
-                          AppIcons.apartmentRounded,
-                          color: AppColors.primary,
-                        ),
-                        title: Text(tenant.name),
-                        subtitle: Text(_roleLabel(tenant)),
-                        trailing: const Icon(AppIcons.chevronRightRounded),
-                        onTap: () => onSelected(tenant),
-                      ),
-                    ),
+                  MenuCard(
+                    leading: InitialAvatar(tenant.name, radius: 22),
+                    title: tenant.name,
+                    description: _roleLabel(tenant),
+                    onTap: () => onSelected(tenant),
                   ),
                 const SizedBox(height: 8),
                 TextButton(onPressed: onLogout, child: const Text('Keluar')),
-              ],
+              ]),
             ),
           ),
         ),

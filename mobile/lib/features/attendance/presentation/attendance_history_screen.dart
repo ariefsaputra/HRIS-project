@@ -9,6 +9,12 @@ import '../data/attendance_history_repository.dart';
 import 'attendance_correction_form_screen.dart';
 import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/reveal.dart';
 
 class AttendanceHistoryScreen extends StatefulWidget {
   final String tenantId;
@@ -67,19 +73,16 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
           future: _history,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const SingleChildScrollView(
+                padding: EdgeInsets.all(20),
+                child: AppSkeleton(rows: 5),
+              );
             }
             if (snapshot.hasError) {
               return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Riwayat absensi tidak dapat dimuat.'),
-                    TextButton(
-                      onPressed: () => setState(() => _load(1)),
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
+                child: LoadFailure(
+                  message: 'Riwayat absensi tidak dapat dimuat.',
+                  onRetry: () => setState(() => _load(1)),
                 ),
               );
             }
@@ -88,21 +91,25 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
               children: [
                 Expanded(
                   child: history.records.isEmpty
-                      ? const Center(child: Text('Belum ada riwayat absensi.'))
+                      ? const Center(
+                          child: EmptyState(
+                            'Belum ada riwayat absensi.',
+                            icon: AppIcons.calendarMonthOutlined,
+                          ),
+                        )
                       : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                           itemCount: history.records.length,
                           itemBuilder: (context, index) {
                             final record = history.records[index];
-                            return ListTile(
-                              title: Text(record.workDate),
-                              subtitle: Text(
-                                '${record.shiftName ?? 'Shift tidak tersedia'} · ${attendanceRecordStatus(record.status)}',
+                            return Reveal(
+                              key: ValueKey(record.id),
+                              index: index < 8 ? index : 0,
+                              child: _RecordCard(
+                                record: record,
+                                onTap: () =>
+                                    setState(() => _selectedRecord = record),
                               ),
-                              trailing: const Icon(
-                                AppIcons.chevronRightRounded,
-                              ),
-                              onTap: () =>
-                                  setState(() => _selectedRecord = record),
                             );
                           },
                         ),
@@ -132,6 +139,49 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
       ),
     );
   }
+}
+
+class _RecordCard extends StatelessWidget {
+  final AttendanceHistoryRecord record;
+  final VoidCallback onTap;
+
+  const _RecordCard({required this.record, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    onTap: onTap,
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      children: [
+        const IconTile(AppIcons.calendarMonthOutlined),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(record.workDate, style: AppTypography.cardTitle),
+              const SizedBox(height: 2),
+              Text(
+                record.shiftName ?? 'Shift tidak tersedia',
+                style: AppTypography.caption,
+              ),
+              const SizedBox(height: 8),
+              StatusBadge(
+                attendanceRecordStatus(record.status),
+                tone: attendanceRecordTone(record.status),
+              ),
+            ],
+          ),
+        ),
+        const Icon(
+          AppIcons.chevronRightRounded,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+      ],
+    ),
+  );
 }
 
 String _time(String? value) => value == null ? '-' : attendanceLocalTime(value);
@@ -179,16 +229,29 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
-          children: [
-            Text('Tanggal kerja: ${record.workDate} (${record.timezone})'),
-            Text('Status: ${attendanceRecordStatus(record.status)}'),
-            Text('Shift: ${record.shiftName ?? '-'}'),
-            Text('Lokasi: ${record.locationName ?? '-'}'),
-            Text('Masuk: ${_time(record.clockedInAt)}'),
-            Text('Pulang: ${_time(record.clockedOutAt)}'),
-            const Text(
-              'Jam ditampilkan dalam zona waktu perangkat Anda.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          children: revealAll([
+            AppCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LabeledText(
+                    'Tanggal kerja',
+                    '${record.workDate} (${record.timezone})',
+                  ),
+                  LabeledText('Status', attendanceRecordStatus(record.status)),
+                  LabeledText('Shift', record.shiftName ?? '-'),
+                  LabeledText('Lokasi', record.locationName ?? '-'),
+                  const Divider(height: 24),
+                  LabeledText('Masuk', _time(record.clockedInAt)),
+                  LabeledText('Pulang', _time(record.clockedOutAt)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Jam ditampilkan dalam zona waktu perangkat Anda.',
+                    style: AppTypography.caption,
+                  ),
+                ],
+              ),
             ),
             if (record.status == 'missing_clock_out' &&
                 record.clockedInAt != null)
@@ -198,6 +261,7 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
                 record: record,
               ),
             if (record.photoEventId != null) ...[
+              const SizedBox(height: 12),
               TextButton(
                 onPressed: () => setState(() {
                   _image?.evict();
@@ -221,18 +285,23 @@ class _AttendanceDetailScreenState extends State<_AttendanceDetailScreen> {
                       return const Text('Foto absensi tidak dapat dimuat.');
                     }
                     _image = MemoryImage(snapshot.requireData);
-                    return Image(
-                      image: _image!,
-                      errorBuilder: (_, _, _) {
-                        return const Text(
-                          'Foto absensi tidak dapat ditampilkan.',
-                        );
-                      },
+                    return Reveal(
+                      child: ClipRRect(
+                        borderRadius: AppRadius.card,
+                        child: Image(
+                          image: _image!,
+                          errorBuilder: (_, _, _) {
+                            return const Text(
+                              'Foto absensi tidak dapat ditampilkan.',
+                            );
+                          },
+                        ),
+                      ),
                     );
                   },
                 ),
             ],
-          ],
+          ]),
         ),
       ),
     );
@@ -307,7 +376,7 @@ class _CorrectionSectionState extends State<_CorrectionSection> {
         future: _latest,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppSkeleton(rows: 1);
           }
           if (snapshot.hasError) {
             return LoadFailure(
@@ -322,7 +391,13 @@ class _CorrectionSectionState extends State<_CorrectionSection> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (request != null) Text(_describe(request)),
+              if (request != null)
+                InlineNotice(
+                  _describe(request),
+                  tone: request.status == 'rejected'
+                      ? NoticeTone.error
+                      : NoticeTone.info,
+                ),
               if (canRequest) ...[
                 const SizedBox(height: 8),
                 FilledButton(

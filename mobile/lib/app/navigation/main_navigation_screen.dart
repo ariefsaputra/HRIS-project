@@ -52,6 +52,7 @@ import 'widgets/app_navigation_drawer.dart';
 import 'widgets/global_app_bar.dart';
 import 'widgets/global_bottom_navigation.dart';
 import '../../features/dashboard/presentation/admin_dashboard_screen.dart';
+import '../../core/widgets/reveal.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final UserModel user;
@@ -660,7 +661,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ? widget.tenant.name
             : null,
       ),
-      body: IndexedStack(index: _selectedIndex, children: pages),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          for (final (index, page) in pages.indexed)
+            RevealOnActivate(active: index == _selectedIndex, child: page),
+        ],
+      ),
       bottomNavigationBar: GlobalBottomNavigation(
         selectedIndex: _selectedIndex,
         items: items,

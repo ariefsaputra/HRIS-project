@@ -6,6 +6,12 @@ import '../../../core/theme/app_colors.dart';
 import '../data/admin_attendance_configuration_repository.dart';
 import 'attendance_setup_screen.dart';
 import '../../tenant/models/tenant_model.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/load_failure.dart';
 
 class AdminAttendanceConfigurationScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -282,7 +288,9 @@ class _AdminAttendanceConfigurationScreenState
       return Scaffold(
         appBar: widget.appBar,
         body: const Center(
-          child: Text('Anda tidak memiliki izin melihat pengaturan ini.'),
+          child: LoadFailure(
+            message: 'Anda tidak memiliki izin melihat pengaturan ini.',
+          ),
         ),
       );
     }
@@ -292,7 +300,7 @@ class _AdminAttendanceConfigurationScreenState
       appBar: widget.appBar,
       bottomNavigationBar: widget.bottomNavigationBar,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -317,10 +325,7 @@ class _AdminAttendanceConfigurationScreenState
                 if (_notice != null)
                   _ConfigurationMessage(message: _notice!, isError: false),
                 if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const AppSkeleton()
                 else if (_configuration != null)
                   _CompanyConfiguration(
                     configuration: _configuration!,
@@ -367,29 +372,12 @@ class _ConfigurationMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isError
-            ? AppColors.errorBackground
-            : AppColors.successBackground,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-        ],
-      ),
+    child: InlineNotice(
+      message,
+      tone: isError ? NoticeTone.error : NoticeTone.success,
+      action: onRetry == null
+          ? null
+          : TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
     ),
   );
 }
@@ -514,20 +502,14 @@ class _CompanyConfiguration extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Berlaku sejak ${configuration.active!.effectiveFrom}.',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11,
-            ),
+            style: AppTypography.caption,
           ),
         ],
         if (configuration.upcoming != null) ...[
           const SizedBox(height: 8),
           Text(
             'Perubahan berikutnya berlaku ${configuration.upcoming!.effectiveFrom}.',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11,
-            ),
+            style: AppTypography.caption,
           ),
         ],
         if (isEditing) ...[
@@ -633,35 +615,15 @@ class _SettingsSection extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.primary.withValues(alpha: 0.06),
-          blurRadius: 10,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.successBackground,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 20),
-            ),
-            const SizedBox(width: 9),
+            IconTile(icon, size: 40),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -671,44 +633,13 @@ class _SettingsSection extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      Text(title, style: AppTypography.cardTitle),
                       if (badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.successBackground,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            badge!,
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        StatusBadge(badge!, tone: BadgeTone.positive),
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
-                      height: 1.3,
-                    ),
-                  ),
+                  Text(subtitle, style: AppTypography.caption),
                 ],
               ),
             ),
@@ -782,8 +713,8 @@ class _LocationDetails extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(9),
     decoration: BoxDecoration(
-      color: AppColors.surfaceVariant,
-      borderRadius: BorderRadius.circular(12),
+      color: AppColors.background,
+      borderRadius: AppRadius.tile,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,19 +886,21 @@ class _WorkHourRow extends StatelessWidget {
             label,
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontSize: 11,
+              fontSize: 12,
               height: 1.25,
             ),
           ),
         ),
-        const SizedBox(width: 4),
-        Text(
-          value,
-          textAlign: TextAlign.right,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

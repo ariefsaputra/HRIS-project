@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
+import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_typography.dart';
+import '../core/widgets/app_card.dart';
+import '../core/widgets/app_loading.dart';
 import '../features/attendance/data/employee_schedule_repository.dart';
 import '../features/employee/data/employee_own_files_repository.dart';
 import '../features/notifications/data/notification_repository.dart';
@@ -209,7 +213,11 @@ class _AppEntryScreenState extends ConsumerState<AppEntryScreen> {
       );
     }
 
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return const Scaffold(
+      body: SafeArea(
+        child: Padding(padding: EdgeInsets.all(20), child: AppSkeleton()),
+      ),
+    );
   }
 }
 
@@ -233,20 +241,22 @@ class _InitializationErrorScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(AppIcons.cloudOffOutlined, size: 48),
+              const IconTile(
+                AppIcons.cloudOffOutlined,
+                size: 72,
+                color: AppColors.errorDeep,
+                background: AppColors.errorBackground,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'Tidak dapat menyiapkan aplikasi',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: AppTypography.sectionTitle,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: onRetry,
-                child: const Text('Coba Lagi'),
-              ),
+              FilledButton(onPressed: onRetry, child: const Text('Coba Lagi')),
               const SizedBox(height: 8),
               TextButton(onPressed: onLogout, child: const Text('Keluar')),
             ],

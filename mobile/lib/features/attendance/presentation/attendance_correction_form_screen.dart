@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:absensi/core/theme/app_icons.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/picker_form_field.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../data/attendance_history_repository.dart';
 import 'attendance_punch_info.dart';
+import '../../../core/widgets/load_failure.dart';
 
 class AttendanceCorrectionFormScreen extends StatefulWidget {
   final String tenantId;
@@ -125,7 +125,9 @@ class _AttendanceCorrectionFormScreenState
             'Isi jam pulang Anda yang sebenarnya. Absensi berubah setelah '
             'disetujui perusahaan.',
         children: [
-          Text('Masuk: ${attendanceLocalTime(widget.record.clockedInAt!)}'),
+          InlineNotice(
+            'Masuk: ${attendanceLocalTime(widget.record.clockedInAt!)}',
+          ),
           const SizedBox(height: 14),
           Form(
             key: _formKey,
@@ -160,7 +162,7 @@ class _AttendanceCorrectionFormScreenState
                 ),
                 const SizedBox(height: 14),
                 if (_error != null) ...[
-                  Text(_error!, style: const TextStyle(color: AppColors.error)),
+                  InlineNotice.error(_error!),
                   const SizedBox(height: 12),
                 ],
                 FilledButton(

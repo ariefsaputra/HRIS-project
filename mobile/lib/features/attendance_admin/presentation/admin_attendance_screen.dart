@@ -8,6 +8,14 @@ import '../../../core/widgets/wave_header.dart';
 import '../../../core/utils/report_period.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/admin_attendance_repository.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../attendance/presentation/attendance_today_text.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/initial_avatar.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class AdminAttendanceScreen extends StatelessWidget {
   final TenantModel tenant;
@@ -169,18 +177,10 @@ class _AttendanceResultsState extends State<_AttendanceResults> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        const SectionTitle(
           'Daftar absensi',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Hanya clock-in yang tercatat ditampilkan. Data kosong tidak menunjukkan ketidakhadiran.',
+          subtitle:
+              'Hanya clock-in yang tercatat ditampilkan. Data kosong tidak menunjukkan ketidakhadiran.',
         ),
         const SizedBox(height: 14),
         OutlinedButton.icon(
@@ -194,66 +194,142 @@ class _AttendanceResultsState extends State<_AttendanceResults> {
         ),
         const SizedBox(height: 16),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton(rows: 4)
         else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
+          LoadFailure(message: _error!, onRetry: () => _load(_page)),
         ] else if (result != null) ...[
           if (summary != null)
-            Wrap(
-              spacing: 12,
-              children: [
-                Chip(label: Text('Clock-in tercatat: ${summary.recorded}')),
-                Chip(label: Text('Terlambat: ${summary.late}')),
-              ],
-            ),
-          if (result.records.isEmpty)
-            const Text('Tidak ada clock-in tercatat pada tanggal ini.')
-          else
-            for (final record in result.records)
-              Card(
-                child: ListTile(
-                  title: Text(record.employeeName),
-                  subtitle: Text(
-                    '${record.employeeNumber} · ${record.workDate}\n'
-                    '${record.status} · ${record.arrivalStatus ?? 'Status kedatangan tidak tersedia'}',
-                  ),
-                ),
-              ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} clock-in · Halaman ${result.page}'),
-              Wrap(
+            Reveal(
+              child: Row(
+                spacing: 12,
                 children: [
-                  TextButton(
-                    onPressed: result.page > 1
-                        ? () => _load(result.page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
+                  Expanded(
+                    child: _SummaryTile(
+                      icon: AppIcons.eventAvailableRounded,
+                      text: 'Clock-in tercatat: ${summary.recorded}',
+                    ),
                   ),
-                  TextButton(
-                    onPressed: result.page < result.lastPage
-                        ? () => _load(result.page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
+                  Expanded(
+                    child: _SummaryTile(
+                      icon: AppIcons.accessTimeRounded,
+                      text: 'Terlambat: ${summary.late}',
+                      gold: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          if (result.records.isEmpty)
+            const EmptyState(
+              'Tidak ada clock-in tercatat pada tanggal ini.',
+              icon: AppIcons.eventNoteOutlined,
+            )
+          else
+            for (final (index, record) in result.records.indexed)
+              Reveal(
+                key: ValueKey('${record.employeeNumber}:${record.workDate}'),
+                index: index,
+                child: _RecordCard(record),
+              ),
+          ListPager(
+            summary: '${result.total} clock-in',
+            page: result.page,
+            lastPage: result.lastPage,
+            onPage: _load,
+            onReload: () => _load(1),
+          ),
+        ] else
+          const EmptyState(
+            'Pilih tanggal untuk memuat absensi.',
+            icon: AppIcons.calendarMonthOutlined,
+          ),
+      ],
+    );
+  }
+}
+
+class _SummaryTile extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool gold;
+
+  const _SummaryTile({
+    required this.icon,
+    required this.text,
+    this.gold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.all(12),
+    child: Row(
+      children: [
+        if (gold) IconTile.gold(icon, size: 36) else IconTile(icon, size: 36),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _RecordCard extends StatelessWidget {
+  final AdminAttendanceRecord record;
+
+  const _RecordCard(this.record);
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InitialAvatar(record.employeeName),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(record.employeeName, style: AppTypography.cardTitle),
+              const SizedBox(height: 2),
+              Text(
+                '${record.employeeNumber} · ${record.workDate}',
+                style: AppTypography.caption,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  StatusBadge(
+                    attendanceRecordStatus(record.status),
+                    tone: attendanceRecordTone(record.status),
+                  ),
+                  StatusBadge(
+                    switch (record.arrivalStatus) {
+                      'on_time' => 'Tepat waktu',
+                      'late' => 'Terlambat',
+                      null => 'Status kedatangan tidak tersedia',
+                      final other => other,
+                    },
+                    tone: switch (record.arrivalStatus) {
+                      'on_time' => BadgeTone.positive,
+                      'late' => BadgeTone.waiting,
+                      _ => BadgeTone.neutral,
+                    },
                   ),
                 ],
               ),
             ],
           ),
-          TextButton.icon(
-            onPressed: () => _load(1),
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
-          ),
-        ] else
-          const Text('Pilih tanggal untuk memuat absensi.'),
+        ),
       ],
-    );
-  }
+    ),
+  );
 }

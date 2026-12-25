@@ -467,6 +467,8 @@ void main() {
     expect(find.textContaining('tidak memiliki izin'), findsOneWidget);
     adapter.denySchedules = false;
     adapter.emptySchedules = true;
+    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada penugasan jadwal.'), findsOneWidget);

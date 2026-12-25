@@ -2,7 +2,6 @@ import 'package:absensi/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/load_failure.dart';
@@ -10,6 +9,10 @@ import '../../../core/widgets/picker_form_field.dart';
 import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/company_holiday_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class CompanyHolidaysScreen extends StatefulWidget {
   final TenantModel tenant;
@@ -137,22 +140,17 @@ class _CompanyHolidaysScreenState extends State<CompanyHolidaysScreen> {
       appBar: widget.appBar,
       bottomNavigationBar: widget.bottomNavigationBar,
       children: [
-        if (widget.tenant.isOwner) ...[_form(), const SizedBox(height: 24)],
+        if (widget.tenant.isOwner) ...[
+          AppCard(padding: const EdgeInsets.all(18), child: _form()),
+          const SizedBox(height: 24),
+        ],
         if (error != null) ...[
-          Text(error, style: const TextStyle(color: AppColors.error)),
+          InlineNotice.error(error),
           const SizedBox(height: 12),
         ],
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'Tahun $_year',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            Expanded(child: SectionTitle('Tahun $_year')),
             IconButton(
               tooltip: 'Tahun sebelumnya',
               onPressed: _year > 2000 ? () => _showYear(_year - 1) : null,
@@ -170,7 +168,7 @@ class _CompanyHolidaysScreenState extends State<CompanyHolidaysScreen> {
           future: _holidays,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton();
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -180,18 +178,20 @@ class _CompanyHolidaysScreenState extends State<CompanyHolidaysScreen> {
             }
             final holidays = snapshot.requireData;
             if (holidays.isEmpty) {
-              return const Text(
+              return const EmptyState(
                 'Belum ada hari libur pada tahun ini.',
-                style: TextStyle(color: AppColors.textSecondary),
+                icon: AppIcons.calendarTodayOutlined,
               );
             }
-            return Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
+            return AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
-                children: [
+                children: revealAll([
                   for (final holiday in holidays)
                     ListTile(
+                      leading: const IconTile.gold(
+                        AppIcons.calendarTodayOutlined,
+                      ),
                       title: Text(holiday.name),
                       subtitle: Text(formatReportDate(holiday.date)),
                       trailing: widget.tenant.isOwner
@@ -201,7 +201,7 @@ class _CompanyHolidaysScreenState extends State<CompanyHolidaysScreen> {
                             )
                           : null,
                     ),
-                ],
+                ]),
               ),
             );
           },

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../dashboard/data/employee_dashboard_repository.dart';
+import '../../../core/widgets/app_badge.dart';
 
 String attendanceTodayError(Object? error) {
   if (error is DioException) {
@@ -44,4 +45,11 @@ String attendanceRecordStatus(String status) => switch (status) {
   'absent' => 'Tidak hadir',
   'missing_clock_out' => 'Absen pulang tidak tercatat',
   _ => 'Status tidak dikenal',
+};
+
+BadgeTone attendanceRecordTone(String status) => switch (status) {
+  'clocked_in' || 'completed' => BadgeTone.positive,
+  'missing_clock_out' => BadgeTone.waiting,
+  'absent' => BadgeTone.negative,
+  _ => BadgeTone.neutral,
 };

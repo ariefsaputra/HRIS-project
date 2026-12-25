@@ -2,12 +2,13 @@ import 'package:absensi/core/theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/picker_form_field.dart';
 import '../data/employee_profile_repository.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Catatan lokasi lain bagi karyawan. Absensi masih memeriksa lokasi utama saja.
 class EmployeeAdditionalLocations extends StatefulWidget {
@@ -125,14 +126,7 @@ class _EmployeeAdditionalLocationsState
           spacing: 8,
           runSpacing: 8,
           children: [
-            const Text(
-              'Lokasi Tambahan',
-              style: TextStyle(
-                fontFamily: AppTypography.headingFont,
-                fontWeight: FontWeight.w700,
-                fontSize: 16,
-              ),
-            ),
+            const SectionTitle('Lokasi Tambahan'),
             FilledButton.icon(
               onPressed: _add,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
@@ -146,7 +140,7 @@ class _EmployeeAdditionalLocationsState
           future: _locations,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton(rows: 1);
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -156,30 +150,29 @@ class _EmployeeAdditionalLocationsState
             }
             final locations = snapshot.requireData;
             if (locations.isEmpty) {
-              return const Text(
+              return const EmptyState(
                 'Belum ada lokasi tambahan.',
-                style: TextStyle(color: AppColors.textSecondary),
+                icon: AppIcons.locationOnOutlined,
               );
             }
-            return Column(
-              children: [
-                for (final location in locations)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      AppIcons.locationOnOutlined,
-                      color: AppColors.primary,
+            return AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final location in locations)
+                    ListTile(
+                      leading: const IconTile(AppIcons.locationOnOutlined),
+                      title: Text(location.locationName),
+                      subtitle: Text(_period(location)),
+                      trailing: TextButton(
+                        onPressed: _removingId == null
+                            ? () => _remove(location)
+                            : null,
+                        child: const Text('Hapus'),
+                      ),
                     ),
-                    title: Text(location.locationName),
-                    subtitle: Text(_period(location)),
-                    trailing: TextButton(
-                      onPressed: _removingId == null
-                          ? () => _remove(location)
-                          : null,
-                      child: const Text('Hapus'),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -299,10 +292,7 @@ class _AddLocationFormState extends State<_AddLocationForm> {
           future: _options,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(
-                heightFactor: 3,
-                child: CircularProgressIndicator(),
-              );
+              return const AppSkeleton(rows: 3, bare: true);
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -314,8 +304,9 @@ class _AddLocationFormState extends State<_AddLocationForm> {
             }
             final options = snapshot.requireData;
             if (options.isEmpty) {
-              return const Text(
+              return const EmptyState(
                 'Belum ada lokasi aktif yang memiliki radius absensi.',
+                icon: AppIcons.locationOnOutlined,
               );
             }
             return _form(options);
@@ -333,14 +324,7 @@ class _AddLocationFormState extends State<_AddLocationForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Tambah lokasi absensi',
-            style: TextStyle(
-              fontFamily: AppTypography.headingFont,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-            ),
-          ),
+          const SectionTitle('Tambah lokasi absensi'),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _locationId,
@@ -376,7 +360,7 @@ class _AddLocationFormState extends State<_AddLocationForm> {
           ),
           const SizedBox(height: 14),
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AppColors.error)),
+            InlineNotice.error(_error!),
             const SizedBox(height: 12),
           ],
           FilledButton(

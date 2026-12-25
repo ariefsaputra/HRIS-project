@@ -16,6 +16,15 @@ import 'attendance_history_screen.dart';
 import 'attendance_location_screen.dart';
 import 'attendance_punch_info.dart';
 import 'attendance_today_text.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/brand_swoosh.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/reveal.dart';
+import '../../../core/widgets/state_visuals.dart';
 
 class EmployeeAttendanceScreen extends StatefulWidget {
   final String tenantId;
@@ -207,6 +216,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               child: const Text('Batal'),
             ),
             FilledButton(
+              style: compactButtonStyle,
               onPressed: () => Navigator.pop(context, true),
               child: const Text('Lanjut'),
             ),
@@ -228,6 +238,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
               child: const Text('Batal'),
             ),
             FilledButton(
+              style: compactButtonStyle,
               onPressed: () => Navigator.pop(context, true),
               child: const Text('Gunakan selfie'),
             ),
@@ -284,6 +295,9 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
     }
   }
 
+  /// Pesan terakhir yang menandakan absensi diterima server.
+  String? _successMessage;
+
   Future<void> _send(AttendanceClockAttempt attempt, int generation) async {
     final repository = widget.clockRepository;
     try {
@@ -294,8 +308,10 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
         _message = attempt.action == AttendanceClockAction.clockIn
             ? 'Absensi masuk berhasil dikirim. Status dimuat ulang dari server.'
             : 'Absensi pulang berhasil dikirim. Status dimuat ulang dari server.';
+        _successMessage = _message;
         _reload();
       });
+      HapticFeedback.mediumImpact();
       widget.onAttendanceChanged?.call();
     } on AttendanceOutsideGeofenceException {
       if (!mounted || generation != _generation) return;
@@ -361,6 +377,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: compactButtonStyle,
             onPressed: () {
               if (formKey.currentState!.validate()) {
                 Navigator.pop(context, reason.trim());
@@ -401,13 +418,10 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           children: [
             Stack(
               children: [
-                Container(
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(32),
-                    ),
+                const ClipRRect(
+                  borderRadius: AppRadius.header,
+                  child: BrandSwoosh(
+                    child: SizedBox(height: 96, width: double.infinity),
                   ),
                 ),
                 Center(
@@ -431,12 +445,16 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+                    children: revealAll(from: 1, [
                       const _LocationIllustration(),
                       const SizedBox(height: 24),
                       _clockControls(),
                       const SizedBox(height: 24),
-                      _AttendanceCard(
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -461,7 +479,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                           ],
                         ),
                       ),
-                    ],
+                    ]),
                   ),
                 ),
               ),
@@ -508,18 +526,21 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FilledButton.icon(
-                onPressed: available && today?.canClockIn == true
-                    ? () => _start(
-                        session,
-                        AttendanceClockAction.clockIn,
-                        today!.geofence,
-                      )
-                    : null,
-                icon: const Icon(AppIcons.cameraAltOutlined),
-                label: const Text('Absensi Masuk'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(60),
+              Sheen(
+                enabled: available && today?.canClockIn == true,
+                child: FilledButton.icon(
+                  onPressed: available && today?.canClockIn == true
+                      ? () => _start(
+                          session,
+                          AttendanceClockAction.clockIn,
+                          today!.geofence,
+                        )
+                      : null,
+                  icon: const Icon(AppIcons.cameraAltOutlined),
+                  label: const Text('Absensi Masuk'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -552,10 +573,19 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
                   child: const Text('Periksa status ke server'),
                 ),
               ],
-              if (_busy) const Center(child: CircularProgressIndicator()),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
               if (stateMessage != null) ...[
-                const SizedBox(height: 8),
-                Text(stateMessage, textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                InlineNotice(
+                  stateMessage,
+                  tone: stateMessage == _successMessage
+                      ? NoticeTone.success
+                      : NoticeTone.info,
+                ),
               ],
             ],
           );
@@ -573,48 +603,64 @@ class _TodayPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _AttendanceCard(
-      child: FutureBuilder<EmployeeAttendanceToday>(
-        future: future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
+    return AppCard(
+      raised: true,
+      padding: const EdgeInsets.all(20),
+      child: SizedBox(
+        width: double.infinity,
+        child: FutureBuilder<EmployeeAttendanceToday>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const AppSkeleton(rows: 2, bare: true);
+            }
+            if (snapshot.hasError) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(attendanceTodayError(snapshot.error)),
+                  TextButton(
+                    onPressed: onRefresh,
+                    child: const Text('Coba lagi'),
+                  ),
+                ],
+              );
+            }
+            final today = snapshot.requireData;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(attendanceTodayError(snapshot.error)),
+                _CardText(
+                  title: today.shiftName ?? 'Informasi jadwal',
+                  description: today.workDate == null
+                      ? 'Tanggal kerja belum tersedia dari server.'
+                      : 'Tanggal kerja: ${today.workDate}'
+                            '${today.timezone == null ? '' : ' (${today.timezone})'}',
+                ),
+                const SizedBox(height: 12),
+                StatusBadge(
+                  attendanceTodayStatus(today),
+                  tone: switch (today.occurrenceStatus) {
+                    'clocked_in' || 'completed' => BadgeTone.positive,
+                    'missing_clock_out' => BadgeTone.waiting,
+                    _ when today.canClockIn || today.canClockOut =>
+                      BadgeTone.positive,
+                    _ => BadgeTone.neutral,
+                  },
+                ),
+                if (today.locationName case final location?) ...[
+                  const SizedBox(height: 10),
+                  LabeledText('Lokasi', location),
+                ],
+                AttendancePunchInfo(today: today),
                 TextButton(
                   onPressed: onRefresh,
-                  child: const Text('Coba lagi'),
+                  child: const Text('Muat ulang status'),
                 ),
               ],
             );
-          }
-          final today = snapshot.requireData;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _CardText(
-                title: today.shiftName ?? 'Informasi jadwal',
-                description: today.workDate == null
-                    ? 'Tanggal kerja belum tersedia dari server.'
-                    : 'Tanggal kerja: ${today.workDate}'
-                          '${today.timezone == null ? '' : ' (${today.timezone})'}',
-              ),
-              const SizedBox(height: 12),
-              Text(attendanceTodayStatus(today)),
-              if (today.locationName != null)
-                Text('Lokasi: ${today.locationName}'),
-              AttendancePunchInfo(today: today),
-              TextButton(
-                onPressed: onRefresh,
-                child: const Text('Muat ulang status'),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -627,29 +673,32 @@ class _LocationIllustration extends StatelessWidget {
   Widget build(BuildContext context) {
     return const ExcludeSemantics(
       child: Center(
-        child: CircleAvatar(
-          radius: 76,
-          backgroundColor: AppColors.successBackground,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(top: 36),
-                child: Icon(
-                  AppIcons.mapOutlined,
-                  size: 78,
-                  color: AppColors.sage,
+        child: PulseRings(
+          size: 188,
+          child: CircleAvatar(
+            radius: 58,
+            backgroundColor: AppColors.surface,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: 30),
+                  child: Icon(
+                    AppIcons.mapOutlined,
+                    size: 62,
+                    color: AppColors.sage,
+                  ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(bottom: 28),
-                child: Icon(
-                  AppIcons.locationOnRounded,
-                  size: 68,
-                  color: AppColors.primary,
+                Padding(
+                  padding: EdgeInsets.only(bottom: 22),
+                  child: Icon(
+                    AppIcons.locationOnRounded,
+                    size: 52,
+                    color: AppColors.primary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -668,15 +717,7 @@ class _CardText extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text(title, style: AppTypography.cardTitle),
         const SizedBox(height: 4),
         Text(
           description,
@@ -711,39 +752,12 @@ class _MenuRow extends StatelessWidget {
       color: Colors.transparent,
       child: ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(icon),
+        leading: IconTile(icon, size: 40),
         title: Text(label),
         subtitle: detail == null ? null : Text(detail),
         trailing: const Icon(AppIcons.chevronRightRounded),
         onTap: onTap,
       ),
-    );
-  }
-}
-
-class _AttendanceCard extends StatelessWidget {
-  final Widget child;
-
-  const _AttendanceCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

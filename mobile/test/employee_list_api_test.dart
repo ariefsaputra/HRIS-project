@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:absensi/core/network/api_interceptors.dart';
 import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/core/theme/app_theme.dart';
+import 'package:absensi/core/widgets/app_loading.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
 import 'package:absensi/features/employee/data/employee_creation_repository.dart';
 import 'package:absensi/features/employee/data/employee_list_repository.dart';
@@ -240,7 +241,7 @@ void main() {
     final repository = EmployeeListRepository(_dio(adapter));
     await tester.pumpWidget(_screen(repository, 'a'));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppSkeleton), findsOneWidget);
     await tester.pumpWidget(_screen(repository, 'b'));
     await tester.pumpAndSettle();
     expect(find.text('b page 1'), findsOneWidget);

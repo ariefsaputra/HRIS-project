@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
+
 /// Meminta kepastian sebelum tindakan yang mengubah data.
 Future<bool> confirmAction(
   BuildContext context, {
@@ -18,6 +20,7 @@ Future<bool> confirmAction(
           child: const Text('Batal'),
         ),
         TextButton(
+          style: TextButton.styleFrom(backgroundColor: AppColors.mint),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(action),
         ),
@@ -26,3 +29,8 @@ Future<bool> confirmAction(
   );
   return confirmed ?? false;
 }
+
+/// Tombol utama di dalam dialog: selebar isinya, tidak memenuhi baris.
+final compactButtonStyle = FilledButton.styleFrom(
+  minimumSize: const Size(64, 44),
+);

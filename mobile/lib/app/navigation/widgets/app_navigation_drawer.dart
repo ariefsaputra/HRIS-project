@@ -6,6 +6,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../features/auth/models/user_model.dart';
 import '../../../features/tenant/models/tenant_model.dart';
 import 'global_bottom_navigation.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class DrawerShortcut {
   final String label;
@@ -44,7 +46,7 @@ class AppNavigationDrawer extends StatelessWidget {
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
+          children: revealAll([
             Row(
               children: [
                 Image.asset(
@@ -75,12 +77,7 @@ class AppNavigationDrawer extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(18),
-              ),
+            BrandCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -146,7 +143,7 @@ class AppNavigationDrawer extends StatelessWidget {
                   },
                 ),
             ],
-          ],
+          ]),
         ),
       ),
     );
@@ -195,7 +192,7 @@ class _DrawerItem extends StatelessWidget {
       minTileHeight: 48,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       selected: selected,
-      selectedTileColor: const Color(0xFFE5F1E9),
+      selectedTileColor: AppColors.mint,
       leading: Icon(
         icon,
         color: selected ? AppColors.primary : AppColors.textSecondary,

@@ -4,6 +4,12 @@ import 'package:absensi/core/theme/app_icons.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'app_badge.dart';
+import 'app_card.dart';
+import 'app_loading.dart';
+import 'load_failure.dart';
+import 'page_parts.dart';
+import 'reveal.dart';
 
 class SelfServiceRequest {
   final String id;
@@ -205,67 +211,40 @@ class SelfServiceRequestListState extends State<SelfServiceRequestList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Riwayat pengajuan',
-          style: TextStyle(
-            fontFamily: AppTypography.headingFont,
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const SectionTitle('Riwayat pengajuan'),
         const SizedBox(height: 14),
         if (_cancelError != null) ...[
-          Text(_cancelError!, style: const TextStyle(color: AppColors.error)),
+          InlineNotice.error(_cancelError!),
           const SizedBox(height: 12),
         ],
         if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (_error != null) ...[
-          Text(_error!),
-          TextButton(
-            onPressed: () => _load(_page),
-            child: const Text('Coba lagi'),
-          ),
-        ] else if (result != null) ...[
+          const AppSkeleton()
+        else if (_error != null)
+          LoadFailure(message: _error!, onRetry: () => _load(_page))
+        else if (result != null) ...[
           if (result.requests.isEmpty)
-            Text('Belum ada pengajuan ${widget.noun}.')
+            EmptyState(
+              'Belum ada pengajuan ${widget.noun}.',
+              icon: AppIcons.eventNoteOutlined,
+            )
           else
-            for (final request in result.requests)
-              _RequestCard(
-                request: request,
-                cancelling: _cancellingId == request.id,
-                onCancel: request.canCancel && _cancellingId == null
-                    ? () => _cancel(request)
-                    : null,
+            for (final (index, request) in result.requests.indexed)
+              Reveal(
+                index: index,
+                child: _RequestCard(
+                  request: request,
+                  cancelling: _cancellingId == request.id,
+                  onCancel: request.canCancel && _cancellingId == null
+                      ? () => _cancel(request)
+                      : null,
+                ),
               ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${result.total} pengajuan · Halaman ${result.page}'),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: result.page > 1
-                        ? () => _load(result.page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  TextButton(
-                    onPressed: result.page < result.lastPage
-                        ? () => _load(result.page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          TextButton.icon(
-            onPressed: reload,
-            icon: const Icon(AppIcons.refreshRounded),
-            label: const Text('Muat ulang'),
+          ListPager(
+            summary: '${result.total} pengajuan',
+            page: result.page,
+            lastPage: result.lastPage,
+            onPage: _load,
+            onReload: reload,
           ),
         ],
       ],
@@ -286,37 +265,15 @@ class _RequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color, background) = switch (request.status) {
-      'pending' => (
-        'Menunggu',
-        const Color(0xFF9A681A),
-        AppColors.warningBackground,
-      ),
-      'approved' => (
-        'Disetujui',
-        AppColors.primary,
-        AppColors.successBackground,
-      ),
-      'rejected' => (
-        'Ditolak',
-        const Color(0xFFB42318),
-        AppColors.errorBackground,
-      ),
-      'cancelled' => (
-        'Dibatalkan',
-        AppColors.textSecondary,
-        AppColors.surfaceVariant,
-      ),
-      _ => (request.status, AppColors.textSecondary, AppColors.surfaceVariant),
+    final label = switch (request.status) {
+      'pending' => 'Menunggu',
+      'approved' => 'Disetujui',
+      'rejected' => 'Ditolak',
+      'cancelled' => 'Dibatalkan',
+      _ => request.status,
     };
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -324,35 +281,10 @@ class _RequestCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  request.title,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                child: Text(request.title, style: AppTypography.cardTitle),
               ),
               const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              StatusBadge(label, tone: requestTone(request.status)),
             ],
           ),
           const SizedBox(height: 6),
@@ -381,7 +313,7 @@ class _RequestCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Alasan penolakan: ${request.rejectionReason}',
-              style: const TextStyle(color: Color(0xFFB42318), fontSize: 12),
+              style: const TextStyle(color: AppColors.errorDeep, fontSize: 12),
             ),
           ],
           if (request.canCancel)

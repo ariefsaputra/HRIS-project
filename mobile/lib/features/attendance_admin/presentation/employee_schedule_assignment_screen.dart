@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/request_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/load_failure.dart';
 import '../../../core/widgets/picker_form_field.dart';
@@ -11,6 +10,7 @@ import '../../../core/widgets/self_service_request_scaffold.dart';
 import '../../employee/data/employee_list_repository.dart';
 import '../../tenant/models/tenant_model.dart';
 import '../data/admin_attendance_configuration_repository.dart';
+import '../../../core/widgets/app_loading.dart';
 
 /// Memberi satu karyawan jadwal kerja khusus. Ditutup dengan `true` bila
 /// tersimpan.
@@ -130,7 +130,7 @@ class _EmployeeScheduleAssignmentScreenState
           future: _schedules,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const AppSkeleton(rows: 2);
             }
             if (snapshot.hasError) {
               return LoadFailure(
@@ -140,10 +140,10 @@ class _EmployeeScheduleAssignmentScreenState
             }
             final schedules = snapshot.requireData;
             return schedules.isEmpty
-                ? const Text(
+                ? const EmptyState(
                     'Belum ada jadwal kerja aktif. Buat jadwal di Pengaturan, '
                     'lalu Pengaturan Kerja.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    icon: AppIcons.eventNoteOutlined,
                   )
                 : _form(schedules);
           },
@@ -196,14 +196,13 @@ class _EmployeeScheduleAssignmentScreenState
             onTap: _submitting ? null : _pickTo,
           ),
           const SizedBox(height: 14),
-          const Text(
+          const InlineNotice(
             'Jadwal lama yang belum punya tanggal akhir ditutup sehari sebelum '
             'jadwal ini mulai.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 14),
           if (error != null) ...[
-            Text(error, style: const TextStyle(color: AppColors.error)),
+            InlineNotice.error(error),
             const SizedBox(height: 12),
           ],
           FilledButton(

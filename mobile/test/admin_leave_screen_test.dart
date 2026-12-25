@@ -41,7 +41,8 @@ void main() {
     expect(adapter.requests.single.path, '/leave/requests');
     expect(adapter.requests.single.headers['X-Tenant-ID'], tenant.id);
     expect(find.text('1 employee 1'), findsOneWidget);
-    expect(find.text('EMP-1 · Menunggu'), findsOneWidget);
+    expect(find.text('EMP-1'), findsOneWidget);
+    expect(find.text('Menunggu'), findsOneWidget);
     expect(find.text('Annual\n01/12/2026 – 02/12/2026'), findsOneWidget);
     expect(find.textContaining('Keputusan hanya untuk owner'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);

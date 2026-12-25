@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
+import 'page_parts.dart';
+import 'reveal.dart';
 
 /// Kerangka halaman pengajuan karyawan: judul, penjelasan, lalu isi.
 class SelfServiceRequestScaffold extends StatelessWidget {
@@ -32,29 +32,11 @@ class SelfServiceRequestScaffold extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.headingFont,
-                    color: AppColors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
+              children: revealAll([
+                PageIntro(title: title, description: description),
                 const SizedBox(height: 22),
                 ...children,
-              ],
+              ]),
             ),
           ),
         ),

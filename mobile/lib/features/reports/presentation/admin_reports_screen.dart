@@ -8,6 +8,11 @@ import '../../../core/utils/report_period.dart';
 import '../../../core/widgets/wave_header.dart';
 import '../../dashboard/data/dashboard_repository.dart';
 import '../../tenant/models/tenant_model.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_loading.dart';
+import '../../../core/widgets/load_failure.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/reveal.dart';
 
 class AdminReportsScreen extends StatelessWidget {
   final TenantModel tenant;
@@ -40,15 +45,7 @@ class AdminReportsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Daftar laporan',
-                        style: TextStyle(
-                          fontFamily: AppTypography.headingFont,
-                          color: AppColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      const SectionTitle('Daftar laporan'),
                       _ReportResults(tenant: tenant, repository: repository),
                     ],
                   ),
@@ -164,32 +161,47 @@ class _ReportResultsState extends State<_ReportResults> {
               : 'Periode ${formatReportDate(range.start)} – ${formatReportDate(range.end)}. '
                     'Cuti berdasarkan tanggal mulai. Absensi menggunakan tanggal akhir; '
                     'payslip menggunakan bulan tanggal akhir.',
+          style: AppTypography.caption,
         ),
         const SizedBox(height: 16),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          const AppSkeleton()
         else if (_error != null) ...[
-          Text(_error!),
-          TextButton(onPressed: _load, child: const Text('Coba lagi')),
+          LoadFailure(message: _error!, onRetry: _load),
         ] else if (report != null) ...[
-          Card(
-            child: ListTile(
-              title: const Text('Absensi tercatat'),
-              trailing: Text('${report.recordedAttendance}'),
+          for (final (index, (icon, title, value)) in [
+            (
+              const IconTile(AppIcons.eventAvailableRounded),
+              'Absensi tercatat',
+              report.recordedAttendance,
             ),
-          ),
-          Card(
-            child: ListTile(
-              title: const Text('Cuti menunggu'),
-              trailing: Text('${report.pendingLeave}'),
+            (
+              const IconTile.gold(AppIcons.flightRounded),
+              'Cuti menunggu',
+              report.pendingLeave,
             ),
-          ),
-          Card(
-            child: ListTile(
-              title: const Text('Payslip terbit'),
-              trailing: Text('${report.publishedPayslips}'),
+            (
+              const IconTile(AppIcons.accountBalanceWalletRounded),
+              'Payslip terbit',
+              report.publishedPayslips,
             ),
-          ),
+          ].indexed)
+            Reveal(
+              index: index,
+              child: AppCard(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(title, style: AppTypography.cardTitle),
+                    ),
+                    CountUp(value, style: AppTypography.pageTitle),
+                  ],
+                ),
+              ),
+            ),
           TextButton.icon(
             onPressed: _load,
             icon: const Icon(AppIcons.refreshRounded),
