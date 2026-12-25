@@ -13,12 +13,12 @@ info:
     management and the Attendance Engine employee clocking slice are
     implemented. Effective-dated tenant attendance defaults and their fallback
     are implemented. Leave balances are optional and can be manual or yearly.
-    Overtime records planned intervals only; attendance verification and payroll
-    integration is not implemented. Minimal payroll produces individual monthly
-    payslips from salary history, confirmed workdays and manual components; it is
-    not full or statutory payroll. Company holidays, yearly leave allocation with
+    Overtime records planned intervals only and is not verified against
+    attendance. Payroll produces individual monthly payslips from salary history,
+    confirmed workdays and manual components, with optional overtime pay, BPJS,
+    and PPh 21. Company holidays, yearly leave allocation with
     carryover, absence summaries, and employee correction requests are
-    implemented; none of them changes payroll.
+    implemented; holidays affect payroll only through overtime factors.
     Owner and HR summary reports cover active employees, recorded attendance, leave requests, and published
     payslips. Operational notifications provide an API inbox and generic email.
 servers:
@@ -208,6 +208,102 @@ paths:
         '200': { $ref: '#/components/responses/NotificationDeliveryIssues' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/payroll/statutory-settings:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+    get:
+      operationId: listStatutoryPayrollSettings
+      tags: [Payroll]
+      summary: List overtime, BPJS, and income tax settings, newest first
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/StatutoryPayrollSetting' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      operationId: createStatutoryPayrollSetting
+      tags: [Payroll]
+      summary: Add a settings revision that applies from a month
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatutoryPayrollSettingInput' }
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/StatutoryPayrollSetting' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/payroll/employees/{employee}/profile:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - name: employee
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: showEmployeePayrollProfile
+      tags: [Payroll]
+      summary: Read an employee's tax status and BPJS participation; null when not set
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { oneOf: [{ $ref: '#/components/schemas/EmployeePayrollProfile' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      operationId: saveEmployeePayrollProfile
+      tags: [Payroll]
+      summary: Save an employee's tax status and BPJS participation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePayrollProfile' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/EmployeePayrollProfile' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/payroll/payslips:
@@ -4221,9 +4317,48 @@ components:
             id: { type: [string, 'null'], format: uuid }
             code: { type: [string, 'null'] }
             name: { type: [string, 'null'] }
+    StatutoryPayrollSettingInput:
+      type: object
+      required: [effective_month, overtime_enabled, bpjs_enabled, income_tax_enabled, jkk_rate, pension_wage_cap, health_wage_cap]
+      properties:
+        effective_month: { type: string, example: '2026-01' }
+        overtime_enabled: { type: boolean }
+        bpjs_enabled: { type: boolean }
+        income_tax_enabled: { type: boolean }
+        jkk_rate: { type: string, enum: ['0.24', '0.54', '0.89', '1.27', '1.74'] }
+        pension_wage_cap: { type: string, example: '11086300.00' }
+        health_wage_cap: { type: string, example: '12000000.00' }
+        health_wage_floor: { type: [string, 'null'], description: Local minimum wage. }
+    StatutoryPayrollSetting:
+      allOf:
+        - $ref: '#/components/schemas/StatutoryPayrollSettingInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            revision: { type: integer }
+            created_at: { type: string, format: date-time }
+    EmployeePayrollProfile:
+      type: object
+      required: [ptkp_status, bpjs_employment, bpjs_pension, bpjs_health]
+      properties:
+        ptkp_status: { type: string, enum: [TK/0, TK/1, TK/2, TK/3, K/0, K/1, K/2, K/3] }
+        bpjs_employment: { type: boolean, description: 'JHT, JKK, and JKM.' }
+        bpjs_pension: { type: boolean }
+        bpjs_health: { type: boolean }
+    PayslipAllowance:
+      allOf:
+        - $ref: '#/components/schemas/PayslipLine'
+        - type: object
+          properties:
+            is_fixed: { type: boolean, default: false, description: Included in the BPJS and overtime wage. }
+    PayslipStatutoryLine:
+      type: object
+      properties:
+        code: { type: string, enum: [jht, jp, health, jkk, jkm, pph21] }
+        name: { type: string }
+        amount: { type: string, description: Negative only for returned PPh 21. }
     PayslipLine:
       type: object
-      additionalProperties: false
       required: [name, amount]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
@@ -4242,11 +4377,19 @@ components:
         allowances:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/PayslipLine' }
+          items: { $ref: '#/components/schemas/PayslipAllowance' }
         deductions:
           type: array
           maxItems: 50
           items: { $ref: '#/components/schemas/PayslipLine' }
+        tax_opening:
+          type: [object, 'null']
+          description: Totals of this year's months without a published payslip; used only when the annual tax is settled.
+          required: [gross, pension, tax]
+          properties:
+            gross: { type: string }
+            pension: { type: string }
+            tax: { type: string }
     PayslipCreateInput:
       allOf:
         - $ref: '#/components/schemas/PayslipComponentsInput'
@@ -4283,9 +4426,24 @@ components:
         total_workdays: { type: integer }
         paid_workdays: { type: integer }
         base_amount: { type: string }
-        allowances: { type: array, items: { $ref: '#/components/schemas/PayslipLine' } }
-        gross_amount: { type: string }
+        allowances: { type: array, items: { $ref: '#/components/schemas/PayslipAllowance' } }
+        overtime:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              minutes: { type: integer }
+              rest_day: { type: boolean }
+              multiplied_hours: { type: string }
+              amount: { type: string }
+              request_ids: { type: array, items: { type: string, format: uuid } }
+        overtime_amount: { type: string }
+        gross_amount: { type: string, description: 'Base salary, allowances, and overtime.' }
         deductions: { type: array, items: { $ref: '#/components/schemas/PayslipLine' } }
+        statutory_deductions: { type: array, items: { $ref: '#/components/schemas/PayslipStatutoryLine' } }
+        employer_contributions: { type: array, items: { $ref: '#/components/schemas/PayslipStatutoryLine' } }
+        tax: { type: [object, 'null'], description: Income tax calculation details. }
         deduction_amount: { type: string }
         net_amount: { type: string }
         published_at: { type: [string, 'null'], format: date-time }

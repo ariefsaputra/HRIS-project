@@ -302,8 +302,8 @@ erDiagram
     EMPLOYEES ||--o{ EMPLOYEE_CHANGE_EVENTS : has_audit
 ```
 
-Tax, BPJS, overtime integration and payments are not implemented. Salary history
-and minimal payslips do not constitute a statutory payroll or compliance calculation.
+Payments are not implemented. Overtime pay, BPJS, and PPh 21 are optional; see
+"Statutory payroll" below.
 
 On 2026-11-14, the salary integration suite passed 5 tests / 147 assertions on
 a fresh disposable MySQL 8.4.3 instance. It checked the smallest and largest
@@ -362,11 +362,43 @@ timezones are rejected. The owner-supplied end date is a payroll snapshot, not a
 official HR termination date. Drafts are recalculated when salary, schedule or
 relevant employee source data changes; published snapshots remain unchanged.
 
-This is not full payroll: taxes, BPJS, automatic overtime or leave adjustments,
-payments, statutory compliance, and post-publication corrections are not provided.
+This is not full payroll: automatic leave adjustments, payments, tax filing,
+and post-publication corrections are not provided.
 SQLite tests do not establish MySQL decimal precision or concurrent lock behavior;
 these require separate disposable MySQL validation. Until that validation is
 completed, this payslip slice is not ready for production use.
+
+## Statutory payroll
+
+Statutory calculation is off until an owner posts `POST /payroll/statutory-settings`
+with an `effective_month`. Overtime, BPJS, and income tax can be turned on
+separately. Settings are append-only revisions; the latest revision effective in
+the payslip month applies. Each employee also needs
+`PUT /payroll/employees/{employee}/profile` with a PTKP status and BPJS
+participation. Rates fixed by regulation are in `config/statutory_payroll.php`.
+
+- **Overtime (PP 35/2021):** approved requests are paid by planned duration, not
+  by attendance, on the company-local date they start. The hourly wage is 1/173 of
+  the monthly salary plus allowances sent with `is_fixed: true`. Rest days follow
+  the confirmed payroll workdays and company holidays. The lower tier for a public
+  holiday on the shortest workday and the 75% rule for variable allowances are not
+  applied. Overtime approved after publication is not added automatically.
+- **BPJS:** contributions use the full monthly salary plus fixed allowances. The
+  pension wage cap usually changes every March, and the health floor is the local
+  minimum wage, so both are owner-entered settings. Turn pension off for employees
+  past pension age. Additional family members are not covered.
+- **PPh 21 (PP 58/2023):** monthly effective rates apply, with employer-paid JKK,
+  JKM, and health premiums as income. December and the last month of employment,
+  marked by `employment_end_date`, settle the year with article 17 rates. A
+  negative amount is returned to the employee. All allowances are treated as
+  taxable and manual deductions do not reduce tax. The PTKP status must be the one
+  on 1 January.
+- When months of the year have no published payslip with tax, the settling payslip
+  requires `tax_opening` with their gross income, employee JHT/JP contributions,
+  and tax withheld. Send only amounts that published payslips do not contain.
+
+Non-permanent workers, foreign tax residents, gross-up, and government-borne tax
+are not supported. Have a payroll or tax specialist check the first real run.
 
 ## Reports and operational notifications
 

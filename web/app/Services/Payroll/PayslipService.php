@@ -77,7 +77,7 @@ class PayslipService
             $allowances = array_values($input['allowances']);
             $deductions = array_values($input['deductions']);
             $end = $input['employment_end_date'] ?? null;
-            $calculation = $this->calculations->calculate($employee, $period, $end, $allowances, $deductions);
+            $calculation = $this->calculations->calculate($employee, $period, $end, $allowances, $deductions, $input['tax_opening'] ?? null);
             $payslip = Payslip::query()->create([
                 'tenant_id' => $employee->tenant_id, 'employee_id' => $employee->id, 'period' => $period,
                 'employment_end_date' => $end, 'status' => 'draft', 'version' => 1,
@@ -100,7 +100,7 @@ class PayslipService
             $allowances = array_values($input['allowances']);
             $deductions = array_values($input['deductions']);
             $end = $input['employment_end_date'] ?? null;
-            $calculation = $this->calculations->calculate($employee, $payslip->period->toDateString(), $end, $allowances, $deductions);
+            $calculation = $this->calculations->calculate($employee, $payslip->period->toDateString(), $end, $allowances, $deductions, $input['tax_opening'] ?? null);
             $payslip->update([
                 'employment_end_date' => $end, 'version' => $payslip->version + 1,
                 'employee_snapshot' => $this->employeeSnapshot($employee),
@@ -119,7 +119,7 @@ class PayslipService
             $this->assertPeriodAllowed($payslip->period->toDateString());
             $calculation = $this->calculations->calculate(
                 $employee, $payslip->period->toDateString(), $payslip->employment_end_date?->toDateString(),
-                $payslip->allowances, $payslip->deductions,
+                $payslip->allowances, $payslip->deductions, $payslip->source_snapshot['statutory']['tax']['opening'] ?? null,
             );
             if ($this->canonicalSnapshot($calculation['source_snapshot']) !== $this->canonicalSnapshot($payslip->source_snapshot)
                 || $calculation['base_amount'] !== $payslip->base_amount

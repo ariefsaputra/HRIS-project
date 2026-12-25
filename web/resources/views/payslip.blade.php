@@ -15,17 +15,32 @@
     <h2>Payslip {{ $payslip->period->format('Y-m') }}</h2>
     <p>{{ $payslip->employee_snapshot['name'] }} ({{ $payslip->employee_snapshot['employee_number'] }})</p>
     <p>Workdays: {{ $payslip->source_snapshot['paid_workdays'] }} / {{ $payslip->source_snapshot['total_workdays'] }}</p>
+    @php($statutory = $payslip->source_snapshot['statutory'] ?? [])
     <table>
         <tr><td>Base salary</td><td>IDR {{ $payslip->base_amount }}</td></tr>
         @foreach ($payslip->allowances as $line)
             <tr><td>{{ $line['name'] }}</td><td>IDR {{ $line['amount'] }}</td></tr>
         @endforeach
+        @if (($statutory['overtime_amount'] ?? '0.00') !== '0.00')
+            <tr><td>Overtime</td><td>IDR {{ $statutory['overtime_amount'] }}</td></tr>
+        @endif
         <tr><td>Gross pay</td><td>IDR {{ $payslip->gross_amount }}</td></tr>
         @foreach ($payslip->deductions as $line)
             <tr><td>{{ $line['name'] }}</td><td>IDR -{{ $line['amount'] }}</td></tr>
         @endforeach
+        @foreach ($statutory['employee_deductions'] ?? [] as $line)
+            <tr><td>{{ $line['name'] }}{{ str_starts_with($line['amount'], '-') ? ' (refund)' : '' }}</td><td>IDR {{ str_starts_with($line['amount'], '-') ? ltrim($line['amount'], '-') : '-'.$line['amount'] }}</td></tr>
+        @endforeach
         <tr><td>Total deductions</td><td>IDR {{ $payslip->deduction_amount }}</td></tr>
         <tr><td>Net pay</td><td>IDR {{ $payslip->net_amount }}</td></tr>
     </table>
+    @if (($statutory['employer_contributions'] ?? []) !== [])
+        <h3>Paid by the employer</h3>
+        <table>
+            @foreach ($statutory['employer_contributions'] as $line)
+                <tr><td>{{ $line['name'] }}</td><td>IDR {{ $line['amount'] }}</td></tr>
+            @endforeach
+        </table>
+    @endif
 </body>
 </html>

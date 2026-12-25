@@ -46,6 +46,7 @@ use App\Http\Controllers\Api\V1\PayrollWorkdayVersionController;
 use App\Http\Controllers\Api\V1\PayslipController;
 use App\Http\Controllers\Api\V1\PositionController;
 use App\Http\Controllers\Api\V1\ReportSummaryController;
+use App\Http\Controllers\Api\V1\StatutoryPayrollController;
 use App\Http\Controllers\Api\V1\TenantController;
 use App\Http\Controllers\Api\V1\WorkLocationController;
 use Illuminate\Support\Facades\Route;
@@ -107,6 +108,10 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::post('/payroll/schedules/{schedule}/workday-versions', [PayrollWorkdayVersionController::class, 'store']);
         Route::get('/payroll/employees/{employee}/salary-history', [EmployeeSalaryController::class, 'index']);
         Route::post('/payroll/employees/{employee}/salary-history', [EmployeeSalaryController::class, 'store']);
+        Route::get('/payroll/statutory-settings', [StatutoryPayrollController::class, 'index']);
+        Route::post('/payroll/statutory-settings', [StatutoryPayrollController::class, 'store']);
+        Route::get('/payroll/employees/{employee}/profile', [StatutoryPayrollController::class, 'showProfile'])->whereUuid('employee');
+        Route::put('/payroll/employees/{employee}/profile', [StatutoryPayrollController::class, 'saveProfile'])->whereUuid('employee');
         Route::get('/overtime/approval-workflow', [OvertimeController::class, 'workflow']);
         Route::put('/overtime/approval-workflow', [OvertimeController::class, 'updateWorkflow']);
         Route::post('/overtime/requests', [OvertimeController::class, 'store']);
