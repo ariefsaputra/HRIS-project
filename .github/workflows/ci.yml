@@ -46,6 +46,55 @@ jobs:
       - run: php artisan key:generate
       - run: php artisan test
 
+  mariadb:
+    name: Migrasi di MariaDB
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    # Versi lama dengan aturan timestamp yang berbeda dari MySQL 8.4.
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: ci-password
+          MARIADB_DATABASE: orvanta_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: orvanta_ci
+      DB_USERNAME: root
+      DB_PASSWORD: ci-password
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: gd, intl, pdo_mysql, zip
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env
+      - run: php artisan key:generate
+      - run: php artisan migrate --force
+
+      - name: Tolak kolom timestamp yang berubah sendiri
+        run: |
+          php artisan tinker --execute="
+            \$columns = DB::select(\"SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND extra LIKE '%on update%'\");
+            if (\$columns !== []) { throw new RuntimeException(json_encode(\$columns)); }
+          "
+
   mobile:
     name: Mobile (analisis dan tes)
     runs-on: ubuntu-latest

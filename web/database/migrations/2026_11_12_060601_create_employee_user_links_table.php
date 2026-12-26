@@ -24,7 +24,7 @@ return new class extends Migration
             $table->unique(['tenant_id', 'id'], 'employee_user_links_tenant_id_unique');
             $table->uuid('active_employee_id')
                 ->nullable()
-                ->storedAs('CASE WHEN revoked_at IS NULL AND effective_to IS NULL THEN employee_id ELSE NULL END');
+                ->storedAs('CASE WHEN revoked_at IS NULL AND effective_to IS NULL THEN RTRIM(employee_id) ELSE NULL END');
             $table->unsignedBigInteger('active_user_id')
                 ->nullable()
                 ->storedAs('CASE WHEN revoked_at IS NULL AND effective_to IS NULL THEN user_id ELSE NULL END');

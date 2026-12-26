@@ -5,7 +5,11 @@ namespace App\Providers;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\MigrationsStarted;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -26,6 +30,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Tanpa ini, MariaDB sebelum 10.10 menambahkan ON UPDATE pada kolom timestamp wajib.
+        Event::listen(MigrationsStarted::class, function (): void {
+            $connection = DB::connection();
+
+            if ($connection instanceof MySqlConnection && $connection->isMaria()) {
+                $connection->statement('SET SESSION explicit_defaults_for_timestamp = 1');
+            }
+        });
+
         Gate::define('view-report-summary', function (User $user): bool {
             $tenantId = app(TenantContext::class)->current()->getKey();
 
