@@ -29,7 +29,7 @@ return new class extends Migration
             $table->unique(['tenant_id', 'id'], 'employee_invitations_tenant_id_unique');
             $table->uuid('pending_employee_id')
                 ->nullable()
-                ->storedAs("CASE WHEN status = 'pending' THEN employee_id ELSE NULL END");
+                ->storedAs("CASE WHEN status = 'pending' THEN RTRIM(employee_id) ELSE NULL END");
             $table->unique(
                 ['tenant_id', 'pending_employee_id'],
                 'employee_invitations_pending_employee_unique',

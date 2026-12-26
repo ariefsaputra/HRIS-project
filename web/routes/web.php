@@ -17,6 +17,7 @@ use App\Http\Controllers\PortalLeaveSettingsController;
 use App\Http\Controllers\PortalOrganizationController;
 use App\Http\Controllers\PortalOvertimeController;
 use App\Http\Controllers\PortalPayrollController;
+use App\Http\Controllers\PortalRegistrationController;
 use App\Http\Controllers\PortalReportController;
 use App\Http\Controllers\PortalWorkLocationController;
 use App\Http\Controllers\PrivateFileController;
@@ -27,6 +28,15 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/daftar', [PortalRegistrationController::class, 'create'])->name('registration.create');
+Route::post('/daftar', [PortalRegistrationController::class, 'store'])
+    ->middleware('throttle:auth')
+    ->name('registration.store');
+Route::get('/daftar/periksa-email', [PortalRegistrationController::class, 'sent'])->name('registration.sent');
+Route::post('/daftar/kirim-ulang', [PortalRegistrationController::class, 'resend'])
+    ->middleware('throttle:auth-resend-verification')
+    ->name('registration.resend');
 
 Route::get('/portal', [PortalController::class, 'login'])->name('login');
 Route::post('/portal', [PortalController::class, 'authenticate'])

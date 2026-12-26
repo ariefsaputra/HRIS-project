@@ -1,15 +1,13 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Email terverifikasi - Orvanta</title>
-</head>
-<body>
-    <main>
-        <h1>Email terverifikasi</h1>
-        <p>Alamat email Anda sudah terverifikasi.</p>
-        <p>Jika Anda karyawan yang diundang, buka kembali email undangan dan selesaikan langkah 2, "Aktifkan akun". Jika tidak, Anda sudah bisa masuk ke Orvanta.</p>
-    </main>
-</body>
-</html>
+@extends('auth.layout')
+@section('title', 'Email terverifikasi')
+
+@section('content')
+    <h1>Email terverifikasi</h1>
+    <p>Alamat email Anda sudah terverifikasi.</p>
+    <div class="card">
+        <h2>Owner atau HR</h2>
+        <p><a href="{{ route('login') }}">Masuk ke portal</a></p>
+        <h2>Karyawan yang diundang</h2>
+        <p>Buka kembali email undangan dan selesaikan langkah 2, "Aktifkan akun".</p>
+    </div>
+@endsection

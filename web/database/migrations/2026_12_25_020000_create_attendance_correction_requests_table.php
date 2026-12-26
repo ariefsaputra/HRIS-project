@@ -24,7 +24,7 @@ return new class extends Migration
             $table->timestamp('decided_at')->nullable();
             $table->timestamps();
             $table->uuid('pending_record_id')->nullable()
-                ->storedAs("CASE WHEN status = 'pending' THEN attendance_record_id ELSE NULL END");
+                ->storedAs("CASE WHEN status = 'pending' THEN RTRIM(attendance_record_id) ELSE NULL END");
             $table->unique('pending_record_id', 'att_correction_pending_unique');
             $table->index(['tenant_id', 'status', 'created_at'], 'att_correction_status_index');
             $table->index(['tenant_id', 'employee_id', 'created_at'], 'att_correction_employee_index');
