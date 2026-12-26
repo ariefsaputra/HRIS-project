@@ -7,6 +7,8 @@ use App\Models\CompanyProfile;
 use App\Models\Employee;
 use App\Models\EmployeeUserLink;
 use App\Models\OperationalNotification;
+use App\Models\OvertimeApprovalStep;
+use App\Models\OvertimeRequest;
 use App\Models\PushDevice;
 use App\Models\Tenant;
 use App\Models\User;
@@ -145,6 +147,36 @@ class PushNotificationTest extends TestCase
         Http::assertNothingSent();
 
         DB::table('tenant_memberships')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->update(['status' => 'active']);
+        $service->deliverPush($notification->id, $device->id);
+        $this->assertCount(1, $this->sentMessages());
+    }
+
+    public function test_the_current_approver_gets_push_until_the_step_moves_on(): void
+    {
+        [$tenant, , $employee] = $this->fixture();
+        $owner = $tenant->users()->wherePivot('role', 'owner')->sole();
+        $device = $this->device($owner, 'phone-owner');
+        $this->fakeFirebase();
+        $request = OvertimeRequest::factory()->create([
+            'tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'created_by_user_id' => $owner->id, 'status' => 'pending',
+        ]);
+        $step = OvertimeApprovalStep::query()->create([
+            'tenant_id' => $tenant->id, 'overtime_request_id' => $request->id, 'step_order' => 1,
+            'approver_user_id' => $owner->id, 'status' => 'pending',
+        ]);
+        $service = app(OperationalNotificationService::class);
+        DB::transaction(fn () => $service->forOwner(
+            $tenant, $employee->id, $owner->id, 'overtime_approval_needed', $request->id, ['step_order' => 1],
+        ));
+        $this->assertSame(1, $this->pushJobs());
+        $notification = OperationalNotification::query()->sole();
+        $service->deliverPush($notification->id, $device->id);
+        $this->assertSame(
+            ['title' => 'Lembur', 'body' => 'Pengajuan lembur menunggu keputusan Anda.'],
+            $this->sentMessages()[0]['notification'],
+        );
+
+        $step->update(['status' => 'approved']);
         $service->deliverPush($notification->id, $device->id);
         $this->assertCount(1, $this->sentMessages());
     }

@@ -2,6 +2,8 @@ import 'package:absensi/core/storage/secure_storage.dart';
 import 'package:absensi/core/theme/app_theme.dart';
 import 'package:absensi/features/announcements/presentation/employee_announcement_screen.dart';
 import 'package:absensi/features/auth/models/user_model.dart';
+import 'package:absensi/features/dashboard/presentation/admin_feature_screen.dart';
+import 'package:absensi/features/leave/presentation/admin_leave_screen.dart';
 import 'package:absensi/features/notifications/data/push_notifications.dart';
 import 'package:absensi/features/overtime/presentation/employee_overtime_screen.dart';
 import 'package:absensi/features/payroll/presentation/employee_payslips_screen.dart';
@@ -123,12 +125,31 @@ void main() {
     expect(api.writes, ['PUT /me/push-device', 'PUT /me/push-device']);
   });
 
-  testWidgets('owners are not asked and their phones are not registered', (
+  testWidgets('an owner receives approval requests and opens the list', (
     tester,
   ) async {
     final api = FakeApi();
     final messaging = FakePushMessaging();
     await _open(tester, api, messaging, role: 'owner');
+    expect(messaging.permissionRequests, 1);
+    expect(api.writes, ['PUT /me/push-device']);
+
+    messaging.openedMessages.add(_message('overtime_approval_needed'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminFeatureScreen), findsOneWidget);
+    expect(find.text('Lembur'), findsWidgets);
+
+    messaging.openedMessages.add(_message('leave_approval_needed'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminLeaveScreen), findsOneWidget);
+  });
+
+  testWidgets('HR is not asked and their phone is not registered', (
+    tester,
+  ) async {
+    final api = FakeApi();
+    final messaging = FakePushMessaging();
+    await _open(tester, api, messaging, role: 'hr');
     expect(messaging.permissionRequests, 0);
     expect(api.writes, isEmpty);
   });

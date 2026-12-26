@@ -304,7 +304,7 @@ class PortalController extends Controller
         $tenant = $context['tenant'];
         $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
             ->through(fn (LeaveRequest $item): array => [
-                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.leave.decide'),
+                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.leave'),
                 'type' => $item->leaveType->name,
                 'start_date' => $item->start_date->toDateString(),
                 'end_date' => $item->end_date->toDateString(),
@@ -315,6 +315,7 @@ class PortalController extends Controller
             ...$context['props'],
             'requests' => $requests,
             'counts' => $tenant === null ? null : $service->statusCounts($tenant),
+            'owners' => $context['props']['canDecide'] ? $this->activeOwners($tenant) : [],
             'settingsUrl' => $context['props']['canDecide'] ? route('portal.leave.settings', ['tenant' => $tenant->id]) : null,
             'missingSetup' => $tenant === null ? [] : array_values(array_filter([
                 $workflow->activeLeaveTypes($tenant, ['per_page' => 1])->isEmpty() ? 'jenis cuti' : null,
@@ -361,7 +362,7 @@ class PortalController extends Controller
         $timezone = $this->companyTimezone($tenant, $timeResolver);
         $requests = $tenant === null ? null : $service->portalRequests($tenant, $context['status'], $context['search'])
             ->through(fn (OvertimeRequest $item): array => [
-                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.overtime.decide'),
+                ...$this->approvalRow($item, $context['user'], $tenant, 'portal.overtime'),
                 'source' => $item->source,
                 'start_at' => $item->planned_start_at->utc()->toIso8601String(),
                 'end_at' => $item->planned_end_at->utc()->toIso8601String(),
@@ -372,9 +373,9 @@ class PortalController extends Controller
             'requests' => $requests,
             'counts' => $tenant === null ? null : $service->statusCounts($tenant),
             'missingSetup' => $tenant !== null && $service->workflow($tenant)->isEmpty() ? ['alur persetujuan lembur'] : [],
+            'owners' => $context['props']['canDecide'] ? $this->activeOwners($tenant) : [],
             'timezone' => $timezone,
             'workflow' => $context['props']['canDecide'] ? [
-                'owners' => $this->activeOwners($tenant),
                 'approvers' => $service->workflow($tenant)->pluck('approver_user_id')->map(fn (int|string $id): int => (int) $id),
                 'url' => route('portal.overtime.workflow', $tenant->id),
             ] : null,
@@ -659,7 +660,7 @@ class PortalController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function approvalRow(LeaveRequest|OvertimeRequest $item, User $user, Tenant $tenant, string $decisionRoute): array
+    private function approvalRow(LeaveRequest|OvertimeRequest $item, User $user, Tenant $tenant, string $routePrefix): array
     {
         $steps = $item->approvalSteps;
         $current = $item->status === 'pending' ? $steps->firstWhere('status', 'pending') : null;
@@ -675,7 +676,10 @@ class PortalController extends Controller
             'current_step' => $current === null ? null : (int) $current->step_order,
             'step_count' => $steps->count(),
             'decision_reason' => $steps->firstWhere('status', 'rejected')?->decision_reason,
-            'decision_url' => $canDecide ? route($decisionRoute, [$tenant->id, $item->id]) : null,
+            'decision_url' => $canDecide ? route($routePrefix.'.decide', [$tenant->id, $item->id]) : null,
+            'current_approver_id' => $current === null ? null : (int) $current->approver_user_id,
+            'reassign_url' => $tenant->pivot->role === 'owner' && $current !== null
+                ? route($routePrefix.'.reassign', [$tenant->id, $item->id, $current->step_order]) : null,
         ];
     }
 

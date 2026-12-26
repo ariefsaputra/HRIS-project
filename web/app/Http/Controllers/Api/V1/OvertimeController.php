@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\OvertimeDecisionRequest;
 use App\Http\Requests\Api\V1\OvertimeRequestInput;
 use App\Http\Requests\Api\V1\OvertimeWorkflowRequest;
+use App\Http\Requests\Api\V1\ReassignLeaveApproverRequest;
 use App\Http\Resources\Api\V1\OvertimeWorkflowResource;
 use App\Http\Resources\Api\V1\OwnerOvertimeResource;
 use App\Models\User;
@@ -63,6 +64,17 @@ class OvertimeController extends Controller
         abort_unless($actor instanceof User, 401);
 
         return new OwnerOvertimeResource($this->service->decide($this->tenantContext->current(), $actor, $overtime, $request->validated()));
+    }
+
+    public function reassign(ReassignLeaveApproverRequest $request, string $overtime, int $stepOrder): OwnerOvertimeResource
+    {
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 401);
+
+        return new OwnerOvertimeResource($this->service->reassignApprover(
+            $this->tenantContext->current(), $actor, $overtime, $stepOrder,
+            (int) $request->validated('expected_approver_user_id'), (int) $request->validated('approver_user_id'),
+        ));
     }
 
     public function cancel(Request $request, string $overtime): OwnerOvertimeResource

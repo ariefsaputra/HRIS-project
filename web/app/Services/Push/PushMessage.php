@@ -9,10 +9,10 @@ use Carbon\CarbonImmutable;
 /** The lock screen text of a notification. Amounts and reasons stay inside the app. */
 class PushMessage
 {
-    /** Events that reach the employee's phone; the others stay in the app inbox and email. */
+    /** Events that reach the recipient's phone; the others stay in the app inbox and email. */
     public const EVENTS = [
         'announcement_published', 'announcement_reminder', 'announcement_cancelled',
-        'leave_decided', 'overtime_decided', 'payslip_published',
+        'leave_approval_needed', 'leave_decided', 'overtime_approval_needed', 'overtime_decided', 'payslip_published',
     ];
 
     private const ANNOUNCEMENT_TYPES = [
@@ -65,6 +65,8 @@ class PushMessage
             ],
             'announcement_reminder' => ['Pengingat', $details['title'].', '.self::localStart($notification)],
             'announcement_cancelled' => ['Dibatalkan', $details['title']],
+            'leave_approval_needed' => ['Cuti', 'Pengajuan cuti menunggu keputusan Anda.'],
+            'overtime_approval_needed' => ['Lembur', 'Pengajuan lembur menunggu keputusan Anda.'],
             'leave_decided' => ['Cuti', "Pengajuan cuti Anda {$outcome}."],
             'overtime_decided' => ['Lembur', "Pengajuan lembur Anda {$outcome}."],
             'payslip_published' => [

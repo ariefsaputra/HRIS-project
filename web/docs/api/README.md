@@ -491,7 +491,9 @@ session and its registration.
 
 Phones receive `announcement_published`, `announcement_reminder`,
 `announcement_cancelled`, `leave_decided`, `overtime_decided`, and
-`payslip_published`; the list is `PushMessage::EVENTS`. Announcement titles are
+`payslip_published`. The current approver's phone also receives
+`leave_approval_needed` and `overtime_approval_needed`, unless the step was decided
+or reassigned before sending. The list is `PushMessage::EVENTS`. Announcement titles are
 shown on the lock screen and pass through Google. Amounts and rejection reasons
 are never included. Recipient access is checked again before sending, read
 notifications are skipped, and a reminder expires when the event starts. A phone

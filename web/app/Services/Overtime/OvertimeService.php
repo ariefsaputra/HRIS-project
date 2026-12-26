@@ -140,6 +140,7 @@ class OvertimeService
                 ]);
             }
             $this->event($tenant, $overtime, $actor, 'submitted', ['source' => $overtime->source]);
+            $this->notifyCurrentApprover($tenant, $overtime);
 
             return $this->ownerRequest($tenant, $overtime->getKey());
         }, attempts: 3);
@@ -199,7 +200,9 @@ class OvertimeService
             $this->event($tenant, $overtime, $actor, $approved ? 'approved_step' : 'rejected', [
                 'step_order' => $step->step_order, 'reason' => $step->decision_reason, 'request_status' => $overtime->status,
             ]);
-            if ($overtime->status !== 'pending') {
+            if ($overtime->status === 'pending') {
+                $this->notifyCurrentApprover($tenant, $overtime);
+            } else {
                 $this->notifications->forEmployee(
                     $tenant, $overtime->employee_id, 'overtime_decided', $overtime->getKey(), ['status' => $overtime->status],
                 );
@@ -207,6 +210,60 @@ class OvertimeService
 
             return $this->ownerRequest($tenant, $id);
         }, attempts: 3);
+    }
+
+    public function reassignApprover(
+        Tenant $tenant,
+        User $actor,
+        string $id,
+        int $stepOrder,
+        int $expectedApproverUserId,
+        int $newApproverUserId,
+    ): OvertimeRequest {
+        return DB::transaction(function () use ($tenant, $actor, $id, $stepOrder, $expectedApproverUserId, $newApproverUserId): OvertimeRequest {
+            // Same order for every caller, so two owners reassigning to each other cannot deadlock.
+            $userIds = array_unique([(int) $actor->getKey(), $newApproverUserId]);
+            sort($userIds, SORT_NUMERIC);
+            User::query()->whereIn('id', $userIds)->orderBy('id')->lockForUpdate()->get();
+            $this->lockOwner($tenant, $actor);
+            $this->assertApproversActive($tenant, [$newApproverUserId]);
+
+            $overtime = OvertimeRequest::query()->where('tenant_id', $tenant->getKey())->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($overtime->status !== 'pending') {
+                throw new OvertimeException('OVERTIME_NOT_PENDING', 409, 'Only pending overtime requests can be reassigned.');
+            }
+            $step = $overtime->approvalSteps()->where('step_order', $stepOrder)->lockForUpdate()->firstOrFail();
+            if ($step->status !== 'pending') {
+                throw new OvertimeException('APPROVAL_STEP_NOT_PENDING', 409, 'Only pending approval steps can be reassigned.');
+            }
+            if ((int) $step->approver_user_id !== $expectedApproverUserId) {
+                throw new OvertimeException('APPROVER_CHANGED', 409, 'The approval step has changed; reload it before retrying.');
+            }
+            if ($expectedApproverUserId === $newApproverUserId) {
+                throw new OvertimeException('INVALID_APPROVER', 422, 'The replacement must differ from the current approver.');
+            }
+
+            $step->update(['approver_user_id' => $newApproverUserId]);
+            $this->event($tenant, $overtime, $actor, 'approver_reassigned', [
+                'step_order' => $stepOrder,
+                'previous_approver_user_id' => $expectedApproverUserId,
+                'new_approver_user_id' => $newApproverUserId,
+            ]);
+            if (! $overtime->approvalSteps()->where('status', 'pending')->where('step_order', '<', $stepOrder)->exists()) {
+                $this->notifyCurrentApprover($tenant, $overtime);
+            }
+
+            return $this->ownerRequest($tenant, $id);
+        }, attempts: 3);
+    }
+
+    private function notifyCurrentApprover(Tenant $tenant, OvertimeRequest $overtime): void
+    {
+        $step = $overtime->approvalSteps()->where('status', 'pending')->firstOrFail();
+        $this->notifications->forOwner(
+            $tenant, $overtime->employee_id, (int) $step->approver_user_id, 'overtime_approval_needed',
+            $overtime->getKey(), ['step_order' => (int) $step->step_order],
+        );
     }
 
     private function lockOwner(Tenant $tenant, User $actor): void

@@ -13,6 +13,7 @@ String notificationText(AppNotification item) {
       approved
           ? 'Pengajuan cuti Anda disetujui.'
           : 'Pengajuan cuti Anda ditolak.',
+    'overtime_approval_needed' => 'Pengajuan lembur menunggu keputusan Anda.',
     'overtime_decided' =>
       approved
           ? 'Pengajuan lembur Anda disetujui.'
