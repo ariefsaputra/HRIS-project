@@ -39,6 +39,9 @@ All fields are required:
 | `password_confirmation` | string | Must exactly match `password` |
 | `tenant_name` | string | Maximum 255 characters |
 | `device_name` | string | Maximum 255 characters; accepted but not used to issue a token during registration |
+| `captcha_token` | string | Required only while the captcha is on; a Cloudflare Turnstile token, maximum 2048 characters, valid once for 5 minutes |
+
+The captcha is on when both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set on the server. It covers this endpoint and the `/daftar` page, so the page cannot be bypassed through the API. If Cloudflare cannot be reached, registration is refused and the cause is logged.
 
 The server does not accept a client-selected tenant ID. Extra request fields are not used to establish membership.
 
@@ -67,7 +70,7 @@ No user, tenant, or token is returned. Registration only commits delivery intent
 
 ### Errors
 
-- `422`: invalid or missing request fields; Laravel JSON validation shape (`message`, `errors`).
+- `422`: invalid or missing request fields, including a missing or rejected `captcha_token`; Laravel JSON validation shape (`message`, `errors`).
 - `429`: registration rate limit exceeded.
 - `500`: unexpected server failure; details depend on deployment configuration and are not part of the stable API contract.
 

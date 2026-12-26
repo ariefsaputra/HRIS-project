@@ -5251,6 +5251,14 @@ components:
           type: string
           maxLength: 255
           description: Required for compatibility; registration does not issue a token.
+        captcha_token:
+          type: string
+          maxLength: 2048
+          writeOnly: true
+          description: >-
+            Cloudflare Turnstile token, valid once for 5 minutes. Required while
+            the captcha is on, which is when both Turnstile keys are set on the
+            server; ignored otherwise.
     LoginRequest:
       type: object
       additionalProperties: true

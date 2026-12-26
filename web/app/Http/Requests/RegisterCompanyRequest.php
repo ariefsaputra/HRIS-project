@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\VerifiesCaptcha;
+use App\Services\Captcha\CaptchaResult;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -9,6 +11,8 @@ use Illuminate\Validation\Rules\Password;
 
 class RegisterCompanyRequest extends FormRequest
 {
+    use VerifiesCaptcha;
+
     public const TIMEZONES = [
         'Asia/Jakarta' => 'WIB (Jakarta)',
         'Asia/Makassar' => 'WITA (Makassar)',
@@ -38,6 +42,7 @@ class RegisterCompanyRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:255', Password::min(12), 'confirmed'],
+            ...$this->captchaRules(),
         ];
     }
 
@@ -57,6 +62,14 @@ class RegisterCompanyRequest extends FormRequest
             'password.min' => 'Kata sandi minimal 12 karakter.',
             'password.max' => 'Kata sandi maksimal 255 karakter.',
             'password.confirmed' => 'Ulangi kata sandi yang sama.',
+            'captcha_token.*' => 'Selesaikan verifikasi keamanan terlebih dahulu.',
         ];
+    }
+
+    protected function captchaMessage(CaptchaResult $result): string
+    {
+        return $result === CaptchaResult::Rejected
+            ? 'Verifikasi keamanan gagal atau kedaluwarsa. Silakan ulangi.'
+            : 'Verifikasi keamanan sedang bermasalah. Coba lagi beberapa saat lagi.';
     }
 }
