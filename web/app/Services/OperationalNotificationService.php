@@ -3,17 +3,21 @@
 namespace App\Services;
 
 use App\Jobs\SendOperationalNotificationEmail;
+use App\Jobs\SendPushNotification;
 use App\Models\CompanyProfile;
 use App\Models\EmployeeUserLink;
 use App\Models\LeaveRequest;
 use App\Models\LeaveRequestApprovalStep;
 use App\Models\OperationalNotification;
+use App\Models\PushDevice;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\OperationalNotificationMail;
 use App\Services\Attendance\ScheduleTimeResolver;
 use App\Services\Authentication\EmailOutboxQueue;
 use App\Services\Authentication\EmployeeUserLinkService;
+use App\Services\Push\FirebaseMessaging;
+use App\Services\Push\PushMessage;
 use App\Tenancy\TenantContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\JoinClause;
@@ -33,6 +37,7 @@ class OperationalNotificationService
         private readonly EmployeeUserLinkService $links,
         private readonly ScheduleTimeResolver $timeResolver,
         private readonly EmailOutboxQueue $queue,
+        private readonly FirebaseMessaging $firebase,
     ) {}
 
     /** @param array<string, mixed> $details */
@@ -75,6 +80,7 @@ class OperationalNotificationService
             return;
         }
         OperationalNotification::query()->insert($rows->all());
+        $this->queuePush($event, $rows->pluck('id', 'recipient_user_id')->all());
         $this->queue->connection()->bulk(
             $rows->map(fn (array $row): SendOperationalNotificationEmail => new SendOperationalNotificationEmail($row['id']))->all(),
         );
@@ -191,6 +197,25 @@ class OperationalNotificationService
         });
     }
 
+    /** Eligibility is checked again here because access may have ended while the job was waiting. */
+    public function deliverPush(string $id, string $deviceId): void
+    {
+        $notification = OperationalNotification::query()->findOrFail($id);
+        $device = PushDevice::query()->whereKey($deviceId)->where('user_id', $notification->recipient_user_id)->first();
+        if ($device === null || $notification->read_at !== null) {
+            return;
+        }
+        $tenant = Tenant::query()->findOrFail($notification->tenant_id);
+        $user = User::query()->find($notification->recipient_user_id);
+        if ($this->eligibilityFailure($tenant, $notification->employee_id, $user, $notification->recipient_role) !== null) {
+            return;
+        }
+        $message = PushMessage::for($notification, $device->fid);
+        if ($message !== null && ! $this->firebase->send($message)) {
+            $device->delete();
+        }
+    }
+
     public function eligibilityFailure(Tenant $tenant, string $employeeId, ?User $user, string $role): ?string
     {
         if ($user === null || ! $user->isActive() || ! $user->hasVerifiedEmail()) {
@@ -218,6 +243,25 @@ class OperationalNotificationService
         return null;
     }
 
+    /**
+     * Queued before the emails so a slow mail server does not hold up the phones.
+     *
+     * @param  array<int, string>  $notificationIds  keyed by recipient user id
+     */
+    private function queuePush(string $event, array $notificationIds): void
+    {
+        if (! in_array($event, PushMessage::EVENTS, true) || ! $this->firebase->isConfigured()) {
+            return;
+        }
+        $jobs = PushDevice::query()->whereIn('user_id', array_keys($notificationIds))->get(['id', 'user_id'])
+            ->map(fn (PushDevice $device): SendPushNotification => new SendPushNotification(
+                $notificationIds[$device->user_id], $device->id,
+            ))->all();
+        if ($jobs !== []) {
+            $this->queue->connection()->bulk($jobs);
+        }
+    }
+
     /** @param array<string, mixed> $details */
     private function record(Tenant $tenant, string $employeeId, ?User $user, string $role, string $event, string $subjectId, array $details, ?string $reason): void
     {
@@ -235,6 +279,7 @@ class OperationalNotificationService
 
             return;
         }
+        $this->queuePush($event, [$user->id => $notification->id]);
         $jobId = $this->queue->connection()->push(new SendOperationalNotificationEmail($notification->id));
         if (! is_numeric($jobId) || (int) $jobId < 1) {
             throw new LogicException('Notification email queue did not return a valid job ID.');

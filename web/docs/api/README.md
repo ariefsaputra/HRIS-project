@@ -174,7 +174,7 @@ state; offline clock submission is not implemented.
   errors use `errors`. Do not branch on human-readable message text. After
   an ambiguous write failure, reconcile server state before retrying unless
   that endpoint explicitly documents idempotency.
-- Notifications are an API inbox and generic email, not push notifications.
+- Notifications are an API inbox, generic email, and optional Android push.
   Delivery is asynchronous and may be skipped or fail; historical events are
   not backfilled. Summary reports count existing records and must not be presented
   as inferred absences. See [reports and notifications](#reports-and-operational-notifications)
@@ -428,7 +428,7 @@ HR access is limited to these summary routes; the existing detail, approval,
 configuration, and management routes remain owner-only.
 
 Operational notifications are created for the current leave approver, the
-employee when a leave request is approved or rejected, and the employee when a
+employee when a leave or overtime request is approved or rejected, and the employee when a
 payslip is published. Only the current approver is notified; reassignment of the
 current step creates another notification. Existing historical events are not
 backfilled. `GET /notifications` lists the authenticated recipient's selected
@@ -473,7 +473,29 @@ start keeps it in the history and sends `announcement_cancelled`.
 
 `PATCH /me/announcements/{announcement}/read` returns the message, keeps the first
 read time, and marks its notifications read. Employees never see the audience,
-other recipients, or read counts. There are no push notifications.
+other recipients, or read counts.
+
+### Push notifications
+
+Push uses Firebase Cloud Messaging and is off until the service account key is on
+the server. The default path is `storage/app/firebase-service-account.json`;
+`FIREBASE_CREDENTIALS` overrides it with an absolute path. Keep the key out of
+Git and out of the public folder. No other setting or worker is needed: push jobs
+run on the existing `email-outbox` queue, ahead of the emails.
+
+`PUT /me/push-device` with `{"fid": "..."}` registers the phone's Firebase
+installation ID for the current personal access token. No tenant header is used.
+One phone has one registration, held by the session that registered it last.
+Logout, account suspension, and a password change on another device delete the
+session and its registration.
+
+Phones receive `announcement_published`, `announcement_reminder`,
+`announcement_cancelled`, `leave_decided`, `overtime_decided`, and
+`payslip_published`; the list is `PushMessage::EVENTS`. Announcement titles are
+shown on the lock screen and pass through Google. Amounts and rejection reasons
+are never included. Recipient access is checked again before sending, read
+notifications are skipped, and a reminder expires when the event starts. A phone
+that Firebase reports as unregistered is removed.
 
 `GET /me/announcements?upcoming=1` returns only events that have not started,
 including cancelled ones. The Android app uses it to write events to the

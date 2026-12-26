@@ -46,6 +46,7 @@ use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PayrollWorkdayVersionController;
 use App\Http\Controllers\Api\V1\PayslipController;
 use App\Http\Controllers\Api\V1\PositionController;
+use App\Http\Controllers\Api\V1\PushDeviceController;
 use App\Http\Controllers\Api\V1\ReportSummaryController;
 use App\Http\Controllers\Api\V1\StatutoryPayrollController;
 use App\Http\Controllers\Api\V1\TenantController;
@@ -79,6 +80,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
 
 Route::middleware(['auth:sanctum', 'account.active', 'verified'])->group(function (): void {
     Route::get('/tenants', [TenantController::class, 'index']);
+    Route::put('/me/push-device', [PushDeviceController::class, 'update'])->middleware('throttle:employee-self-service');
     Route::get('/tenants/current', [TenantController::class, 'current'])->middleware('tenant');
     Route::get('/attendance/records/{record}/events/{event}/photo', [AttendancePhotoController::class, 'show'])
         ->middleware(['tenant', 'throttle:attendance-photos', 'throttle:employee-self-service'])

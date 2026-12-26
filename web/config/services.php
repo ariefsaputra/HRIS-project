@@ -27,6 +27,11 @@ return [
         'geocoding_key' => env('OVERPASS_GEOCODING_KEY'),
     ],
 
+    // The service account key stays on the server, outside Git and the public folder.
+    'firebase' => [
+        'credentials' => env('FIREBASE_CREDENTIALS', storage_path('app/firebase-service-account.json')),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

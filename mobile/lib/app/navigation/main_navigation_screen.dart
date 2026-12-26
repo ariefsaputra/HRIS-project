@@ -39,6 +39,7 @@ import '../../features/settings/presentation/hr_users_screen.dart';
 import '../../features/leave/presentation/admin_leave_screen.dart';
 import '../../features/notifications/data/notification_inbox.dart';
 import '../../features/notifications/data/notification_repository.dart';
+import '../../features/notifications/data/push_notifications.dart';
 import '../../features/payroll/data/employee_payslip_repository.dart';
 import '../../features/payroll/presentation/employee_payslips_screen.dart';
 import '../../features/leave/presentation/employee_leave_screen.dart';
@@ -77,6 +78,7 @@ class MainNavigationScreen extends StatefulWidget {
   final EmployeePayslipRepository employeePayslipRepository;
   final AnnouncementRepository announcementRepository;
   final NotificationRepository notificationRepository;
+  final PushNotifications pushNotifications;
   final AdminOvertimeRepository adminOvertimeRepository;
   final AdminSettingsRepository adminSettingsRepository;
   final AdminPayrollRepository adminPayrollRepository;
@@ -106,6 +108,7 @@ class MainNavigationScreen extends StatefulWidget {
     required this.employeePayslipRepository,
     required this.announcementRepository,
     required this.notificationRepository,
+    required this.pushNotifications,
     required this.adminOvertimeRepository,
     required this.adminSettingsRepository,
     required this.adminPayrollRepository,
@@ -140,11 +143,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     _createInbox();
     _createCalendar();
+    _startPush();
     // Pesan, pengingat, dan acara baru masuk begitu aplikasi dibuka lagi.
     _lifecycle = AppLifecycleListener(
       onShow: () {
         _inbox.load();
         _syncCalendar();
+        if (widget.tenant.isEmployee) widget.pushNotifications.register();
       },
     );
   }
@@ -162,12 +167,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         oldWidget.announcementRepository != widget.announcementRepository) {
       _calendar.dispose();
       _createCalendar();
+      _syncCalendar();
     }
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    widget.pushNotifications.stop();
     _inbox.dispose();
     _calendar.dispose();
     super.dispose();
@@ -187,7 +194,38 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       widget.tenant.id,
       widget.user.email,
     );
-    _syncCalendar();
+  }
+
+  Future<void> _startPush() async {
+    if (!widget.tenant.isEmployee) return;
+    await widget.pushNotifications.start(
+      onOpened: _openPush,
+      onReceived: _showPush,
+    );
+    // Android hanya menampilkan satu dialog izin pada satu waktu.
+    if (mounted) _syncCalendar();
+  }
+
+  void _openPush(PushMessage message) {
+    // Pesan perusahaan lain cukup membuka aplikasi.
+    if (!mounted || message.tenantId != widget.tenant.id) return;
+    _inbox.open(message.notification);
+  }
+
+  /// Android tidak menampilkan notifikasi selama aplikasi sedang dibuka.
+  void _showPush(PushMessage message) {
+    if (!mounted || message.tenantId != widget.tenant.id) return;
+    _inbox.load();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${message.title}: ${message.body}'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Buka',
+          onPressed: () => _openPush(message),
+        ),
+      ),
+    );
   }
 
   void _syncCalendar() {
@@ -200,6 +238,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final open = switch (notification.eventType) {
       'leave_approval_needed' when _isAdmin => _openLeave,
       'leave_decided' => _openEmployeeLeave,
+      'overtime_decided' => _openEmployeeOvertime,
       'payslip_published' => _openEmployeePayslips,
       'attendance_correction_decided' => _openAttendanceHistory,
       'announcement_published' ||

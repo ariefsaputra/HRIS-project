@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompanyProfile;
 use App\Models\Employee;
 use App\Models\EmployeeUserLink;
+use App\Models\OperationalNotification;
 use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
@@ -62,6 +64,10 @@ class OvertimeTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.current_approval_step', 2);
         $this->asUser($f['second'], $f['tenant'])->postJson("/api/v1/overtime/requests/{$id}/decision", ['decision' => 'approve'])
             ->assertOk()->assertJsonPath('data.status', 'approved');
+        $notification = OperationalNotification::query()->where('event_type', 'overtime_decided')->sole();
+        $this->assertSame([$f['employee_user']->id, $id, ['status' => 'approved']], [
+            $notification->recipient_user_id, $notification->subject_id, $notification->details,
+        ]);
         $this->assertSame($snapshot, OvertimeRequest::query()->findOrFail($id)->workflow_snapshot);
         $this->assertSame(3, DB::table('overtime_events')->where('overtime_request_id', $id)->count());
         $event = DB::table('overtime_events')->where('overtime_request_id', $id)->where('event_type', 'approved_step')
@@ -207,6 +213,7 @@ class OvertimeTest extends TestCase
         $second = $this->member($tenant, 'owner');
         $employeeUser = $this->member($tenant, 'employee');
         $employee = Employee::factory()->forTenant($tenant)->create();
+        CompanyProfile::factory()->forTenant($tenant)->create();
         EmployeeUserLink::query()->create([
             'tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'user_id' => $employeeUser->id,
             'effective_from' => '2026-01-01', 'created_by_user_id' => $owner->id,

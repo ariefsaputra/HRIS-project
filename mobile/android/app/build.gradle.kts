@@ -7,6 +7,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Konfigurasi Firebase tidak ikut repo publik; tanpa berkas ini push notification mati.
+val firebaseConfig = file("google-services.json")
+if (firebaseConfig.exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Kunci rilis disimpan di luar source control; lihat mobile/README.md.
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
@@ -72,6 +78,9 @@ gradle.taskGraph.whenReady {
     if (buildsRelease) {
         if (keyProperties.isEmpty) {
             throw GradleException("Rilis butuh android/key.properties. Lihat mobile/README.md.")
+        }
+        if (!firebaseConfig.exists()) {
+            throw GradleException("Rilis butuh android/app/google-services.json. Lihat mobile/README.md.")
         }
         val apiBaseUrl = (project.findProperty("dart-defines") as String?).orEmpty()
             .split(",")

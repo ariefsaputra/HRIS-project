@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Push\FirebaseMessaging;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\MigrationsStarted;
@@ -23,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TenantContext::class);
+        // Shared so one worker run reuses a single Google access token.
+        $this->app->singleton(FirebaseMessaging::class);
     }
 
     /**
