@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Concerns\VerifiesCaptcha;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -9,6 +10,8 @@ use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
+    use VerifiesCaptcha;
+
     public function authorize(): bool
     {
         return true;
@@ -36,6 +39,7 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'string', Password::min(12), 'confirmed'],
             'tenant_name' => ['required', 'string', 'max:255'],
             'device_name' => ['required', 'string', 'max:255'],
+            ...$this->captchaRules(),
         ];
     }
 }

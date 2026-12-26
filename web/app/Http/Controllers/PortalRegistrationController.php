@@ -6,6 +6,7 @@ use App\Http\Requests\Api\V1\ResendVerificationRequest;
 use App\Http\Requests\RegisterCompanyRequest;
 use App\Services\Authentication\AuthenticationService;
 use App\Services\Authentication\EmailVerificationService;
+use App\Services\Captcha\Turnstile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,7 +16,7 @@ class PortalRegistrationController extends Controller
 {
     private const SESSION_EMAIL = 'registration_email';
 
-    public function create(Request $request): Response|RedirectResponse
+    public function create(Request $request, Turnstile $turnstile): Response|RedirectResponse
     {
         if ($request->user() !== null) {
             return redirect()->route('login');
@@ -25,6 +26,7 @@ class PortalRegistrationController extends Controller
             'registerUrl' => route('registration.store'),
             'loginUrl' => route('login'),
             'timezones' => RegisterCompanyRequest::TIMEZONES,
+            'captchaSiteKey' => $turnstile->siteKey(),
         ]);
     }
 

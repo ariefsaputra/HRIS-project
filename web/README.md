@@ -70,6 +70,11 @@ is implemented.
 
 ## Administrator portal
 
+Companies register at `/daftar`. Set `TURNSTILE_SITE_KEY` and
+`TURNSTILE_SECRET_KEY` to protect registration with a Cloudflare Turnstile
+captcha, then rebuild the config cache if it is used. The captcha stays off
+until both keys are set.
+
 Visit `/portal` to sign in with an existing verified, active account that has
 an active `owner` or `hr` tenant membership. The portal uses Laravel sessions;
 signing out ends the browser session. Access is checked again when opening the
