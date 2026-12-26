@@ -40,7 +40,7 @@ class AuthenticationService
 
                 $tenant->companyProfile()->create([
                     'company_status' => 'active',
-                    'timezone' => 'UTC',
+                    'timezone' => $attributes['timezone'] ?? 'UTC',
                 ]);
                 $user->tenants()->attach($tenant->getKey(), ['role' => 'owner']);
                 $this->outboxWriter->createInitialVerificationEvent($user);

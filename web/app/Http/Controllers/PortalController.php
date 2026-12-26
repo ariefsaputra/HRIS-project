@@ -67,6 +67,7 @@ class PortalController extends Controller
         return Inertia::render('Portal/Login', [
             'loginUrl' => route('portal.authenticate'),
             'forgotPasswordUrl' => route('password.request'),
+            'registerUrl' => route('registration.create'),
         ]);
     }
 

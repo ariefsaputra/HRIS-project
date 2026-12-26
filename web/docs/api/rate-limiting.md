@@ -5,6 +5,8 @@ Rate limits are defined by named Laravel limiters and keyed by the request IP an
 | Route | Per normalized email | Per IP | Combined behavior |
 |---|---:|---:|---|
 | `POST /api/v1/auth/register` | 5/minute for the IP/email pair | 30/minute | Registration uses a limiter independent from login |
+| `POST /daftar` (halaman web) | 5/minute for the IP/email pair | 30/minute | Shares its limiter with API registration |
+| `POST /daftar/kirim-ulang` (halaman web) | 3/minute | 10/minute | Shares its limiter with the API resend endpoint |
 | `POST /api/v1/auth/login` | 10/minute across IPs; also 5/minute per IP/email pair | 30/minute | All three applicable buckets must allow the request |
 | `POST /api/v1/auth/email/verification-notification` | 3/minute | 10/minute | Both buckets apply |
 | `GET /email/verify/{id}/{hash}` | — | 10/minute | Shared IP bucket with the POST confirmation route |

@@ -127,7 +127,8 @@
                 <div class="nav-links">
                     <a href="#fitur">Fitur</a>
                     <a href="#tentang">Tentang</a>
-                    <a class="button button-dark nav-button" href="#mulai">Kenali ORVANTA <span aria-hidden="true">↗</span></a>
+                    <a href="{{ route('login') }}">Masuk</a>
+                    <a class="button button-dark nav-button" href="{{ route('registration.create') }}">Daftar</a>
                 </div>
             </nav>
         </header>
@@ -139,8 +140,8 @@
                     <h1 id="hero-title">Lebih dekat dengan <span>cara kerja yang lebih baik.</span></h1>
                     <p class="hero-copy">Kelola informasi karyawan dan proses HR dengan lebih tertata, agar Anda punya lebih banyak ruang untuk fokus pada orang-orang di balik bisnis Anda.</p>
                     <div class="hero-actions">
-                        <a class="button button-dark" href="#fitur">Jelajahi ORVANTA <span aria-hidden="true">↗</span></a>
-                        <a class="button button-outline" href="#tentang">Tentang kami <span aria-hidden="true">→</span></a>
+                        <a class="button button-dark" href="{{ route('registration.create') }}">Daftarkan perusahaan <span aria-hidden="true">→</span></a>
+                        <a class="button button-outline" href="#fitur">Lihat fitur <span aria-hidden="true">↓</span></a>
                     </div>
                     <p class="hero-note">Dibangun untuk perjalanan bisnis yang terus berkembang</p>
                 </div>
