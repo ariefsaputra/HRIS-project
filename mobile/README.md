@@ -56,6 +56,14 @@ hour when no end time is set, and removes an event cancelled before its start.
 Events that the employee deletes are not added again. Events stay after logout.
 iOS is not supported.
 
+Employees receive Android push notifications for announcements, reminders, leave
+and overtime decisions, and published payslips. The app asks for permission after
+login and registers the phone with the server. Tapping a notification opens its
+screen; while the app is open, a bar with "Buka" is shown instead. Owner and HR
+phones are not registered, and neither are sessions without "Ingat saya". Logging
+out removes the registration only when the server is reachable. iOS is not
+supported; the Firebase packages raise its minimum version to 15.
+
 Employees can submit, follow, and cancel their own pending leave and overtime
 requests from the dashboard. Leave is counted in calendar days, as the server
 does, and the remaining balance is shown for balance-tracked types. Overtime is
@@ -143,7 +151,7 @@ Place lookup additionally requires Overpass query access; a Maps-only key
 cannot run queries. Search and map are unavailable when the URL is missing.
 Keys embedded in the app can be extracted; use restricted keys and quotas, or
 an appropriate proxy. Overpass free plans prohibit commercial use.
-MapLibre 0.25 supports iOS 13 and requires JDK 21 for Android builds. Map and
+MapLibre 0.25 requires JDK 21 for Android builds. Map and
 GPS need testing on actual devices with a valid key.
 
 For iOS Swift Package Manager builds, set `BYPASS_PERMISSION_LOCATION_ALWAYS=1`
@@ -175,7 +183,8 @@ On Windows, Flutter plugin setup may require Windows Developer Mode for symlinks
 
 ## Rilis Android
 
-Build rilis menolak berjalan tanpa kunci rilis dan alamat API `https://`.
+Build rilis menolak berjalan tanpa kunci rilis, `google-services.json`, dan alamat
+API `https://`.
 
 1. Buat kunci sekali saja, di luar folder repo. Simpan cadangan file dan kata
    sandinya; pembaruan aplikasi harus memakai kunci yang sama.
@@ -194,7 +203,12 @@ Build rilis menolak berjalan tanpa kunci rilis dan alamat API `https://`.
    keyPassword=KATA_SANDI
    ```
 
-3. Naikkan `version` di `pubspec.yaml`, lalu build dari folder `mobile`.
+3. Unduh `google-services.json` dari Firebase Console (**Project settings > General
+   > Your apps**) dan taruh di `mobile/android/app/`. File ini diabaikan Git karena
+   repo ini publik. Build debug tanpa file ini tetap jalan, tetapi tanpa push
+   notification.
+
+4. Naikkan `version` di `pubspec.yaml`, lalu build dari folder `mobile`.
    `OVERPASS_BASE_URL` opsional; tanpa itu peta tidak tampil.
 
    ```powershell

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ORVANTA API
-  version: 1.13.0
+  version: 1.14.0
   summary: Implemented authentication, HR Core, attendance, leave, overtime, minimal payslips, reports, and notifications
   description: >-
     API v1 contract based on registered Laravel routes. HR Core is
@@ -20,7 +20,7 @@ info:
     carryover, absence summaries, and employee correction requests are
     implemented; holidays affect payroll only through overtime factors.
     Owner and HR summary reports cover active employees, recorded attendance, leave requests, and published
-    payslips. Operational notifications provide an API inbox and generic email.
+    payslips. Operational notifications provide an API inbox, generic email, and optional Android push.
 servers:
   - url: http://absensi.test
     description: Local development origin. Replace with the approved deployment origin.
@@ -258,6 +258,31 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/HrForbidden' }
         '404': { $ref: '#/components/responses/HrNotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/me/push-device:
+    put:
+      operationId: registerPushDevice
+      tags: [Notifications]
+      summary: Register the current phone for push notifications
+      description: >-
+        Binds the Firebase installation ID to the current personal access token and
+        replaces any earlier registration of that phone or session. Revoking the
+        token removes it. Requires an active account with a verified email.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fid]
+              properties:
+                fid: { type: string, maxLength: 255, description: Firebase installation ID. }
+      responses:
+        '204': { description: Registered. Response has no body. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/notifications/delivery-issues:
     get:
@@ -4462,15 +4487,19 @@ components:
       required: [id, event_type, subject_id, details, read_at, created_at]
       properties:
         id: { type: string, format: uuid }
-        event_type: { type: string, enum: [leave_approval_needed, leave_decided, payslip_published] }
+        event_type: { type: string, enum: [leave_approval_needed, leave_decided, overtime_decided, payslip_published, attendance_correction_requested, attendance_correction_decided, announcement_published, announcement_reminder, announcement_cancelled] }
         subject_id: { type: string, format: uuid }
         details:
           type: object
-          description: Only step_order for approval, status for leave outcome, or period for payslip publication.
+          description: step_order for approval, status for leave, overtime, or correction outcome, work_date for corrections, period for payslip publication, or type, title, and starts_at for announcements.
           properties:
             step_order: { type: integer, minimum: 1 }
             status: { type: string, enum: [approved, rejected] }
             period: { type: string }
+            work_date: { type: string }
+            type: { type: string }
+            title: { type: string }
+            starts_at: { type: [string, 'null'], format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
         created_at: { type: [string, 'null'], format: date-time }
     NotificationDeliveryIssue:

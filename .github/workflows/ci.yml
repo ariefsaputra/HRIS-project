@@ -148,6 +148,25 @@ jobs:
           printf 'storeFile=%s\nstorePassword=ci-password\nkeyAlias=ci\nkeyPassword=ci-password\n' \
             "$RUNNER_TEMP/ci.jks" > android/key.properties
 
+      # Isi tiruan: konfigurasi asli tidak disimpan di repo.
+      - name: Siapkan konfigurasi Firebase uji
+        run: |
+          cat > android/app/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "1", "project_id": "ci" },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:1:android:1",
+                  "android_client_info": { "package_name": "com.aufanajah.absensi" }
+                },
+                "api_key": [{ "current_key": "ci" }]
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+
       - name: Tolak rilis dengan alamat API lokal
         run: |
           if flutter build apk --release --no-pub > build.log 2>&1; then

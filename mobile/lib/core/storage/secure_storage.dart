@@ -9,6 +9,9 @@ class SecureStorage {
   /// Token yang hanya berlaku sampai aplikasi ditutup.
   String? _temporaryToken;
 
+  /// Karyawan tidak mencentang "Ingat saya".
+  bool get isTemporarySession => _temporaryToken != null;
+
   Future<void> saveToken(String token, {bool remember = true}) async {
     if (remember) {
       await _storage.write(key: _tokenKey, value: token);

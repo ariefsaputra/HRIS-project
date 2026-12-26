@@ -13,6 +13,10 @@ String notificationText(AppNotification item) {
       approved
           ? 'Pengajuan cuti Anda disetujui.'
           : 'Pengajuan cuti Anda ditolak.',
+    'overtime_decided' =>
+      approved
+          ? 'Pengajuan lembur Anda disetujui.'
+          : 'Pengajuan lembur Anda ditolak.',
     'attendance_correction_requested' =>
       'Ada pengajuan koreksi absensi$day. Putuskan di portal web.',
     'attendance_correction_decided' =>

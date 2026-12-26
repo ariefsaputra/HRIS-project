@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -29,6 +30,7 @@ import 'package:absensi/features/employee/data/employee_profile_repository.dart'
 import 'package:absensi/features/leave/data/admin_leave_repository.dart';
 import 'package:absensi/features/leave/data/employee_leave_repository.dart';
 import 'package:absensi/features/notifications/data/notification_repository.dart';
+import 'package:absensi/features/notifications/data/push_notifications.dart';
 import 'package:absensi/features/organization/data/organization_repository.dart';
 import 'package:absensi/features/overtime/data/employee_overtime_repository.dart';
 import 'package:absensi/features/payroll/data/employee_payslip_repository.dart';
@@ -84,6 +86,39 @@ class FakeApi implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Firebase tiruan.
+class FakePushMessaging implements PushMessaging {
+  final bool available;
+  final PushMessage? initial;
+  final openedMessages = StreamController<PushMessage>.broadcast();
+  final receivedMessages = StreamController<PushMessage>.broadcast();
+  final newIds = StreamController<String>.broadcast();
+  int permissionRequests = 0;
+
+  FakePushMessaging({this.available = true, this.initial});
+
+  @override
+  Future<bool> initialize() async => available;
+
+  @override
+  Future<void> requestPermission() async => permissionRequests++;
+
+  @override
+  Future<void> register() async => newIds.add('phone-1');
+
+  @override
+  Future<PushMessage?> initialMessage() async => initial;
+
+  @override
+  Stream<String> get registrations => newIds.stream;
+
+  @override
+  Stream<PushMessage> get opened => openedMessages.stream;
+
+  @override
+  Stream<PushMessage> get received => receivedMessages.stream;
+}
+
 /// Navigasi utama dengan [api] sebagai server untuk repository yang tidak
 /// diberikan.
 MainNavigationScreen mainNavigation({
@@ -106,6 +141,7 @@ MainNavigationScreen mainNavigation({
   EmployeePayslipRepository? employeePayslipRepository,
   AnnouncementRepository? announcementRepository,
   NotificationRepository? notificationRepository,
+  PushMessaging? pushMessaging,
   AdminOvertimeRepository? adminOvertimeRepository,
   AdminSettingsRepository? adminSettingsRepository,
   AdminPayrollRepository? adminPayrollRepository,
@@ -149,6 +185,11 @@ MainNavigationScreen mainNavigation({
         announcementRepository ?? AnnouncementRepository(dio),
     notificationRepository:
         notificationRepository ?? NotificationRepository(dio),
+    pushNotifications: PushNotifications(
+      dio,
+      SecureStorage(),
+      pushMessaging ?? FakePushMessaging(available: false),
+    ),
     adminOvertimeRepository:
         adminOvertimeRepository ?? AdminOvertimeRepository(dio),
     adminSettingsRepository:

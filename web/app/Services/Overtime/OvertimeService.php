@@ -10,6 +10,7 @@ use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Authentication\EmployeeUserLinkService;
+use App\Services\OperationalNotificationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -19,7 +20,10 @@ use Illuminate\Support\Str;
 
 class OvertimeService
 {
-    public function __construct(private readonly EmployeeUserLinkService $links) {}
+    public function __construct(
+        private readonly EmployeeUserLinkService $links,
+        private readonly OperationalNotificationService $notifications,
+    ) {}
 
     public function workflow(Tenant $tenant): Collection
     {
@@ -195,6 +199,11 @@ class OvertimeService
             $this->event($tenant, $overtime, $actor, $approved ? 'approved_step' : 'rejected', [
                 'step_order' => $step->step_order, 'reason' => $step->decision_reason, 'request_status' => $overtime->status,
             ]);
+            if ($overtime->status !== 'pending') {
+                $this->notifications->forEmployee(
+                    $tenant, $overtime->employee_id, 'overtime_decided', $overtime->getKey(), ['status' => $overtime->status],
+                );
+            }
 
             return $this->ownerRequest($tenant, $id);
         }, attempts: 3);
