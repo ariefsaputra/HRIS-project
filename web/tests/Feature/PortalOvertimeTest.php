@@ -114,6 +114,35 @@ class PortalOvertimeTest extends TestCase
         $this->assertSame('pending', OvertimeRequest::query()->findOrFail($id)->status);
     }
 
+    public function test_an_owner_can_hand_a_pending_request_to_another_owner(): void
+    {
+        $id = $this->submitOvertime();
+        $other = $this->member('owner');
+        $url = route('portal.overtime.reassign', [$this->tenant->id, $id, 1]);
+        $payload = ['expected_approver_user_id' => $this->owner->id, 'approver_user_id' => $other->id];
+
+        $this->actingAs($other, 'web')->get(route('portal.overtime'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/Overtime', false)
+                ->has('owners', 2)
+                ->where('requests.data.0.decision_url', null)
+                ->where('requests.data.0.current_approver_id', $this->owner->id)
+                ->where('requests.data.0.reassign_url', $url));
+        $hr = $this->member('hr');
+        $this->actingAs($hr, 'web')->get(route('portal.overtime'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/Overtime', false)
+                ->where('owners', [])->where('requests.data.0.reassign_url', null));
+        $this->actingAs($hr, 'web')->post($url, $payload)->assertForbidden();
+        $this->actingAs($other, 'web')->post($url, [...$payload, 'approver_user_id' => $hr->id])
+            ->assertSessionHasErrors(['approver_user_id' => 'Pilih owner aktif dengan email terverifikasi.']);
+
+        $this->actingAs($other, 'web')->post($url, $payload)->assertSessionHasNoErrors();
+        $this->actingAs($other, 'web')->post($url, $payload)->assertSessionHasErrors('approver_user_id');
+        $this->actingAs($other, 'web')->post(route('portal.overtime.decide', [$this->tenant->id, $id]), ['decision' => 'approve'])
+            ->assertSessionHasNoErrors();
+    }
+
     private function submitOvertime(): string
     {
         return $this->actingAs($this->employeeUser, 'sanctum')

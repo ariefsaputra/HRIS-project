@@ -67,6 +67,11 @@ and records the actor, step number, previous and replacement approvers in a
 approve. No approval or reassignment occurs automatically; if there is no
 eligible replacement the request remains pending.
 
+The portal leave and overtime pages offer the same reassignment for the current
+step. Overtime follows these rules too, through its own endpoint and
+`overtime_events`. The current approver is notified on submission, when the
+previous step is approved, and after a reassignment.
+
 ## API and database
 
 See [OpenAPI](../api/openapi.yaml) for the owner reassignment endpoint and the

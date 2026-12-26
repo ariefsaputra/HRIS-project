@@ -19,6 +19,8 @@ use App\Models\LeaveRequestApprovalStep;
 use App\Models\LeaveRequestEvent;
 use App\Models\LeaveType;
 use App\Models\OperationalNotification;
+use App\Models\OvertimeApprovalStep;
+use App\Models\OvertimeRequest;
 use App\Models\Position;
 use App\Models\Tenant;
 use App\Models\User;
@@ -35,6 +37,7 @@ use App\Services\Payroll\PayslipService;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class DemoSimulationSeeder extends Seeder
@@ -117,8 +120,7 @@ class DemoSimulationSeeder extends Seeder
                 'code' => 'ANNUAL', 'name' => 'Cuti Tahunan Demo', 'tracks_balance' => true,
             ]);
             $workflow->replaceWorkflow($tenant, $owner, [$owner->id]);
-            $overtime = app(OvertimeService::class);
-            $overtime->replaceWorkflow($tenant, $owner, [$owner->id]);
+            app(OvertimeService::class)->replaceWorkflow($tenant, $owner, [$owner->id]);
 
             foreach (['Andi', 'Budi'] as $index => $name) {
                 $user = $this->createUser("Demo {$name}", $emails[$index + 1], $password, $tenant, 'employee');
@@ -154,11 +156,7 @@ class DemoSimulationSeeder extends Seeder
                 ]);
                 $this->attendanceHistory($tenant, $employee, $user, $assignment, $scheduleAssignment, $schedule, $shift, $location);
                 $this->leaveRequest($tenant, $employee, $user, $owner, $leaveType);
-                $overtime->create($tenant, $user, [
-                    'planned_start_at' => now('UTC')->addDays(3)->setTime(10, 0)->toIso8601String(),
-                    'planned_end_at' => now('UTC')->addDays(3)->setTime(12, 0)->toIso8601String(),
-                    'reason' => 'Simulasi lembur',
-                ], false);
+                $this->overtimeRequest($tenant, $employee, $user, $owner);
             }
         });
 
@@ -187,6 +185,31 @@ class DemoSimulationSeeder extends Seeder
         OperationalNotification::query()->create([
             'tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'recipient_user_id' => $owner->id,
             'recipient_role' => 'owner', 'event_type' => 'leave_approval_needed', 'subject_id' => $request->id,
+            'details' => ['step_order' => 1], 'email_status' => 'skipped', 'email_error_code' => 'demo_no_delivery',
+        ]);
+    }
+
+    /** Written directly, like the leave request, because the service would queue an email. */
+    private function overtimeRequest(Tenant $tenant, Employee $employee, User $user, User $owner): void
+    {
+        $request = OvertimeRequest::query()->create([
+            'tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'created_by_user_id' => $user->id, 'source' => 'employee',
+            'planned_start_at' => now('UTC')->addDays(3)->setTime(10, 0), 'planned_end_at' => now('UTC')->addDays(3)->setTime(12, 0),
+            'reason' => 'Simulasi lembur', 'status' => 'pending', 'submitted_at' => now('UTC'),
+            'workflow_snapshot' => ['steps' => [['step_order' => 1, 'approver_user_id' => $owner->id]]],
+        ]);
+        OvertimeApprovalStep::query()->create([
+            'tenant_id' => $tenant->id, 'overtime_request_id' => $request->id,
+            'step_order' => 1, 'approver_user_id' => $owner->id, 'status' => 'pending',
+        ]);
+        DB::table('overtime_events')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => $tenant->id, 'overtime_request_id' => $request->id,
+            'actor_user_id' => $user->id, 'event_type' => 'submitted',
+            'payload' => json_encode(['source' => 'employee'], JSON_THROW_ON_ERROR), 'created_at' => now('UTC'),
+        ]);
+        OperationalNotification::query()->create([
+            'tenant_id' => $tenant->id, 'employee_id' => $employee->id, 'recipient_user_id' => $owner->id,
+            'recipient_role' => 'owner', 'event_type' => 'overtime_approval_needed', 'subject_id' => $request->id,
             'details' => ['step_order' => 1], 'email_status' => 'skipped', 'email_error_code' => 'demo_no_delivery',
         ]);
     }

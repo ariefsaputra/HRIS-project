@@ -7,8 +7,8 @@ use App\Jobs\SendPushNotification;
 use App\Models\CompanyProfile;
 use App\Models\EmployeeUserLink;
 use App\Models\LeaveRequest;
-use App\Models\LeaveRequestApprovalStep;
 use App\Models\OperationalNotification;
+use App\Models\OvertimeRequest;
 use App\Models\PushDevice;
 use App\Models\Tenant;
 use App\Models\User;
@@ -165,18 +165,8 @@ class OperationalNotificationService
             $tenant = Tenant::query()->findOrFail($notification->tenant_id);
             $user = User::query()->find($notification->recipient_user_id);
             $reason = $this->eligibilityFailure($tenant, $notification->employee_id, $user, $notification->recipient_role);
-            if ($reason === null && $notification->event_type === 'leave_approval_needed') {
-                if (! isset($notification->details['step_order']) || ! is_numeric($notification->details['step_order'])) {
-                    throw new LogicException('Approval notification step order is invalid.');
-                }
-                $request = LeaveRequest::query()->where('tenant_id', $tenant->id)->whereKey($notification->subject_id)->first();
-                $step = LeaveRequestApprovalStep::query()->where('tenant_id', $tenant->id)
-                    ->where('leave_request_id', $notification->subject_id)->where('status', 'pending')->orderBy('step_order')->first();
-                if ($request === null || $request->status !== 'pending' || $step === null
-                    || (int) $step->approver_user_id !== $notification->recipient_user_id
-                    || (int) $step->step_order !== (int) $notification->details['step_order']) {
-                    $reason = 'approval_no_longer_current';
-                }
+            if ($reason === null && ! $this->approvalStillNeeded($notification)) {
+                $reason = 'approval_no_longer_current';
             }
             if ($reason !== null) {
                 $notification->update(['email_status' => 'skipped', 'email_error_code' => $reason]);
@@ -207,13 +197,36 @@ class OperationalNotificationService
         }
         $tenant = Tenant::query()->findOrFail($notification->tenant_id);
         $user = User::query()->find($notification->recipient_user_id);
-        if ($this->eligibilityFailure($tenant, $notification->employee_id, $user, $notification->recipient_role) !== null) {
+        if ($this->eligibilityFailure($tenant, $notification->employee_id, $user, $notification->recipient_role) !== null
+            || ! $this->approvalStillNeeded($notification)) {
             return;
         }
         $message = PushMessage::for($notification, $device->fid);
         if ($message !== null && ! $this->firebase->send($message)) {
             $device->delete();
         }
+    }
+
+    /** An approver should not be called on for a step that was decided, cancelled, or reassigned meanwhile. */
+    private function approvalStillNeeded(OperationalNotification $notification): bool
+    {
+        $model = match ($notification->event_type) {
+            'leave_approval_needed' => LeaveRequest::class,
+            'overtime_approval_needed' => OvertimeRequest::class,
+            default => null,
+        };
+        if ($model === null) {
+            return true;
+        }
+        if (! isset($notification->details['step_order']) || ! is_numeric($notification->details['step_order'])) {
+            throw new LogicException('Approval notification step order is invalid.');
+        }
+        $request = $model::query()->where('tenant_id', $notification->tenant_id)->whereKey($notification->subject_id)->first();
+        $step = $request?->approvalSteps()->where('status', 'pending')->first();
+
+        return $request?->status === 'pending' && $step !== null
+            && (int) $step->approver_user_id === $notification->recipient_user_id
+            && (int) $step->step_order === (int) $notification->details['step_order'];
     }
 
     public function eligibilityFailure(Tenant $tenant, string $employeeId, ?User $user, string $role): ?string

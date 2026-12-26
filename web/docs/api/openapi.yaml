@@ -923,6 +923,42 @@ paths:
         '404': { $ref: '#/components/responses/HrNotFound' }
         '409': { $ref: '#/components/responses/LeaveDomainError' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/overtime/requests/{overtime}/steps/{stepOrder}/reassignment:
+    parameters:
+      - $ref: '#/components/parameters/TenantContext'
+      - $ref: '#/components/parameters/OvertimeId'
+      - name: stepOrder
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    post:
+      operationId: reassignOvertimeApprover
+      tags: [Overtime]
+      summary: Reassign an unfinished approval step to an active tenant owner
+      description: >-
+        The expected approver prevents stale updates. The original workflow snapshot
+        and completed approvals remain unchanged; an audit event is recorded.
+        Owner overtime responses include approver_user_id for each step and
+        can_decide, which is true when the caller is the current approver.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_approver_user_id, approver_user_id]
+              properties:
+                expected_approver_user_id: { type: integer, minimum: 1 }
+                approver_user_id: { type: integer, minimum: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/OwnerOvertimeResource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/HrForbidden' }
+        '404': { $ref: '#/components/responses/HrNotFound' }
+        '409': { $ref: '#/components/responses/LeaveDomainError' }
+        '422': { $ref: '#/components/responses/AttendanceValidationOrDomainError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /api/v1/overtime/requests/{overtime}/cancel:
     parameters:
       - $ref: '#/components/parameters/TenantContext'
@@ -4487,7 +4523,7 @@ components:
       required: [id, event_type, subject_id, details, read_at, created_at]
       properties:
         id: { type: string, format: uuid }
-        event_type: { type: string, enum: [leave_approval_needed, leave_decided, overtime_decided, payslip_published, attendance_correction_requested, attendance_correction_decided, announcement_published, announcement_reminder, announcement_cancelled] }
+        event_type: { type: string, enum: [leave_approval_needed, leave_decided, overtime_approval_needed, overtime_decided, payslip_published, attendance_correction_requested, attendance_correction_decided, announcement_published, announcement_reminder, announcement_cancelled] }
         subject_id: { type: string, format: uuid }
         details:
           type: object

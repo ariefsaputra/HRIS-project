@@ -11,7 +11,7 @@ type OvertimeRow = ApprovalRow & {
 
 type Props = ApprovalPageProps<OvertimeRow> & {
     timezone: string;
-    workflow: { owners: { id: number; name: string }[]; approvers: number[]; url: string } | null;
+    workflow: { approvers: number[]; url: string } | null;
 };
 
 function duration(row: OvertimeRow) {
@@ -42,6 +42,6 @@ export default function Overtime(props: Props) {
             cells={(row) => [<>{period(row).date}{row.source === 'owner' && <p className="mt-1 text-[11px] text-[#9aa79e]">Ditugaskan owner</p>}</>, period(row).time, duration(row)]}
             summary={(row) => `${period(row).date} · ${period(row).time} · ${duration(row)}`}
         />
-        {props.workflow && <WorkflowEditor key={props.workflow.url} {...props.workflow} emptyText="Belum ada pemberi persetujuan. Karyawan belum bisa mengajukan lembur." />}
+        {props.workflow && <WorkflowEditor key={props.workflow.url} {...props.workflow} owners={props.owners ?? []} emptyText="Belum ada pemberi persetujuan. Karyawan belum bisa mengajukan lembur." />}
     </PortalLayout>;
 }

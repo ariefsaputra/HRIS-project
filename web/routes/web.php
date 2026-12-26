@@ -118,6 +118,10 @@ Route::post('/portal/cuti/{tenant}/{leaveRequest}/keputusan', [PortalLeaveContro
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->whereUuid('leaveRequest')
     ->name('portal.leave.decide');
+Route::post('/portal/cuti/{tenant}/{leaveRequest}/tahap/{stepOrder}/alihkan', [PortalLeaveController::class, 'reassign'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->whereUuid('leaveRequest')->whereNumber('stepOrder')
+    ->name('portal.leave.reassign');
 Route::get('/portal/cuti/pengaturan', [PortalController::class, 'leaveSettings'])
     ->middleware('auth')
     ->name('portal.leave.settings');
@@ -137,6 +141,10 @@ Route::post('/portal/lembur/{tenant}/{overtime}/keputusan', [PortalOvertimeContr
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->whereUuid('overtime')
     ->name('portal.overtime.decide');
+Route::post('/portal/lembur/{tenant}/{overtime}/tahap/{stepOrder}/alihkan', [PortalOvertimeController::class, 'reassign'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->whereUuid('overtime')->whereNumber('stepOrder')
+    ->name('portal.overtime.reassign');
 Route::put('/portal/lembur/{tenant}/persetujuan', [PortalOvertimeController::class, 'updateWorkflow'])
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->name('portal.overtime.workflow');

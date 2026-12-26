@@ -149,7 +149,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onShow: () {
         _inbox.load();
         _syncCalendar();
-        if (widget.tenant.isEmployee) widget.pushNotifications.register();
+        if (_receivesPush) widget.pushNotifications.register();
       },
     );
   }
@@ -196,8 +196,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
+  /// HR tidak memutuskan pengajuan, jadi server tidak mengirim push untuknya.
+  bool get _receivesPush => widget.tenant.isEmployee || widget.tenant.isOwner;
+
   Future<void> _startPush() async {
-    if (!widget.tenant.isEmployee) return;
+    if (!_receivesPush) return;
     await widget.pushNotifications.start(
       onOpened: _openPush,
       onReceived: _showPush,
@@ -237,6 +240,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final mainRoute = ModalRoute.of(context)!;
     final open = switch (notification.eventType) {
       'leave_approval_needed' when _isAdmin => _openLeave,
+      'overtime_approval_needed' when _isAdmin => () => _openAdminFeature(
+        AdminFeaturePage.overtime,
+      ),
       'leave_decided' => _openEmployeeLeave,
       'overtime_decided' => _openEmployeeOvertime,
       'payslip_published' => _openEmployeePayslips,

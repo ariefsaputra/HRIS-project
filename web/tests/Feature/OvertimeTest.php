@@ -79,6 +79,66 @@ class OvertimeTest extends TestCase
         $this->asUser($f['employee_user'], $f['tenant'])->postJson("/api/v1/overtime/me/requests/{$id}/cancel")->assertConflict();
     }
 
+    public function test_the_current_approver_is_notified_and_a_stuck_step_can_be_reassigned(): void
+    {
+        $f = $this->fixture();
+        $foreign = $this->fixture();
+        $third = $this->member($f['tenant'], 'owner');
+        $hr = $this->member($f['tenant'], 'hr');
+        $this->workflow($f, [$f['owner']->id, $f['second']->id]);
+        $id = $this->asUser($f['employee_user'], $f['tenant'])->postJson('/api/v1/overtime/me/requests', $this->input())->json('data.id');
+        $recipients = fn (): array => OperationalNotification::query()->where('event_type', 'overtime_approval_needed')
+            ->where('subject_id', $id)->orderBy('id')->pluck('recipient_user_id')->all();
+        $this->assertSame([$f['owner']->id], $recipients());
+        $decision = "/api/v1/overtime/requests/{$id}/decision";
+        $this->asUser($f['owner'], $f['tenant'])->postJson($decision, ['decision' => 'approve'])->assertOk();
+        $this->assertSame([$f['owner']->id, $f['second']->id], $recipients());
+
+        $snapshot = OvertimeRequest::query()->findOrFail($id)->workflow_snapshot;
+        $f['second']->tenants()->updateExistingPivot($f['tenant']->id, ['status' => 'revoked']);
+        $url = "/api/v1/overtime/requests/{$id}/steps/2/reassignment";
+        $payload = ['expected_approver_user_id' => $f['second']->id, 'approver_user_id' => $third->id];
+        $this->asUser($hr, $f['tenant'])->postJson($url, $payload)->assertForbidden();
+        $this->asUser($f['employee_user'], $f['tenant'])->postJson($url, $payload)->assertForbidden();
+        $this->asUser($foreign['owner'], $foreign['tenant'])
+            ->postJson($url, [...$payload, 'approver_user_id' => $foreign['second']->id])->assertNotFound();
+        foreach ([$hr->id, $foreign['owner']->id] as $ineligible) {
+            $this->asUser($f['owner'], $f['tenant'])->postJson($url, [...$payload, 'approver_user_id' => $ineligible])
+                ->assertUnprocessable()->assertJsonPath('code', 'INVALID_APPROVER');
+        }
+        $this->asUser($f['owner'], $f['tenant'])->postJson(str_replace('/steps/2/', '/steps/1/', $url), $payload)
+            ->assertConflict()->assertJsonPath('code', 'APPROVAL_STEP_NOT_PENDING');
+
+        $this->asUser($f['owner'], $f['tenant'])->postJson($url, $payload)
+            ->assertOk()->assertJsonPath('data.approval_steps.1.approver_user_id', $third->id);
+        $this->asUser($f['owner'], $f['tenant'])->postJson($url, $payload)
+            ->assertConflict()->assertJsonPath('code', 'APPROVER_CHANGED');
+        $this->assertSame([$f['owner']->id, $f['second']->id, $third->id], $recipients());
+        $this->assertSame($snapshot, OvertimeRequest::query()->findOrFail($id)->workflow_snapshot);
+        $event = DB::table('overtime_events')->where('overtime_request_id', $id)->where('event_type', 'approver_reassigned')->sole();
+        $this->assertEquals([
+            'step_order' => 2, 'previous_approver_user_id' => $f['second']->id, 'new_approver_user_id' => $third->id,
+        ], json_decode($event->payload, true));
+
+        $this->asUser($third, $f['tenant'])->postJson($decision, ['decision' => 'approve'])
+            ->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->asUser($f['owner'], $f['tenant'])->postJson($url, $payload)
+            ->assertConflict()->assertJsonPath('code', 'OVERTIME_NOT_PENDING');
+    }
+
+    public function test_reassigning_a_later_step_does_not_notify_before_its_turn(): void
+    {
+        $f = $this->fixture();
+        $third = $this->member($f['tenant'], 'owner');
+        $this->workflow($f, [$f['owner']->id, $f['second']->id]);
+        $id = $this->asUser($f['employee_user'], $f['tenant'])->postJson('/api/v1/overtime/me/requests', $this->input())->json('data.id');
+        $this->asUser($f['owner'], $f['tenant'])->postJson("/api/v1/overtime/requests/{$id}/steps/2/reassignment", [
+            'expected_approver_user_id' => $f['second']->id, 'approver_user_id' => $third->id,
+        ])->assertOk();
+        $this->assertDatabaseMissing('operational_notifications', ['recipient_user_id' => $third->id]);
+        $this->assertDatabaseCount('operational_notifications', 1);
+    }
+
     public function test_owner_assignment_stays_pending_and_creator_can_approve_or_cancel(): void
     {
         $f = $this->fixture();

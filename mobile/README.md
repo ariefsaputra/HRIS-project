@@ -59,8 +59,9 @@ iOS is not supported.
 Employees receive Android push notifications for announcements, reminders, leave
 and overtime decisions, and published payslips. The app asks for permission after
 login and registers the phone with the server. Tapping a notification opens its
-screen; while the app is open, a bar with "Buka" is shown instead. Owner and HR
-phones are not registered, and neither are sessions without "Ingat saya". Logging
+screen; while the app is open, a bar with "Buka" is shown instead. Owners receive
+push only when a leave or overtime request awaits their decision. HR phones are
+not registered, and neither are sessions without "Ingat saya". Logging
 out removes the registration only when the server is reachable. iOS is not
 supported; the Firebase packages raise its minimum version to 15.
 

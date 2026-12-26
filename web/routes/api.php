@@ -119,6 +119,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'verified', 'tenant', 'tena
         Route::put('/overtime/approval-workflow', [OvertimeController::class, 'updateWorkflow']);
         Route::post('/overtime/requests', [OvertimeController::class, 'store']);
         Route::post('/overtime/requests/{overtime}/decision', [OvertimeController::class, 'decide']);
+        Route::post('/overtime/requests/{overtime}/steps/{stepOrder}/reassignment', [OvertimeController::class, 'reassign'])
+            ->whereNumber('stepOrder');
         Route::post('/overtime/requests/{overtime}/cancel', [OvertimeController::class, 'cancel']);
         Route::post('/company-holidays', [CompanyHolidayController::class, 'store']);
         Route::delete('/company-holidays/{holiday}', [CompanyHolidayController::class, 'destroy'])->whereUuid('holiday');
