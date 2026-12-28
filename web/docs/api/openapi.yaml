@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ORVANTA API
-  version: 1.14.0
+  version: 1.15.0
   summary: Implemented authentication, HR Core, attendance, leave, overtime, minimal payslips, reports, and notifications
   description: >-
     API v1 contract based on registered Laravel routes. HR Core is
@@ -2601,8 +2601,8 @@ paths:
     post:
       operationId: addEmployeeAdditionalLocation
       tags: [Attendance Scheduling]
-      summary: Record an additional location for an active employee, as an owner or HR
-      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged. This is a record only; clock-in and clock-out still validate against the primary location.
+      summary: Add an additional location for an active employee, as an owner or HR
+      description: The location must be active and have a geofence and attendance timezone. The primary assignment is unchanged. During the inclusive period, in the location's own timezone, the employee may clock in and out there as well as at the primary location. Applies to fixed shifts only.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -3268,7 +3268,7 @@ paths:
       operationId: getMyAttendanceToday
       tags: [Employee Attendance]
       summary: Read the authenticated employee's current occurrence and clock eligibility
-      description: Read-only; the server resolves the employee, schedule, timezone, and work date. `geofence` (latitude, longitude, radius_meters, max_accuracy_meters) is present only while the employee can clock in or out, and is null otherwise. It is a preview; the server validates every submitted location.
+      description: Read-only; the server resolves the employee, schedule, timezone, and work date. `geofence` (latitude, longitude, radius_meters, max_accuracy_meters) is present only while the employee can clock in or out at exactly one location, and is null otherwise. `geofences` lists every location that currently accepts a clock-in or clock-out, with its `name` and the same fields. When several locations accept a clock-in, `candidate_work_date`, `timezone`, and the clock-in window are null where the locations differ. These are previews; the server validates every submitted location.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/TenantContext'
@@ -3282,7 +3282,7 @@ paths:
       operationId: clockIn
       tags: [Employee Attendance]
       summary: Clock in to the server-resolved occurrence
-      description: The request cannot select an employee, occurrence, shift, location, or official timestamp.
+      description: The request cannot select an employee, occurrence, shift, location, or official timestamp. The server matches the position to the primary and additional locations; the matched location supplies the timezone. Outside all of them the primary location applies and a reason is required. A position inside several locations returns `422 AMBIGUOUS_ATTENDANCE_LOCATION`. `409 SHIFT_OVERLAP` or `409 PREVIOUS_ATTENDANCE_UNVERIFIED` is returned when the shift overlaps, or cannot be compared with, a nearby occurrence.
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/TenantContext'

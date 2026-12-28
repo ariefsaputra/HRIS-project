@@ -14,6 +14,7 @@ type AttendanceRow = {
     timezone: string;
     shift: string | null;
     location: string | null;
+    clock_out_location: string | null;
     clocked_in_at: string | null;
     clocked_out_at: string | null;
     status: RecordStatus;
@@ -87,7 +88,7 @@ export default function Attendance(props: Props) {
             <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-xs"><thead className="bg-[#f8faf8] text-[10px] font-semibold tracking-wider text-[#91a095] uppercase"><tr>{['Karyawan', 'Tanggal kerja', 'Shift', 'Masuk', 'Pulang', 'Jam kerja', 'Status'].map((heading) => <th key={heading} scope="col" className="px-5 py-3">{heading}</th>)}</tr></thead><tbody className="divide-y divide-[#f0f3ef]">{records.data.map((row) => <tr key={row.id} className="align-top text-[#74847a] hover:bg-[#fafcf9]">
                 <td className="px-5 py-4"><p className="font-semibold text-[#34473b]">{row.employee_name}</p><p className="mt-1 text-[11px] text-[#9aa79e]">{row.employee_number}</p></td>
                 <td className="px-5 py-4">{formatDate(row.work_date)}</td>
-                <td className="px-5 py-4">{row.shift ?? '—'}<p className="mt-1 text-[11px] text-[#9aa79e]">{row.location}</p></td>
+                <td className="px-5 py-4">{row.shift ?? '—'}<p className="mt-1 text-[11px] text-[#9aa79e]">{row.location}</p>{row.clock_out_location && row.clock_out_location !== row.location && <p className="mt-1 text-[11px] text-[#9aa79e]">Pulang di {row.clock_out_location}</p>}</td>
                 <td className="px-5 py-4">{row.clocked_in_at ? formatDateTime(row.clocked_in_at, row.timezone) : '—'}{row.late_minutes > 0 && <p className="mt-1 text-[11px] text-[#ba655e]">Terlambat {row.late_minutes} menit</p>}{row.outside_window_reason && <p className="mt-1 max-w-[220px] text-[11px] break-words whitespace-pre-line text-[#74847a]">Di luar jam absen masuk. Alasan: {row.outside_window_reason}</p>}</td>
                 <td className="px-5 py-4">{row.clocked_out_at ? formatDateTime(row.clocked_out_at, row.timezone) : '—'}{row.early_departure_minutes > 0 && <p className="mt-1 text-[11px] text-[#ba655e]">Pulang {row.early_departure_minutes} menit lebih awal</p>}{row.early_departure_reason && <p className="mt-1 max-w-[220px] text-[11px] break-words whitespace-pre-line text-[#74847a]">Alasan: {row.early_departure_reason}</p>}{row.corrected && <p className="mt-1 text-[11px] text-[#9aa79e]">Dikoreksi</p>}</td>
                 <td className="px-5 py-4">{row.status === 'completed' ? duration(row.worked_minutes) : '—'}</td>

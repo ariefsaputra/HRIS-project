@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\TranslatesServiceErrors;
 use App\Http\Requests\Api\V1\EmployeeRequest;
 use App\Http\Requests\Api\V1\EmployeeStatusRequest;
 use App\Services\Attendance\AdditionalLocationAssignmentService;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PortalEmployeeController extends Controller
 {
+    use TranslatesServiceErrors;
+
     public function __construct(private readonly EmployeeService $service) {}
 
     public function store(EmployeeRequest $request): RedirectResponse
@@ -45,20 +48,18 @@ class PortalEmployeeController extends Controller
 
     public function assignAdditionalLocation(Request $request, string $tenant, string $employee, AdditionalLocationAssignmentService $service): RedirectResponse
     {
-        abort_unless(app()->environment(['local', 'testing']), 403);
         $attributes = $request->validate([
             'work_location_id' => ['required', 'uuid'],
             'effective_from' => ['required', 'date_format:Y-m-d'],
             'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
         ]);
-        $service->create($employee, $attributes, (int) $request->user()->getAuthIdentifier());
+        $this->translated(fn () => $service->create($employee, $attributes, (int) $request->user()->getAuthIdentifier()));
 
         return redirect()->route('portal.employees.profile', [$tenant, $employee]);
     }
 
     public function archiveAdditionalLocation(Request $request, string $tenant, string $employee, string $assignment, AdditionalLocationAssignmentService $service): RedirectResponse
     {
-        abort_unless(app()->environment(['local', 'testing']), 403);
         try {
             $service->archive($employee, $assignment, (int) $request->user()->getAuthIdentifier());
         } catch (AttendanceCommandException $exception) {

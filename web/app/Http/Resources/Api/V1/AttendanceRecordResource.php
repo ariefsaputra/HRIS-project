@@ -16,6 +16,7 @@ class AttendanceRecordResource extends JsonResource
             ->whereIn('event_type', ['clocked_in', 'clocked_out'])
             ->sortByDesc('occurred_at')
             ->first();
+        $clockOutLocation = $events->firstWhere('event_type', 'clocked_out')?->workLocation;
 
         return [
             'id' => $this->id,
@@ -36,6 +37,10 @@ class AttendanceRecordResource extends JsonResource
             'work_location' => [
                 'id' => $this->workLocation?->getKey(),
                 'name' => $this->workLocation?->name,
+            ],
+            'clock_out_location' => $clockOutLocation === null ? null : [
+                'id' => $clockOutLocation->getKey(),
+                'name' => $clockOutLocation->name,
             ],
             'shift' => [
                 'id' => $this->shift?->getKey(),

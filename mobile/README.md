@@ -169,8 +169,8 @@ times out or that reload fails, further default saves are blocked on the screen
 until the result can be checked. The overview shows the active and nearest
 upcoming versions, so a later successfully created version may not appear in
 the summary immediately; its effective date is shown in the confirmation.
-Attendance fallback uses these defaults only when an employee has an active HR
-assignment but no explicit location or schedule assignment. Employee-specific
+Attendance fallback uses these defaults when an employee has no explicit location
+or schedule assignment, including employees without an HR assignment. Employee-specific
 schedules are assigned from the employee profile.
 Owner and HR can list payroll payslips, including draft and published snapshots.
 Payslip management and PDF downloads remain unavailable in the app.

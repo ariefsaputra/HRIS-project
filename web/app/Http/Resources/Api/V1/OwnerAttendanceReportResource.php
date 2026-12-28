@@ -10,6 +10,8 @@ class OwnerAttendanceReportResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $clockOutLocation = $this->clockOutEvent?->workLocation;
+
         return [
             'id' => $this->id,
             'employee' => [
@@ -33,6 +35,9 @@ class OwnerAttendanceReportResource extends JsonResource
             'unpaid_break_minutes' => $this->unpaid_break_minutes,
             'corrected_at' => $this->corrected_at?->utc()->format('Y-m-d\TH:i:s.u\Z'),
             'work_location' => ['id' => $this->workLocation?->id, 'name' => $this->workLocation?->name],
+            'clock_out_location' => $clockOutLocation === null
+                ? null
+                : ['id' => $clockOutLocation->id, 'name' => $clockOutLocation->name],
             'shift' => ['id' => $this->shift?->id, 'code' => $this->shift?->code, 'name' => $this->shift?->name],
         ];
     }

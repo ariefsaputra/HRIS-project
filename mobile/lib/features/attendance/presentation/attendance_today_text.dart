@@ -55,6 +55,9 @@ String _notEligible(String? detail) => switch (detail) {
   'employee_not_joined' => 'Tanggal mulai kerja Anda belum tiba',
   'employee_not_active' => 'Status karyawan Anda tidak aktif. Hubungi HR',
   'schedule_inactive' => 'Jadwal kerja Anda tidak aktif. Hubungi HR',
+  'shift_overlap' => 'Jadwal ini bertumpukan dengan absensi lain. Hubungi HR',
+  'previous_attendance_unverified' =>
+    'Absen pulang sebelumnya tidak tercatat. Minta koreksi lebih dulu',
   'shift_configuration_invalid' => 'Jam shift belum lengkap. Hubungi HR',
   _ => 'Tidak memenuhi syarat absensi. Hubungi HR',
 };

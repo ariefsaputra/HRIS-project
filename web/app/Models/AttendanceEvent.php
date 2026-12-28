@@ -22,6 +22,10 @@ use LogicException;
     'accuracy_meters',
     'distance_meters',
     'geofence_result',
+    'work_location_id',
+    'location_latitude',
+    'location_longitude',
+    'geofence_radius_meters',
     'metadata',
 ])]
 class AttendanceEvent extends Model
@@ -49,6 +53,16 @@ class AttendanceEvent extends Model
     }
 
     /**
+     * The location this punch was checked against; null before it was recorded.
+     *
+     * @return BelongsTo<WorkLocation, $this>
+     */
+    public function workLocation(): BelongsTo
+    {
+        return $this->belongsTo(WorkLocation::class);
+    }
+
+    /**
      * @return HasOne<AttendancePhoto, $this>
      */
     public function photo(): HasOne
@@ -68,6 +82,9 @@ class AttendanceEvent extends Model
             'longitude' => 'decimal:7',
             'accuracy_meters' => 'decimal:2',
             'distance_meters' => 'decimal:2',
+            'location_latitude' => 'decimal:7',
+            'location_longitude' => 'decimal:7',
+            'geofence_radius_meters' => 'integer',
             'metadata' => 'array',
         ];
     }

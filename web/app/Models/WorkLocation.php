@@ -43,6 +43,14 @@ class WorkLocation extends Model
         return $this->hasOne(AttendanceLocationSetting::class);
     }
 
+    public function hasUsableGeofence(): bool
+    {
+        return $this->is_active
+            && $this->latitude !== null
+            && $this->longitude !== null
+            && (int) $this->geofence_radius_meters > 0;
+    }
+
     /**
      * Get the attributes that should be cast.
      *

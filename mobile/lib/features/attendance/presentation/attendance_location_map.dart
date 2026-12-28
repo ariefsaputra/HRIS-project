@@ -15,13 +15,13 @@ import '../../dashboard/data/employee_dashboard_repository.dart';
 class AttendanceLocationMap extends StatefulWidget {
   final String? styleUrl;
   final GeoPoint point;
-  final AttendanceGeofence? geofence;
+  final List<AttendanceGeofence> geofences;
 
   const AttendanceLocationMap({
     super.key,
     required this.styleUrl,
     required this.point,
-    required this.geofence,
+    required this.geofences,
   });
 
   @override
@@ -73,9 +73,8 @@ class _AttendanceLocationMapState extends State<AttendanceLocationMap> {
 
   Future<void> _draw() async {
     final controller = _controller;
-    final geofence = widget.geofence;
     if (controller == null) return;
-    if (geofence != null) {
+    for (final geofence in widget.geofences) {
       final ring = geofenceRing(
         geofence,
       ).map((point) => LatLng(point.latitude, point.longitude)).toList();
@@ -114,7 +113,7 @@ class _AttendanceLocationMapState extends State<AttendanceLocationMap> {
       await controller.updateCircle(marker, CircleOptions(geometry: target));
     }
 
-    final geofence = widget.geofence;
+    final geofence = nearestGeofence(widget.geofences, widget.point);
     if (geofence == null) {
       await controller.animateCamera(CameraUpdate.newLatLngZoom(target, 16));
       return;
@@ -182,6 +181,18 @@ class _AttendanceLocationMapState extends State<AttendanceLocationMap> {
       ),
     );
   }
+}
+
+/// Area yang memuat titik ini, atau yang batasnya paling dekat.
+AttendanceGeofence? nearestGeofence(
+  List<AttendanceGeofence> geofences,
+  GeoPoint point,
+) {
+  double gap(AttendanceGeofence area) =>
+      area.distanceTo(point) - area.radiusMeters;
+  return geofences.isEmpty
+      ? null
+      : geofences.reduce((a, b) => gap(b) < gap(a) ? b : a);
 }
 
 /// Lingkaran area sebagai poligon tertutup, karena radius lingkaran MapLibre

@@ -24,6 +24,7 @@ class AttendanceTodayResource extends JsonResource
             'clock_in_closes_at' => $this->instant('clock_in_closes_at'),
             'clock_out_on_time_from' => $this->instant('clock_out_on_time_from'),
             'geofence' => $this->resource['geofence'] ?? null,
+            'geofences' => $this->resource['geofences'] ?? [],
         ];
     }
 

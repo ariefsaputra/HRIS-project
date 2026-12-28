@@ -100,13 +100,13 @@ are written atomically. Referenced locations, location timezones, schedules,
 and shifts cannot be edited after being used by a default version; create new
 resources and append a new version instead.
 
-Default resolution never replaces the required active HR Core assignment. If
-that assignment has a work location, it takes precedence over the company
-default; the default location is used only when the assignment's location is
-null. An effective employee-specific schedule takes precedence; the default
+An effective HR Core assignment always takes precedence. If that assignment has
+a work location, it is used instead of the company default; the default location
+is used when the assignment's location is null or when the employee has no
+effective HR assignment. An effective employee-specific schedule takes precedence; the default
 schedule is used only when no employee schedule assignment is effective.
 Invalid explicit assignments block attendance rather than silently falling
-back. Attendance records preserve the HR assignment and record the default
+back. Attendance records preserve the HR assignment, if any, and record the default
 configuration version used for fallback. The version's effective date is evaluated in its recorded `company_timezone`.
 The resolved work date and fixed shift boundaries use the selected attendance
 location's timezone. Existing occurrence snapshots and clock-out behavior are
@@ -129,189 +129,59 @@ and `Cache-Control: private, no-store`. Cross-tenant or unavailable locations
 return `404`, invalid configuration or assignment dates return `422`, and
 other roles are forbidden.
 
-## Proposed additional employee attendance locations — not implemented
+## Additional employee attendance locations
 
-This section is a draft for review, not a registered API or a change to the
-canonical OpenAPI specification. It must not be used by a production client
-until the unresolved decisions, implementation, migration, and tests are
-complete. The existing `POST .../work-location-assignments` above continues
-to **replace the location in the HR assignment**; its behavior must not be
-repurposed.
+Additional locations are separate from the HR assignment: adding one does not
+change the primary location, department, position, or manager. The existing
+`POST .../work-location-assignments` still **replaces** the primary location.
 
-### Agreed business behavior
-
-- Additional attendance-location assignments are separate from the primary
-  HR assignment; adding one does not replace the primary location, department,
-  position, or manager. The existing requirement for an effective HR assignment
-  remains. The primary HR location and eligible additional locations are
-  candidates; invalid primary configuration must not silently fall back.
-- A location must belong to the selected tenant and be active and configured
-  for attendance, including its geofence and IANA timezone. Each assignment
-  has an inclusive start date and optional inclusive end date. Its dates are
-  calendar dates in that location's timezone, evaluated using server time.
-- At clock-in the server matches the submitted GPS observation to eligible
-  geofences. If more than one matches, it rejects the command rather than
-  choosing one. The client does not select or submit a location ID. The
-  matched clock-in location supplies the timezone for schedule and shift-start
-  work-date resolution; the existing overnight and server-time rules still
-  apply.
-- Clock-out may occur at any eligible active assigned location, not only the
-  clock-in location. It still completes the existing open occurrence, retaining
-  the clock-in timezone, work date and schedule snapshot. Overlapping matches
-  at clock-out are rejected. An expired assignment or disabled location is
-  not eligible for clock-out.
-- Deletion is archival/deactivation, never hard deletion. Deactivation is
-  rejected while the employee has an open attendance occurrence. Attendance
-  records, events, and assignment history must remain auditable.
-- New assignments cannot start before today in the location's timezone.
-  Intervals for the same additional location cannot overlap. Only assignments
-  that have not yet started may be edited. A location's geofence and timezone
-  are locked while it is assigned.
-- The existing `(tenant_id, employee_id, work_date)` uniqueness and lack of
-  split shifts remain unchanged. The start and end of configured shift
-  intervals are compared in UTC under a transaction to reject overlap, even
-  across different local work dates. Overnight shifts retain their start date.
-  Overtime remains attached to the original occurrence.
-- A flexible shift requires configured earliest start, scheduled start,
-  scheduled end, and latest end on the same local day, in that order; overlap
-  uses scheduled start/end. Existing flexible shifts retain single-location
-  behavior but cannot use multi-location until the new bounds exist. A
-  historical flexible occurrence without a verifiable interval blocks a new
-  multi-location occurrence for that employee until it is verified. The
-  verification mechanism is not yet implemented.
-- Before GPS identifies a location, `/attendance/me/today` must not claim a
-  specific candidate schedule or location for multi-location attendance.
-
-### Proposed management API
-
-All paths below are under `/api/v1` and are **not implemented**. They require
-Sanctum authentication, an active verified account, an authorized owner or HR
-membership in the selected tenant, `X-Tenant-ID`, and the existing HR Core
-rate limit. Responses are `Cache-Control: private, no-store`; employee and
-location IDs are scoped to that tenant. The employee role cannot use these
-management routes. No tenant or employee ID is accepted in a body.
-
-| Method | Proposed URI | Purpose |
+| Method | URI | Purpose |
 |---|---|---|
-| `GET` | `/attendance/employees/{employee}/additional-location-assignments` | Paginated assignment history; does not include the primary HR assignment |
-| `POST` | `/attendance/employees/{employee}/additional-location-assignments` | Create an additional location assignment |
-| `GET` | `/attendance/employees/{employee}/additional-location-assignments/{assignment}` | Read an assignment |
-| `PATCH` | `/attendance/employees/{employee}/additional-location-assignments/{assignment}` | Change the permitted assignment period; historical safeguards remain to be decided below |
-| `POST` | `/attendance/employees/{employee}/additional-location-assignments/{assignment}/archive` | Archive an assignment, subject to the open-occurrence guard |
+| `GET` | `/attendance/employees/{employee}/additional-locations` | Current and future additional locations |
+| `POST` | `/attendance/employees/{employee}/additional-locations` | Add a location with `work_location_id`, `effective_from`, optional `effective_to` |
+| `DELETE` | `/attendance/employees/{employee}/additional-locations/{assignment}` | Archive; `409 OPEN_OCCURRENCE_EXISTS` while the employee is clocked in |
 
-`GET` collection accepts `page` and `per_page` (1–100, default 20), returning
-the Laravel `{data, links, meta}` pagination envelope. Detail, creation,
-update and archive return `{ "data": { ... } }`; creation returns `201` and
-the others `200`. The primary location must be obtained from the existing HR
-profile/assignment API, not inferred from this collection.
+Owners and HR may use the API; in the portal, only owners can change them.
 
-Proposed creation body:
+### Rules
 
-```json
-{
-  "work_location_id": "<location UUID>",
-  "effective_from": "2027-01-01",
-  "effective_to": null
-}
-```
+- A location must belong to the tenant, be active, and have a geofence and IANA
+  timezone. Start and optional end dates are inclusive calendar dates in that
+  location's timezone, evaluated with server time. New periods cannot start in
+  the past or overlap for the same location. The geofence and timezone are
+  locked while assigned. Removal archives the row; history is kept.
+- The primary location is the HR assignment's location, or the company default.
+  If it is not usable, attendance is blocked even inside an additional location.
+- At clock-in the server matches the position to the primary and usable
+  additional locations. The matched location supplies the timezone, work date,
+  and schedule instants. Clients never submit a location.
+- A position inside more than one location returns
+  `422 AMBIGUOUS_ATTENDANCE_LOCATION` for clock-in and clock-out, with or
+  without a reason.
+- Outside every location, a reason is required as for a single location, and the
+  primary location applies (decided 2026-12-28). At clock-out the clock-in
+  location applies instead while it is still allowed.
+- Clock-out may use the primary location of the occurrence or any additional
+  location usable at that moment. It keeps the occurrence's work date, timezone,
+  and schedule. An expired, archived, or inactive location is not accepted, even
+  if the employee clocked in there.
+- Additional locations apply to fixed shifts only. A flexible shift accepts the
+  primary location only.
+- With additional locations, a shift that overlaps another occurrence within two
+  work dates returns `409 SHIFT_OVERLAP`. A nearby flexible occurrence is
+  compared by its punches; without a clock-out it returns
+  `409 PREVIOUS_ATTENDANCE_UNVERIFIED` until an owner corrects it.
+- One occurrence per employee and work date still applies.
 
-An illustrative resource, with placeholder identifiers:
+`/attendance/me/today` returns `geofences`, every location that currently accepts
+a clock. `geofence` is set only when there is exactly one, so older apps show no
+area rather than a wrong one. When several locations accept a clock-in, values
+that differ between them (`candidate_work_date`, `timezone`, window) are null.
 
-```json
-{
-  "data": {
-    "id": "<assignment UUID>",
-    "employee_id": "<employee UUID>",
-    "work_location": {
-      "id": "<location UUID>",
-      "name": "Example location",
-      "address": null,
-      "geofence_radius_meters": 100,
-      "timezone": "Asia/Jakarta",
-      "is_active": true
-    },
-    "effective_from": "2027-01-01",
-    "effective_to": null,
-    "archived_at": null
-  }
-}
-```
-
-`archived_at` is a server-generated UTC timestamp or `null`; it is not an
-attendance-eligibility guarantee. The location fields describe the location,
-while assignment dates and archival state describe the assignment. The client
-must not infer clock eligibility from this resource. A proposed PATCH accepts
-`effective_from` and/or `effective_to` only; changing a location requires a
-separate assignment. An archive request has no JSON fields. Editing or
-archiving must never erase the assignment or rewrite historical attendance.
-
-Missing/invalid authentication returns `401`, unauthorized membership `403`,
-and resources outside the selected tenant or not belonging to that employee
-return `404`. Invalid fields or location configuration use the Laravel `422`
-`message`/`errors` envelope. A proposed `409` with code
-`OPEN_OCCURRENCE_EXISTS` rejects archival during an open occurrence. No success
-is returned when validation or persistence fails.
-
-Creation, update, and archival must validate tenant ownership server-side,
-write an audit event atomically, and serialize against relevant attendance
-commands and concurrent assignment changes. On a timeout or unknown result,
-the client must refresh server state before retrying; idempotency for these
-management commands remains undecided. The API must not expose raw GPS,
-selfies, storage paths, or tenant IDs in these resources.
-
-### Attendance engine and migration dependencies
-
-This proposal changes clocking behavior; management endpoints alone do not
-enable it. Clock-in/out retain the existing authenticated employee identity,
-multipart observation and selfie, idempotency key, server timestamps, and
-authorization rules. A proposed `422 AMBIGUOUS_ATTENDANCE_LOCATION` reports
-more than one matching eligible clock-in geofence; no event or occurrence is
-created. No matching geofence must not produce a successful clock-in.
-
-An additive migration and transactional engine changes are required: retain
-tenant-aware references to the employee and each allowed location, preserve the
-primary HR assignment independently from the actual clock-in location, and
-record the actual clock-out location plus the geofence evidence/snapshot for
-each event. Existing records, old clock-out snapshots, unique occurrence
-constraints, idempotent retries, overnight shifts and private photos must keep
-their established behavior. The current record foreign key binds
-`employee_assignment_id` to `work_location_id`; it cannot represent an
-additional clock-in location as-is. The database design, backfill, safe
-rollback and concurrent migration strategy require review before deployment.
-The additive `employee_attendance_location_assignments` table migration has
-been applied to the local MySQL database, but does not change clocking.
-An internal service now creates, edits and archives
-additional assignments transactionally, validates local dates and overlaps,
-and writes audit events. It refuses archival while an occurrence is open.
-Current or future additional assignments also protect their location's
-geofence and timezone against changes. These internal operations are not
-exposed as API endpoints, do not grant attendance eligibility, and must not be
-used as a production integration. The session-based employee profile can create
-and archive experimental records only in `local` and `testing` environments.
-The record/event, flexible-shift, and engine
-changes are not implemented.
-
-### Decisions required before implementation
-
-- Define management-command idempotency and retention; list ordering and any
-  filters; and stable error codes for overlaps, invalid location configuration,
-  and assignment state conflicts.
-- Specify the authorized historical-flexible-interval verification workflow
-  and how evidence is retained; no verification or bypass API is currently
-  available.
-- Specify the API response shape for the indeterminate `/today` state and how
-  to distinguish it from existing eligibility reasons without breaking clients.
-- Specify how to lock and compare intervals across schedule changes and
-  concurrent commands, including historical records without sufficient data.
-  Preserve existing occurrences and their original snapshots.
-
-Required acceptance tests include owner/HR authorization, employee denial and
-cross-tenant isolation; period boundaries in different timezones; overlapping
-geofences; valid and invalid GPS; overnight shifts; clock-out at another
-location; archival with an open occurrence; races with clocking and
-configuration changes; idempotent retries; old-record compatibility and
-migration rollback safety. End-to-end tests must confirm the actual backend
-behavior before this draft is promoted to the canonical contract.
+Each punch event stores the location and geofence snapshot it was checked
+against. The record's `work_location` is the clock-in location;
+`clock_out_location` is null before clock-out, for punches made before this was
+recorded, and for corrected clock-outs.
 
 ### Schedule resolution service boundary
 
