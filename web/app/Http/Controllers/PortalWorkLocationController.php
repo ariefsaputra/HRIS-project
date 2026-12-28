@@ -31,6 +31,15 @@ class PortalWorkLocationController extends Controller
         return redirect()->route('portal.settings', ['tenant' => $tenant]);
     }
 
+    public function updateTimezone(Request $request, string $tenant, string $location, AttendanceSchedulingService $scheduling): RedirectResponse
+    {
+        $scheduling->saveLocationSettings($location, $request->validate([
+            'timezone' => ['required', 'string', 'max:64', 'timezone'],
+        ]));
+
+        return redirect()->route('portal.settings', ['tenant' => $tenant]);
+    }
+
     public function reverseGeocode(Request $request): JsonResponse
     {
         $coordinates = $request->validate([

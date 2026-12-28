@@ -97,8 +97,10 @@ overrides the default; employees without an HR assignment use the default.
 Saving creates an effective-dated configuration version and can
 affect actual attendance. A location, timezone, schedule, and shifts referenced
 by a default version cannot be edited in place. Owners can create a location
-with coordinates, geofence radius, and timezone in Pengaturan; configure
-schedules through the existing API before selecting a default.
+with coordinates, geofence radius, and timezone in Pengaturan, set a missing
+timezone on an existing location, and create a weekly schedule. The form makes
+one fixed shift, with an optional unpaid break, for all chosen working days;
+different shifts per day still go through the API.
 
 The location map loads tiles from OpenFreeMap, which needs no key, allows
 commercial use, and has no uptime guarantee. The viewed map area and the
