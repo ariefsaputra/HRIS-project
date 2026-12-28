@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\PresentsAttendanceSetup;
 use App\Models\AttendanceShift;
 use App\Services\Attendance\AttendanceSchedulingService;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class PortalWorkScheduleController extends Controller
 {
+    use PresentsAttendanceSetup;
+
     /** Creates a weekly schedule and the one fixed shift it uses on every working day. */
     public function store(Request $request, string $tenant, AttendanceSchedulingService $scheduling): RedirectResponse
     {
@@ -59,7 +62,7 @@ class PortalWorkScheduleController extends Controller
             ]);
         });
 
-        return redirect()->route('portal.settings', ['tenant' => $tenant]);
+        return $this->attendanceSetupRedirect($tenant);
     }
 
     /**

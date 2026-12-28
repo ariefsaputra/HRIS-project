@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\PresentsAttendanceSetup;
 use App\Http\Requests\Api\V1\WorkLocationRequest;
 use App\Services\Attendance\AttendanceSchedulingService;
 use App\Services\HrCore\OrganizationService;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Log;
 
 class PortalWorkLocationController extends Controller
 {
+    use PresentsAttendanceSetup;
+
     public function store(WorkLocationRequest $request, string $tenant, OrganizationService $organization, AttendanceSchedulingService $scheduling): RedirectResponse
     {
         $attendance = $request->validate([
@@ -28,7 +31,7 @@ class PortalWorkLocationController extends Controller
             $scheduling->saveLocationSettings($location->id, ['timezone' => $attendance['timezone']]);
         });
 
-        return redirect()->route('portal.settings', ['tenant' => $tenant]);
+        return $this->attendanceSetupRedirect($tenant);
     }
 
     public function updateTimezone(Request $request, string $tenant, string $location, AttendanceSchedulingService $scheduling): RedirectResponse
@@ -37,7 +40,7 @@ class PortalWorkLocationController extends Controller
             'timezone' => ['required', 'string', 'max:64', 'timezone'],
         ]));
 
-        return redirect()->route('portal.settings', ['tenant' => $tenant]);
+        return $this->attendanceSetupRedirect($tenant);
     }
 
     public function reverseGeocode(Request $request): JsonResponse

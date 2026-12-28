@@ -91,6 +91,16 @@ as well as at the primary location. Current or future records also restrict
 changes to the location's geofence and timezone. The rules are in
 `docs/api/v1-attendance.md`.
 
+Owners can open `/portal/kelengkapan`, a five-step wizard that shows what
+percentage of the company's required data is filled in and embeds the forms for
+what is missing. `CompanySetupService` counts 13 required items equally, and
+rounds down so 100% means nothing is missing: address, email, phone, and
+timezone; a department and a position; a usable location, a schedule, and an
+attendance default; a leave type and the leave and overtime approval flows; and
+an active employee. The legal name and payroll settings are optional and not
+counted. The dashboard shows owners the percentage until it reaches 100%. The
+wizard never blocks other pages.
+
 On Pengaturan, owners can select an existing location and schedule for the
 company's real attendance defaults. The location of an effective HR assignment
 overrides the default; employees without an HR assignment use the default.

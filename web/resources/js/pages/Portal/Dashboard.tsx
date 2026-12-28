@@ -5,8 +5,9 @@ import { ClockIcon } from '@phosphor-icons/react/Clock';
 import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDate } from '../../PortalApprovals';
+import { primaryClass } from '../../PortalForm';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
-import { StatusBadge } from '../../PortalPreview';
+import { ProgressBar, StatusBadge } from '../../PortalPreview';
 
 type DashboardSummary = {
     active_employees: number;
@@ -39,7 +40,9 @@ const requestStatuses: Record<string, { label: string; tone: 'green' | 'amber' |
 
 const weekday = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export default function Dashboard(props: PortalPageProps & { dashboard: DashboardSummary; activity: DashboardActivity }) {
+type IncompleteSetup = { id: string; name: string; percentage: number; missing: number; url: string };
+
+export default function Dashboard(props: PortalPageProps & { dashboard: DashboardSummary; activity: DashboardActivity; incompleteSetups: IncompleteSetup[] }) {
     const { name, navigation, dashboard, activity } = props;
     const attendance = [
         { name: 'Tepat waktu', value: activity.today.on_time, color: '#08794f' },
@@ -66,6 +69,14 @@ export default function Dashboard(props: PortalPageProps & { dashboard: Dashboar
                             </div>
                             <div className="flex items-center gap-2 rounded-xl border border-[#e5ebe5] bg-white px-4 py-2.5 text-xs font-semibold text-[#52675a]"><CalendarCheckIcon size={17} className="text-[#438063]" /><time>{today}</time></div>
                         </div>
+
+                        {props.incompleteSetups.map((setup) => (
+                            <section key={setup.id} aria-label={`Kelengkapan data ${setup.name}`} className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-[#eadfbb] bg-[#fffbef] p-5">
+                                <p className="font-heading text-[30px] leading-none font-bold tracking-[-0.05em] text-[#145b3e]">{setup.percentage}%</p>
+                                <div className="min-w-[220px] flex-1"><h2 className="text-sm font-bold text-[#34473b]">Data {setup.name} belum lengkap</h2><p className="mt-1 mb-3 text-xs text-[#856d35]">{setup.missing} data wajib masih harus diisi.</p><ProgressBar value={setup.percentage} label={`Kelengkapan data ${setup.name}`} /></div>
+                                <Link href={setup.url} className={primaryClass}>Lengkapi data</Link>
+                            </section>
+                        ))}
 
                         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                             {statistics.map(({ label, value, detail, icon: Icon, tint, card, destination }) => (

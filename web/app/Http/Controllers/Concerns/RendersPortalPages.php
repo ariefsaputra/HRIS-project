@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Attendance\ScheduleTimeResolver;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,6 +72,15 @@ trait RendersPortalPages
         $timezone = $tenant?->companyProfile?->timezone;
 
         return is_string($timezone) && $timeResolver->isValidIanaTimezone($timezone) ? $timezone : 'UTC';
+    }
+
+    /**
+     * @return Collection<int, array{id: int, name: string}>
+     */
+    private function activeOwners(Tenant $tenant): Collection
+    {
+        return $tenant->users()->wherePivot('role', 'owner')->wherePivot('status', 'active')->orderBy('name')->get()
+            ->map(fn (User $owner): array => ['id' => $owner->id, 'name' => $owner->name]);
     }
 
     private function renderPage(Request $request, string $page, array $props = []): Response

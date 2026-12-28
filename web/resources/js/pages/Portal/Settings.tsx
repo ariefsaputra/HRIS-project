@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { ClockIcon } from '@phosphor-icons/react/Clock';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
@@ -9,24 +9,28 @@ import WorkScheduleForm from './WorkScheduleForm';
 const WorkLocationForm = lazy(() => import('./WorkLocationForm'));
 
 type DefaultVersion = { location: string; schedule: string; timezone: string; effective_from: string };
-type Props = PortalPageProps & {
-    tenants: { id: string; name: string; role: string }[];
-    selectedTenantId: string | null;
-    canManageDefaults: boolean;
+export type AttendanceSetup = {
     defaultOverview: { active: DefaultVersion | null; upcoming: DefaultVersion | null; next_effective_from: string | null } | null;
     defaultLocations: { id: string; name: string; timezone: string }[];
     incompleteLocations: { id: string; name: string; timezone_url: string | null }[];
     workScheduleUrl: string | null;
     defaultSchedules: { id: string; name: string; code: string }[];
     defaultUrl: string | null;
-    hrAccess: HrAccess | null;
     workLocationUrl: string | null;
     reverseGeocodeUrl: string | null;
     mapStyleUrl: string | null;
     geocodingAvailable: boolean;
 };
 
-function IncompleteLocation({ location }: { location: Props['incompleteLocations'][number] }) {
+type Props = PortalPageProps & AttendanceSetup & {
+    tenants: { id: string; name: string; role: string }[];
+    selectedTenantId: string | null;
+    canManageDefaults: boolean;
+    setupUrl: string | null;
+    hrAccess: HrAccess | null;
+};
+
+function IncompleteLocation({ location }: { location: AttendanceSetup['incompleteLocations'][number] }) {
     const form = useForm({ timezone: 'Asia/Jakarta' });
     if (!location.timezone_url) return <li>{location.name}: titik atau radius belum diatur. Buat lokasi baru lewat tombol Tambah lokasi kerja.</li>;
     return <li><form onSubmit={(event) => { event.preventDefault(); form.put(location.timezone_url!, { preserveScroll: true }); }} className="flex flex-wrap items-center gap-2">
@@ -37,7 +41,7 @@ function IncompleteLocation({ location }: { location: Props['incompleteLocations
     </form></li>;
 }
 
-function AttendanceDefaults({ props }: { props: Props }) {
+export function AttendanceDefaults({ props }: { props: AttendanceSetup & Pick<Props, 'selectedTenantId' | 'canManageDefaults'> }) {
     const form = useForm({ work_location_id: '', work_schedule_id: '' });
     const [message, setMessage] = useState('');
     const [addingSchedule, setAddingSchedule] = useState(false);
@@ -114,7 +118,9 @@ export default function Settings(props: Props) {
             : <>
                 {creatingLocation && <p role="alert" className="mt-3 rounded-xl bg-[#fffbef] px-4 py-3 text-xs text-[#856d35]">Formulir lokasi tidak dapat dibuka untuk perusahaan ini.</p>}
                 <PageHeading eyebrow="Preferensi portal" title="Pengaturan" description="Atur absensi bawaan, lokasi kerja, dan pengguna HR." />
-                <div className={`${panelClass} mt-6`}><label className="block text-xs font-semibold text-[#52665a]">Perusahaan<select value={props.selectedTenantId ?? ''} onChange={(event) => changeTenant(event.target.value)} className="mt-1.5 w-full max-w-md rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#6b9b7c]"><option value="">Pilih perusahaan</option>{props.tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} ({tenant.role === 'owner' ? 'Owner' : 'HR'})</option>)}</select></label></div>
+                <div className={`${panelClass} mt-6`}><label className="block text-xs font-semibold text-[#52665a]">Perusahaan<select value={props.selectedTenantId ?? ''} onChange={(event) => changeTenant(event.target.value)} className="mt-1.5 w-full max-w-md rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#6b9b7c]"><option value="">Pilih perusahaan</option>{props.tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} ({tenant.role === 'owner' ? 'Owner' : 'HR'})</option>)}</select></label>
+                    {props.setupUrl && <Link href={props.setupUrl} className="mt-4 inline-block text-xs font-semibold text-[#28744d]">Periksa kelengkapan data perusahaan →</Link>}
+                </div>
                 {props.workLocationUrl && props.reverseGeocodeUrl && <div className="mt-5"><button type="button" onClick={() => { setCreatingLocation(true); setLocationMessage(''); }} className="rounded-xl border border-[#dfe8df] bg-white px-4 py-2.5 text-xs font-semibold text-[#28744d]">Tambah lokasi kerja</button>{locationMessage && <p role="status" className="mt-3 rounded-xl bg-[#eaf6ed] px-4 py-3 text-xs text-[#3d8056]">{locationMessage}</p>}</div>}
                 <AttendanceDefaults key={props.selectedTenantId ?? 'none'} props={props} />
                 {props.hrAccess && <HrUsers key={`hr-${props.selectedTenantId}`} access={props.hrAccess} />}

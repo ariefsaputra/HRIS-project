@@ -12,6 +12,7 @@ type Props = {
     reverseUrl: string;
     mapStyleUrl: string | null;
     geocodingAvailable: boolean;
+    backLabel?: string;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -202,7 +203,7 @@ function LocationMap({
     </div>;
 }
 
-export default function WorkLocationForm({ storeUrl, reverseUrl, mapStyleUrl, geocodingAvailable, onClose, onSaved }: Props) {
+export default function WorkLocationForm({ storeUrl, reverseUrl, mapStyleUrl, geocodingAvailable, backLabel = 'Kembali ke Pengaturan', onClose, onSaved }: Props) {
     const form = useForm({ code: '', name: '', address: '', latitude: '', longitude: '', geofence_radius_meters: '', timezone: '' });
     const [suggestion, setSuggestion] = useState<string | null>(null);
     const [geocodeError, setGeocodeError] = useState('');
@@ -284,7 +285,7 @@ export default function WorkLocationForm({ storeUrl, reverseUrl, mapStyleUrl, ge
         <div className="flex min-h-0 flex-col">
             <div className="border-b border-[#e8ece9] px-5 py-4">
                 <button type="button" disabled={form.processing} onClick={onClose} className="inline-flex items-center gap-2 text-xs font-medium text-[#52615a] hover:text-[#1d2925] disabled:opacity-50">
-                    <ArrowLeftIcon size={15} /> Kembali ke Pengaturan
+                    <ArrowLeftIcon size={15} /> {backLabel}
                 </button>
             </div>
             <div className="min-h-0 flex-1 px-5 py-5 xl:overflow-y-auto">

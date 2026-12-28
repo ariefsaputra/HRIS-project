@@ -31,7 +31,7 @@ type Props = PortalPageProps & {
     holidayStoreUrl: string;
 };
 
-function TypeForm({ type, url, onDone }: { type: LeaveType | null; url: string; onDone: () => void }) {
+export function TypeForm({ type, url, onDone }: { type: LeaveType | null; url: string; onDone: () => void }) {
     const form = useForm({
         code: type?.code ?? '',
         name: type?.name ?? '',

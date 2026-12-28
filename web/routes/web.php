@@ -6,6 +6,7 @@ use App\Http\Controllers\HrInvitationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalAnnouncementController;
 use App\Http\Controllers\PortalAttendanceCorrectionController;
+use App\Http\Controllers\PortalCompanySetupController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PortalEmployeeController;
 use App\Http\Controllers\PortalEmployeeFileController;
@@ -183,6 +184,9 @@ Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner
 Route::get('/portal/laporan', [PortalReportController::class, 'show'])
     ->middleware('auth')
     ->name('portal.reports');
+Route::get('/portal/kelengkapan', [PortalCompanySetupController::class, 'show'])
+    ->middleware('auth')
+    ->name('portal.setup');
 Route::get('/portal/pengaturan', [PortalController::class, 'settings'])
     ->middleware('auth')
     ->name('portal.settings');

@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { panelClass } from './PortalLayout';
 
 export const inputClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#dfe8df] bg-white px-3 text-xs text-[#34473b] outline-none focus:border-[#6b9b7c] focus:ring-4 focus:ring-[#edf5ec]';
@@ -31,14 +31,15 @@ export function TenantPicker({ tenants, selected, url, children }: { tenants: Te
     </div>;
 }
 
-export function WorkflowEditor({ owners, approvers, url, emptyText }: { owners: { id: number; name: string }[]; approvers: number[]; url: string; emptyText: string }) {
+export function WorkflowEditor({ title = 'Alur Persetujuan', owners, approvers, url, emptyText }: { title?: string; owners: { id: number; name: string }[]; approvers: number[]; url: string; emptyText: string }) {
     const workflow = useForm({ approver_user_ids: approvers });
+    const titleId = useId();
     const ids = workflow.data.approver_user_ids;
     const available = owners.filter((owner) => !ids.includes(owner.id));
     const ownerName = (id: number) => owners.find((owner) => owner.id === id)?.name ?? 'Owner tidak aktif';
 
-    return <section className={`${panelClass} mt-4`} aria-labelledby="workflow-title">
-        <h2 id="workflow-title" className="font-heading text-base font-bold">Alur Persetujuan</h2>
+    return <section className={`${panelClass} mt-4`} aria-labelledby={titleId}>
+        <h2 id={titleId} className="font-heading text-base font-bold">{title}</h2>
         <p className="mt-1 text-xs text-[#8a9990]">Pengajuan harus disetujui berurutan. Perubahan hanya berlaku untuk pengajuan baru.</p>
         <ol className="mt-3 divide-y divide-[#f0f3ef]">{ids.map((id, index) => <li key={id} className="flex items-center justify-between gap-3 py-3 text-xs text-[#385a49]"><span>Tahap {index + 1}: <strong>{ownerName(id)}</strong></span><button type="button" onClick={() => workflow.setData('approver_user_ids', ids.filter((item) => item !== id))} className="font-semibold text-[#ae514b]">Hapus</button></li>)}{ids.length === 0 && <li className="py-3 text-xs text-[#8a9990]">{emptyText}</li>}</ol>
         {available.length > 0 && <label className={`${labelClass} mt-2 block max-w-sm`}>Tambah tahap<select value="" onChange={(event) => workflow.setData('approver_user_ids', [...ids, Number(event.target.value)])} className={inputClass}><option value="">Pilih owner</option>{available.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}</select></label>}
