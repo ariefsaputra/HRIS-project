@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\PresentsAttendanceSetup;
 use App\Http\Controllers\Concerns\RendersPortalPages;
 use App\Http\Controllers\Concerns\TranslatesServiceErrors;
 use App\Http\Requests\Api\V1\AttendanceDefaultConfigurationRequest;
 use App\Models\AttendanceCorrectionRequest;
-use App\Models\AttendanceDefaultConfiguration;
 use App\Models\AttendanceRecord;
-use App\Models\AttendanceWorkSchedule;
 use App\Models\CompanyHoliday;
 use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
@@ -33,6 +32,7 @@ use App\Services\Authentication\EmployeeUserLinkService;
 use App\Services\Authentication\HrUserService;
 use App\Services\DashboardActivityService;
 use App\Services\HrCore\CompanyHolidayService;
+use App\Services\HrCore\CompanySetupService;
 use App\Services\HrCore\EmployeeDocumentService;
 use App\Services\HrCore\EmployeeService;
 use App\Services\HrCore\EmploymentContractService;
@@ -57,6 +57,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class PortalController extends Controller
 {
+    use PresentsAttendanceSetup;
     use RendersPortalPages;
     use TranslatesServiceErrors;
 
@@ -103,7 +104,27 @@ class PortalController extends Controller
         return $this->renderPage($request, 'Dashboard', [
             'dashboard' => app(ReportSummaryService::class)->dashboard($user),
             'activity' => app(DashboardActivityService::class)->forUser($user),
+            'incompleteSetups' => $this->incompleteSetups($user),
         ]);
+    }
+
+    /**
+     * @return Collection<int, array{id: string, name: string, percentage: int, missing: int, url: string}>
+     */
+    private function incompleteSetups(User $user): Collection
+    {
+        return $user->activeTenants()->wherePivot('role', 'owner')->with('companyProfile')->orderBy('tenants.name')->get()
+            ->map(function (Tenant $tenant): array {
+                $progress = app(CompanySetupService::class)->progress($tenant);
+
+                return [
+                    'id' => $tenant->id,
+                    'name' => $tenant->name,
+                    'percentage' => $progress['percentage'],
+                    'missing' => $progress['total'] - $progress['completed'],
+                    'url' => route('portal.setup', ['tenant' => $tenant->id]),
+                ];
+            })->where('missing', '>', 0)->values();
     }
 
     public function employees(Request $request, EmployeeService $service, TenantContext $tenantContext): HttpResponse
@@ -384,7 +405,7 @@ class PortalController extends Controller
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
-    public function settings(Request $request, TenantContext $tenantContext, AttendanceDefaultConfigurationService $configurations, ScheduleTimeResolver $timeResolver, HrUserService $hrUsers): HttpResponse
+    public function settings(Request $request, HrUserService $hrUsers): HttpResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User && $this->canAccessPortal($user), 403);
@@ -395,81 +416,25 @@ class PortalController extends Controller
         $tenant = $tenantId === null ? null : $tenants->firstWhere('id', $tenantId);
         abort_if($tenantId !== null && $tenant === null, 404);
         $canManage = $tenant?->pivot->role === 'owner';
-        $overview = null;
-        $locations = [];
-        $incompleteLocations = [];
-        $schedules = [];
-        if ($canManage) {
-            $tenantContext->set($tenant);
-            $config = $configurations->overview();
-            $format = fn (?AttendanceDefaultConfiguration $item): ?array => $item === null ? null : [
-                'location' => $item->workLocation->name,
-                'schedule' => $item->workSchedule->name,
-                'timezone' => $item->company_timezone,
-                'effective_from' => $item->effective_from->toDateString(),
-            ];
-            $overview = [
-                'active' => $format($config['active']),
-                'upcoming' => $format($config['upcoming']),
-                'next_effective_from' => $config['next_effective_from'],
-            ];
-            $locations = WorkLocation::query()->where('tenant_id', $tenant->id)->where('is_active', true)
-                ->whereNotNull('latitude')->whereNotNull('longitude')->where('geofence_radius_meters', '>', 0)
-                ->with('attendanceSettings')->orderBy('name')->get()
-                ->filter(fn (WorkLocation $location): bool => $location->attendanceSettings !== null
-                    && $timeResolver->isValidIanaTimezone($location->attendanceSettings->timezone))
-                ->map(fn (WorkLocation $location): array => [
-                    'id' => $location->id,
-                    'name' => $location->name,
-                    'timezone' => $location->attendanceSettings->timezone,
-                ])->values();
-            $incompleteLocations = WorkLocation::query()->where('tenant_id', $tenant->id)->where('is_active', true)
-                ->whereNotIn('id', $locations->pluck('id'))->orderBy('name')->get()
-                ->map(fn (WorkLocation $location): array => [
-                    'id' => $location->id,
-                    'name' => $location->name,
-                    'timezone_url' => $location->hasUsableGeofence()
-                        ? route('portal.settings.work-location.timezone', [$tenant->id, $location->id]) : null,
-                ])->values();
-            $schedules = AttendanceWorkSchedule::query()->where('tenant_id', $tenant->id)->where('is_active', true)
-                ->orderBy('name')->get(['id', 'name', 'code']);
-        }
 
         return $this->renderPage($request, 'Settings', [
             'tenants' => $tenants->map(fn ($item) => ['id' => $item->id, 'name' => $item->name, 'role' => $item->pivot->role]),
             'selectedTenantId' => $tenant?->id,
             'canManageDefaults' => $canManage,
-            'defaultOverview' => $overview,
-            'defaultLocations' => $locations,
-            'incompleteLocations' => $incompleteLocations,
-            'defaultSchedules' => $schedules,
-            'workScheduleUrl' => $canManage ? route('portal.settings.work-schedule.store', $tenant->id) : null,
-            'defaultUrl' => $canManage ? route('portal.settings.attendance-default', $tenant->id) : null,
+            'defaultOverview' => null,
+            'defaultLocations' => [],
+            'incompleteLocations' => [],
+            'defaultSchedules' => [],
+            'workScheduleUrl' => null,
+            'defaultUrl' => null,
+            'workLocationUrl' => null,
+            'reverseGeocodeUrl' => null,
+            'mapStyleUrl' => null,
+            'geocodingAvailable' => false,
+            ...($canManage ? $this->attendanceSetup($tenant) : []),
+            'setupUrl' => $canManage ? route('portal.setup', ['tenant' => $tenant->id]) : null,
             'hrAccess' => $canManage ? $this->hrAccess($tenant, $hrUsers) : null,
-            'workLocationUrl' => $canManage ? route('portal.settings.work-location.store', $tenant->id) : null,
-            'reverseGeocodeUrl' => $canManage ? route('portal.settings.work-location.reverse', $tenant->id) : null,
-            'mapStyleUrl' => $canManage ? $this->mapStyleUrl() : null,
-            'geocodingAvailable' => $canManage && filled(config('services.overpass.geocoding_key')),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
-    }
-
-    /** Overpass when its maps-only key is set, otherwise the keyless OpenFreeMap style. */
-    private function mapStyleUrl(): string
-    {
-        $key = trim((string) config('services.overpass.maps_public_key'));
-
-        return $key === ''
-            ? config('services.openfreemap.style_url')
-            : 'https://api.overpass.ch/v1/'.rawurlencode($key).'/maps/styles/light.json?lang=en';
-    }
-
-    /**
-     * @return Collection<int, array{id: int, name: string}>
-     */
-    private function activeOwners(Tenant $tenant): Collection
-    {
-        return $tenant->users()->wherePivot('role', 'owner')->wherePivot('status', 'active')->orderBy('name')->get()
-            ->map(fn (User $owner): array => ['id' => $owner->id, 'name' => $owner->name]);
     }
 
     /**
@@ -503,7 +468,7 @@ class PortalController extends Controller
         abort_unless($actor instanceof User, 403);
         $this->translated(fn () => $configurations->create($request->validated(), $actor));
 
-        return redirect()->route('portal.settings', ['tenant' => $tenant]);
+        return $this->attendanceSetupRedirect($tenant);
     }
 
     public function logout(Request $request): RedirectResponse

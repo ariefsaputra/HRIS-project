@@ -24,3 +24,7 @@ export function StatusBadge({ children, tone = 'green' }: { children: ReactNode;
     const colors = { green: 'bg-[#eaf6ed] text-[#3d8056]', amber: 'bg-[#fff4dc] text-[#a2782b]', red: 'bg-[#fceceb] text-[#ba655e]', neutral: 'bg-[#f0f3f0] text-[#75867a]' };
     return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold ${colors[tone]}`}>{children}</span>;
 }
+
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+    return <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} className="h-2 w-full overflow-hidden rounded-full bg-[#e3eae3]"><div className="h-full rounded-full bg-[#08794f] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${value}%` }} /></div>;
+}

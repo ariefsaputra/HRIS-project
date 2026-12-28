@@ -11,7 +11,7 @@ type Unit = { id: string; code: string; name: string; is_active: boolean; member
 type Department = Unit & { description: string | null; parent_id: string | null };
 type Position = Unit & { description: string | null; department_id: string | null };
 type Location = Unit & { address: string | null; geofence_radius_meters: number | null };
-type Company = { company_name: string; legal_name: string | null; address: string | null; email: string | null; phone: string | null; timezone: string | null };
+export type Company = { company_name: string; legal_name: string | null; address: string | null; email: string | null; phone: string | null; timezone: string | null };
 
 type Props = PortalPageProps & {
     tenants: TenantOption[];
@@ -30,7 +30,7 @@ type Option = { id: string; name: string };
 
 const timezones = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asia/Makassar', 'WITA (Asia/Makassar)'], ['Asia/Jayapura', 'WIT (Asia/Jayapura)']];
 
-function UnitForm({ unit, url, relation, onDone }: { unit: Department | Position | null; url: string; relation: { key: 'parent_id' | 'department_id'; label: string; options: Option[] }; onDone: () => void }) {
+export function UnitForm({ unit, url, relation, onDone }: { unit: Department | Position | null; url: string; relation: { key: 'parent_id' | 'department_id'; label: string; options: Option[] }; onDone: () => void }) {
     const current = unit && (relation.key === 'parent_id' ? (unit as Department).parent_id : (unit as Position).department_id);
     const form = useForm({ code: unit?.code ?? '', name: unit?.name ?? '', description: unit?.description ?? '', relation: current ?? '', is_active: unit?.is_active ?? true });
 
@@ -77,7 +77,7 @@ function LocationForm({ location, url, onDone }: { location: Location; url: stri
     </form>;
 }
 
-function CompanyForm({ company, url }: { company: Company; url: string }) {
+export function CompanyForm({ company, url }: { company: Company; url: string }) {
     const form = useForm({ company_name: company.company_name, legal_name: company.legal_name ?? '', address: company.address ?? '', email: company.email ?? '', phone: company.phone ?? '', timezone: company.timezone ?? '' });
     const known = timezones.some(([value]) => value === company.timezone);
 
