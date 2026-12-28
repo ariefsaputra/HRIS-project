@@ -12,11 +12,13 @@ final employeeDashboardRepositoryProvider =
 /// Area absensi yang berlaku saat ini. Hanya untuk ditampilkan; server tetap
 /// memeriksa setiap lokasi yang dikirim.
 class AttendanceGeofence {
+  final String? name;
   final GeoPoint center;
   final double radiusMeters;
   final double maxAccuracyMeters;
 
   const AttendanceGeofence({
+    this.name,
     required this.center,
     required this.radiusMeters,
     required this.maxAccuracyMeters,
@@ -40,11 +42,22 @@ class AttendanceGeofence {
     if (!validCoordinates(center.latitude, center.longitude) || radius <= 0) {
       throw const FormatException('Invalid attendance geofence.');
     }
+    final name = value['name'];
     return AttendanceGeofence(
+      name: name is String ? name : null,
       center: center,
       radiusMeters: radius,
       maxAccuracyMeters: (value['max_accuracy_meters'] as num).toDouble(),
     );
+  }
+
+  /// Semua area yang berlaku. Server lama hanya mengirim satu di `geofence`.
+  static List<AttendanceGeofence> listFromJson(Map<String, dynamic> json) {
+    final values = json['geofences'] ?? [json['geofence']];
+    if (values is! List) {
+      throw const FormatException('Invalid attendance geofences.');
+    }
+    return [for (final value in values) ?fromJson(value)];
   }
 
   double distanceTo(GeoPoint point) => distanceMeters(center, point);
@@ -72,7 +85,9 @@ class EmployeeAttendanceToday {
   /// Mulai waktu ini absensi pulang tidak dihitung lebih awal. Null bila belum
   /// bisa absensi pulang atau server lama belum mengirimnya.
   final DateTime? clockOutOnTimeFrom;
-  final AttendanceGeofence? geofence;
+
+  /// Lokasi utama dan lokasi tambahan yang menerima absensi saat ini.
+  final List<AttendanceGeofence> geofences;
 
   const EmployeeAttendanceToday({
     required this.workDate,
@@ -89,7 +104,7 @@ class EmployeeAttendanceToday {
     this.clockInOpensAt,
     this.clockInClosesAt,
     this.clockOutOnTimeFrom,
-    this.geofence,
+    this.geofences = const [],
   });
 
   factory EmployeeAttendanceToday.fromJson(Map<String, dynamic> json) {
@@ -160,7 +175,7 @@ class EmployeeAttendanceToday {
       clockInOpensAt: optionalInstant('clock_in_opens_at'),
       clockInClosesAt: optionalInstant('clock_in_closes_at'),
       clockOutOnTimeFrom: optionalInstant('clock_out_on_time_from'),
-      geofence: AttendanceGeofence.fromJson(json['geofence']),
+      geofences: AttendanceGeofence.listFromJson(json),
     );
   }
 }

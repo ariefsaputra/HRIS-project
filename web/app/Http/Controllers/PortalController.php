@@ -182,7 +182,7 @@ class PortalController extends Controller
                 'name' => $location->name,
                 'timezone' => $location->attendanceSettings->timezone,
             ])->values();
-        $canManage = $company->pivot->role === 'owner' && app()->environment(['local', 'testing']);
+        $canManage = $company->pivot->role === 'owner';
         $canAssign = $canManage && $employee->status === 'active';
 
         return $this->renderPage($request, 'EmployeeProfile', [
@@ -215,7 +215,6 @@ class PortalController extends Controller
             'account' => $this->employeeAccount($company, $employee, $links),
             'locations' => $canAssign ? $locations : [],
             'canAssign' => $canAssign,
-            'isLocalEnvironment' => app()->environment(['local', 'testing']),
             'assignUrl' => $canAssign ? route('portal.employees.additional-location', [$company->id, $employee->id]) : null,
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
@@ -246,6 +245,7 @@ class PortalController extends Controller
                 'timezone' => $record->timezone,
                 'shift' => $record->shift?->name,
                 'location' => $record->workLocation?->name,
+                'clock_out_location' => $record->clockOutEvent?->workLocation?->name,
                 'clocked_in_at' => $record->clocked_in_at?->utc()->toIso8601String(),
                 'clocked_out_at' => $record->clocked_out_at?->utc()->toIso8601String(),
                 'status' => $record->status,

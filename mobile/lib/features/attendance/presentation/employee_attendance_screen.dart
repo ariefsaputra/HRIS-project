@@ -276,7 +276,7 @@ class _EmployeeAttendanceScreenState extends State<EmployeeAttendanceScreen> {
             MaterialPageRoute(
               builder: (context) => AttendanceLocationScreen(
                 locationService: _location,
-                geofence: today.geofence,
+                geofences: today.geofences,
                 title: action == AttendanceClockAction.clockIn
                     ? 'Lokasi absensi masuk'
                     : 'Lokasi absensi pulang',

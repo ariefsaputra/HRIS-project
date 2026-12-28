@@ -22,7 +22,7 @@ class AttendanceLocationConfirmation {
 /// Menampilkan posisi karyawan sebelum absensi dikirim.
 class AttendanceLocationScreen extends StatefulWidget {
   final DeviceLocationService locationService;
-  final AttendanceGeofence? geofence;
+  final List<AttendanceGeofence> geofences;
   final String title;
 
   /// Server menolak lokasi yang terlalu lama (bawaan 120 detik), jadi posisi
@@ -32,7 +32,7 @@ class AttendanceLocationScreen extends StatefulWidget {
   const AttendanceLocationScreen({
     super.key,
     required this.locationService,
-    required this.geofence,
+    required this.geofences,
     required this.title,
     this.maxAge = const Duration(seconds: 60),
   });
@@ -88,18 +88,26 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
   }
 
   bool _isOutside(DeviceLocation location) =>
-      widget.geofence?.contains(location.point) == false;
+      widget.geofences.isNotEmpty &&
+      !widget.geofences.any((area) => area.contains(location.point));
 
   /// Alasan posisi ini pasti ditolak server, atau null bila bisa dikirim.
-  String? _accuracyProblem(DeviceLocation location) {
+  String? _locationProblem(DeviceLocation location) {
     final accuracy = location.accuracy;
     if (accuracy == null || accuracy <= 0) {
       return 'Akurasi GPS tidak tersedia. Perbarui lokasi.';
     }
-    final limit = widget.geofence?.maxAccuracyMeters;
+    final limit = widget.geofences.firstOrNull?.maxAccuracyMeters;
     if (limit != null && accuracy > limit) {
       return 'Akurasi GPS belum cukup (batas ${limit.round()} m). Pindah ke '
           'area terbuka, lalu perbarui lokasi.';
+    }
+    final areas = widget.geofences.where(
+      (area) => area.contains(location.point),
+    );
+    if (areas.length > 1) {
+      return 'Posisi Anda berada di lebih dari satu area absensi. Pindah ke '
+          'titik yang hanya masuk satu area, lalu perbarui lokasi.';
     }
     return null;
   }
@@ -111,7 +119,7 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
     if (_age!.elapsed >= widget.maxAge) {
       if (!await _locate() || !mounted) return;
       final current = _location!;
-      if (_accuracyProblem(current) != null) return;
+      if (_locationProblem(current) != null) return;
       if (_isOutside(current) != _isOutside(previous)) {
         setState(
           () => _message =
@@ -133,7 +141,7 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
   @override
   Widget build(BuildContext context) {
     final location = _location;
-    final problem = location == null ? null : _accuracyProblem(location);
+    final problem = location == null ? null : _locationProblem(location);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(widget.title)),
@@ -152,14 +160,17 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                       child: AttendanceLocationMap(
                         styleUrl: _maps.mapStyleUrl,
                         point: location.point,
-                        geofence: widget.geofence,
+                        geofences: widget.geofences,
                       ),
                     ),
                     const SizedBox(height: 16),
                     Reveal(
                       child: _LocationSummary(
                         location: location,
-                        geofence: widget.geofence,
+                        geofence: nearestGeofence(
+                          widget.geofences,
+                          location.point,
+                        ),
                       ),
                     ),
                   ],
@@ -270,7 +281,7 @@ class _LocationSummary extends StatelessWidget {
                 Text(
                   area == null
                       ? 'Server akan memeriksa lokasi Anda saat absensi dikirim.'
-                      : 'Jarak ke titik kantor: '
+                      : 'Jarak ke ${area.name ?? 'titik kantor'}: '
                             '${formatDistance(area.distanceTo(location.point))} '
                             '(radius ${formatDistance(area.radiusMeters)})',
                 ),

@@ -353,6 +353,12 @@ class AttendanceClockRepository {
     final code = body is Map ? body['code'] : null;
     return switch (code) {
       'OUTSIDE_GEOFENCE' => 'Anda berada di luar area absensi yang diizinkan.',
+      'AMBIGUOUS_ATTENDANCE_LOCATION' =>
+        'Posisi Anda berada di lebih dari satu area absensi. Pindah ke titik '
+            'yang hanya masuk satu area, lalu coba lagi.',
+      'SHIFT_OVERLAP' => 'Jadwal ini bertumpukan dengan absensi lain.',
+      'PREVIOUS_ATTENDANCE_UNVERIFIED' =>
+        'Absen pulang sebelumnya tidak tercatat. Minta koreksi lebih dulu.',
       'GPS_ACCURACY_TOO_LOW' => 'Akurasi GPS tidak memenuhi kebijakan absensi.',
       'STALE_CAPTURE' => 'Lokasi sudah kedaluwarsa. Ambil ulang lokasi.',
       'OUTSIDE_WINDOW' => 'Batas absensi masuk untuk jadwal ini sudah lewat.',

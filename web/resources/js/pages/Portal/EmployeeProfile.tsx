@@ -108,6 +108,6 @@ export default function EmployeeProfile(props: Props) {
         <TabPanel id="berkas" active={active}><EmployeeFiles files={files} /></TabPanel>
         {payroll && <TabPanel id="gaji" active={active}><EmployeePayroll payroll={payroll} /></TabPanel>}
         <TabPanel id="cuti" active={active}><EmployeeLeave leave={leave} /></TabPanel>
-        <TabPanel id="lokasi" active={active}><EmployeeLocations assignments={props.assignments} locations={props.locations} canAssign={props.canAssign} isLocalEnvironment={props.isLocalEnvironment} assignUrl={props.assignUrl} employeeStatus={employee.status} /></TabPanel>
+        <TabPanel id="lokasi" active={active}><EmployeeLocations assignments={props.assignments} locations={props.locations} canAssign={props.canAssign} assignUrl={props.assignUrl} employeeStatus={employee.status} /></TabPanel>
     </PortalLayout>;
 }

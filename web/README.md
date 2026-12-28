@@ -85,17 +85,16 @@ no active contract; terminal statuses cannot be reversed. If the user belongs
 to multiple companies, select one before managing employees.
 
 The employee profile shows additional attendance-location records separately
-from the primary work location. Owners can create and archive these
-experimental records only in `local` or `testing` environments; HR can view
-them. They do not enable attendance at additional locations. Current or
-future records also restrict changes to the location's geofence and timezone.
-Use a disposable non-production database for this experiment.
+from the primary work location. Owners can add and archive them; HR can view
+them. During their period, employees on fixed shifts can clock in and out there
+as well as at the primary location. Current or future records also restrict
+changes to the location's geofence and timezone. The rules are in
+`docs/api/v1-attendance.md`.
 
 On Pengaturan, owners can select an existing location and schedule for the
-company's real attendance defaults. This first stage uses the existing attendance
-rules: an effective HR assignment is required, and its location overrides the
-default; the additional locations on the employee profile do not affect
-attendance yet. Saving creates an effective-dated configuration version and can
+company's real attendance defaults. The location of an effective HR assignment
+overrides the default; employees without an HR assignment use the default.
+Saving creates an effective-dated configuration version and can
 affect actual attendance. A location, timezone, schedule, and shifts referenced
 by a default version cannot be edited in place. Owners can create a location
 with coordinates, geofence radius, and timezone in Pengaturan; configure

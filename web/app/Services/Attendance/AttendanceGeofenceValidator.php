@@ -18,11 +18,7 @@ class AttendanceGeofenceValidator
         float $accuracyMeters,
         ?string $outsideReason = null,
     ): array {
-        if (! $location->is_active
-            || $location->latitude === null
-            || $location->longitude === null
-            || $location->geofence_radius_meters === null
-            || (int) $location->geofence_radius_meters <= 0) {
+        if (! $location->hasUsableGeofence()) {
             throw new AttendanceCommandException(
                 'LOCATION_NOT_CONFIGURED',
                 422,
@@ -68,6 +64,44 @@ class AttendanceGeofenceValidator
             'distance_meters' => $distance,
             'result' => $outside ? 'outside' : 'inside',
         ];
+    }
+
+    /**
+     * The one location whose geofence contains the position, or the first
+     * location when none does. An inaccurate position is left to validate().
+     *
+     * @param  non-empty-list<WorkLocation>  $locations
+     */
+    public function match(
+        array $locations,
+        AttendancePolicy $policy,
+        float $latitude,
+        float $longitude,
+        float $accuracyMeters,
+    ): WorkLocation {
+        $matches = array_values(array_filter(
+            $locations,
+            fn (WorkLocation $location): bool => $this->contains($location, $latitude, $longitude),
+        ));
+        if (count($matches) > 1 && $accuracyMeters <= (float) $policy->max_gps_accuracy_meters) {
+            throw new AttendanceCommandException(
+                'AMBIGUOUS_ATTENDANCE_LOCATION',
+                422,
+                'The reported location is inside more than one attendance location.',
+            );
+        }
+
+        return $matches[0] ?? $locations[0];
+    }
+
+    public function contains(WorkLocation $location, float $latitude, float $longitude): bool
+    {
+        return $location->hasUsableGeofence() && $this->distanceMeters(
+            $latitude,
+            $longitude,
+            (float) $location->latitude,
+            (float) $location->longitude,
+        ) <= (int) $location->geofence_radius_meters;
     }
 
     private function distanceMeters(

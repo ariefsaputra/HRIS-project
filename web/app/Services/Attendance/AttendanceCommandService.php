@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Http\Resources\Api\V1\AttendanceRecordResource;
+use App\Models\AttendanceDefaultConfiguration;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceIdempotencyKey;
 use App\Models\AttendancePhoto;
@@ -10,6 +11,7 @@ use App\Models\AttendancePolicy;
 use App\Models\AttendanceRecord;
 use App\Models\AttendanceShift;
 use App\Models\Employee;
+use App\Models\EmployeeAssignment;
 use App\Models\EmployeeUserLink;
 use App\Models\Tenant;
 use App\Models\User;
@@ -36,6 +38,7 @@ class AttendanceCommandService
         private readonly AttendancePhotoRecoveryService $photoRecovery,
         private readonly AttendanceCalculationService $calculations,
         private readonly AttendanceClosureService $closures,
+        private readonly AdditionalLocationAssignmentService $additionalLocations,
     ) {}
 
     /**
@@ -90,7 +93,8 @@ class AttendanceCommandService
                     return $retry;
                 }
 
-                $resolution = $this->resolveClockInSchedule($user, $tenant, $now);
+                $policy = $this->policies->forTenant($tenant);
+                [$resolution, $multiLocation] = $this->resolveClockIn($user, $tenant, $employee, $policy, $input, $now);
                 if ($resolution === null || ! $resolution['eligible']) {
                     throw new AttendanceCommandException(
                         'NOT_SCHEDULED',
@@ -109,7 +113,6 @@ class AttendanceCommandService
                     );
                 }
 
-                $policy = $this->policies->forTenant($tenant);
                 $this->assertPhotoWithinPolicy($preparedPhoto, $policy);
                 $this->assertCaptureFreshness($capturedAt, $now, $policy);
                 $location = $resolution['work_location'];
@@ -168,6 +171,16 @@ class AttendanceCommandService
                         'An open attendance occurrence must be completed before another clock-in.',
                     );
                 }
+                $conflict = $multiLocation ? $this->shiftConflict($employee, $resolution) : null;
+                if ($conflict !== null) {
+                    throw new AttendanceCommandException(
+                        strtoupper($conflict),
+                        409,
+                        $conflict === 'shift_overlap'
+                            ? 'The shift overlaps another attendance occurrence.'
+                            : 'An earlier flexible attendance has no verified end time.',
+                    );
+                }
                 $windowReason = $this->assertClockInTime(
                     $resolution,
                     $policy,
@@ -198,7 +211,7 @@ class AttendanceCommandService
                     'work_date' => $workDate,
                     'schedule_day_of_week' => $resolution['day_of_week'],
                     'status' => 'scheduled',
-                    'employee_assignment_id' => $resolution['employee_assignment']->getKey(),
+                    'employee_assignment_id' => $resolution['employee_assignment']?->getKey(),
                     'employee_schedule_assignment_id' => $resolution['schedule_assignment']?->getKey(),
                     'attendance_default_configuration_id' => $resolution['default_configuration']?->getKey(),
                     'work_schedule_id' => $resolution['work_schedule']->getKey(),
@@ -253,6 +266,7 @@ class AttendanceCommandService
                     'accuracy_meters' => $input['accuracy_meters'],
                     'distance_meters' => $gps['distance_meters'],
                     'geofence_result' => $gps['result'],
+                    ...$this->eventLocation($location),
                     'metadata' => [
                         'device_id_present' => isset($input['device_id']),
                         'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -265,7 +279,7 @@ class AttendanceCommandService
 
                 $this->photos->store($preparedPhoto, $path);
                 $this->createPhoto($tenant, $event, $path, $preparedPhoto, $now);
-                $record->load(['shift', 'workLocation', 'events.photo']);
+                $record->load(['shift', 'workLocation', 'events.photo', 'events.workLocation']);
                 $body = $this->recordBody($record);
                 $this->storeIdempotencyResult(
                     $tenant,
@@ -338,7 +352,7 @@ class AttendanceCommandService
                     ->where('tenant_id', $tenant->getKey())
                     ->where('employee_id', $employee->getKey())
                     ->where('status', 'clocked_in')
-                    ->with(['shift', 'workLocation', 'events.photo'])
+                    ->with(['shift', 'workLocation', 'events.photo', 'events.workLocation'])
                     ->lockForUpdate()
                     ->get();
                 if ($records->count() !== 1) {
@@ -354,7 +368,21 @@ class AttendanceCommandService
                 $policy = $this->policyFromSnapshot($record->rule_snapshot['policy']);
                 $this->assertPhotoWithinPolicy($preparedPhoto, $policy);
                 $this->assertCaptureFreshness($capturedAt, $now, $policy);
-                $location = $this->snapshotLocation($record, $record->workLocation);
+                $locations = $this->clockOutLocations($employee, $record, $now);
+                if ($locations === []) {
+                    throw new AttendanceCommandException(
+                        'LOCATION_NOT_CONFIGURED',
+                        422,
+                        'No attendance location is available for this clock-out.',
+                    );
+                }
+                $location = $this->geofence->match(
+                    $locations,
+                    $policy,
+                    (float) $input['latitude'],
+                    (float) $input['longitude'],
+                    (float) $input['accuracy_meters'],
+                );
                 $gps = $this->geofence->validate(
                     $location,
                     $policy,
@@ -403,6 +431,7 @@ class AttendanceCommandService
                     'accuracy_meters' => $input['accuracy_meters'],
                     'distance_meters' => $gps['distance_meters'],
                     'geofence_result' => $gps['result'],
+                    ...$this->eventLocation($location),
                     'metadata' => [
                         'device_id_present' => isset($input['device_id']),
                         'is_mock_location' => filter_var($input['is_mock_location'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -416,7 +445,7 @@ class AttendanceCommandService
                 ]);
                 $this->photos->store($preparedPhoto, $path);
                 $this->createPhoto($tenant, $event, $path, $preparedPhoto, $now);
-                $record->load(['shift', 'workLocation', 'events.photo']);
+                $record->load(['shift', 'workLocation', 'events.photo', 'events.workLocation']);
                 $body = $this->recordBody($record);
                 $this->storeIdempotencyResult(
                     $tenant,
@@ -446,7 +475,8 @@ class AttendanceCommandService
      *     clock_in_opens_at?: ?DateTimeImmutable,
      *     clock_in_closes_at?: ?DateTimeImmutable,
      *     clock_out_on_time_from?: ?DateTimeImmutable,
-     *     geofence?: ?array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
+     *     geofence?: ?array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float},
+     *     geofences?: list<array{name: ?string, latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}>
      * }
      */
     public function today(User $user, Tenant $tenant, DateTimeImmutable $now): array
@@ -456,12 +486,13 @@ class AttendanceCommandService
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $employee->getKey())
             ->where('status', 'clocked_in')
-            ->with(['shift', 'workLocation', 'events.photo'])
+            ->with(['shift', 'workLocation', 'events.photo', 'events.workLocation'])
             ->orderByDesc('work_date')
             ->first();
 
         if ($openRecord !== null && ! $this->closures->isOverdue($openRecord, $now)) {
-            $locationActive = $openRecord->workLocation?->is_active === true;
+            $locations = $this->clockOutLocations($employee, $openRecord, $now);
+            $locationActive = $locations !== [];
             $linkIsEffective = $link->effective_from->toDateString()
                 <= $openRecord->work_date->toDateString();
             $canClockOut = $locationActive && $linkIsEffective;
@@ -479,19 +510,92 @@ class AttendanceCommandService
                 'clock_out_on_time_from' => $canClockOut
                     ? $this->closures->departure($openRecord, $now)['on_time_from']?->setTimezone(new DateTimeZone('UTC'))
                     : null,
-                'geofence' => $canClockOut
-                    ? $this->geofencePreview(
-                        $this->snapshotLocation($openRecord, $openRecord->workLocation),
-                        $this->policyFromSnapshot($openRecord->rule_snapshot['policy']),
-                    )
-                    : null,
+                ...$this->geofencePreviews(
+                    $canClockOut ? $locations : [],
+                    $this->policyFromSnapshot($openRecord->rule_snapshot['policy']),
+                ),
             ];
         }
 
+        return $this->clockInStatus($user, $tenant, $employee, $now);
+    }
+
+    /**
+     * Clock-in status across the primary and additional locations. When several
+     * accept a clock-in, only what they have in common is stated, because the
+     * submitted position decides which one applies.
+     *
+     * @return array<string, mixed>
+     */
+    private function clockInStatus(User $user, Tenant $tenant, Employee $employee, DateTimeImmutable $now): array
+    {
         $policy = $this->policies->forTenant($tenant);
-        $resolution = $this->scheduleResolution->resolveForUser($user, $now);
+        [$primary, $resolution] = $this->clockInStatusAt($user, $tenant, $employee, $policy, $now);
+        $location = $resolution['work_location'];
+        if (! $location instanceof WorkLocation || ! $location->hasUsableGeofence()) {
+            return $primary;
+        }
+
+        $candidates = [[$primary, $resolution]];
+        foreach ($this->additionalLocations->usableLocations($employee, $now) as $id => $additional) {
+            if ($id === (string) $location->getKey()) {
+                continue;
+            }
+            $candidate = $this->clockInStatusAt($user, $tenant, $employee, $policy, $now, $additional);
+            if (! $this->isFlexible($candidate[1])) {
+                $candidates[] = $candidate;
+            }
+        }
+        if (count($candidates) === 1) {
+            return $primary;
+        }
+
+        $statuses = [];
+        foreach ($candidates as [$status, $candidateResolution]) {
+            $conflict = $status['can_clock_in'] ? $this->shiftConflict($employee, $candidateResolution) : null;
+            $statuses[] = $conflict === null ? $status : [
+                ...$status,
+                'can_clock_in' => false,
+                'reason' => 'not_eligible',
+                'reason_detail' => $conflict,
+                'clock_in_opens_at' => null,
+                'clock_in_closes_at' => null,
+                ...$this->geofencePreviews([], $policy),
+            ];
+        }
+        $available = array_values(array_filter($statuses, fn (array $status): bool => $status['can_clock_in']));
+        if (count($available) <= 1) {
+            return $available[0] ?? $statuses[0];
+        }
+
+        $result = $available[0];
+        foreach (['candidate_work_date', 'timezone', 'clock_in_opens_at', 'clock_in_closes_at'] as $key) {
+            foreach ($available as $status) {
+                if ($status[$key] != $available[0][$key]) {
+                    $result[$key] = null;
+                }
+            }
+        }
+        $result['geofence'] = null;
+        $result['geofences'] = array_merge(...array_column($available, 'geofences'));
+
+        return $result;
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>} The status and its schedule resolution.
+     */
+    private function clockInStatusAt(
+        User $user,
+        Tenant $tenant,
+        Employee $employee,
+        AttendancePolicy $policy,
+        DateTimeImmutable $now,
+        ?WorkLocation $clockInLocation = null,
+    ): array {
+        $resolution = $this->scheduleResolution->resolveForUser($user, $now, $clockInLocation);
         try {
-            $target = $this->resolveClockInSchedule($user, $tenant, $now);
+            $target = $this->resolveClockInSchedule($user, $tenant, $now, $clockInLocation);
         } catch (AttendanceCommandException) {
             $target = null;
         }
@@ -499,7 +603,7 @@ class AttendanceCommandService
             $resolution = $target;
         }
         if (! $resolution['eligible']) {
-            return [
+            return [[
                 'occurrence' => null,
                 'candidate_work_date' => null,
                 'timezone' => $resolution['timezone'],
@@ -512,7 +616,7 @@ class AttendanceCommandService
                     'shift_inactive',
                 ], true) ? 'not_scheduled' : 'not_eligible',
                 'reason_detail' => $resolution['reason'],
-            ];
+            ], $resolution];
         }
 
         $workDate = (string) $resolution['work_date'];
@@ -520,20 +624,20 @@ class AttendanceCommandService
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $employee->getKey())
             ->whereDate('work_date', $workDate)
-            ->with(['shift', 'workLocation', 'events.photo'])
+            ->with(['shift', 'workLocation', 'events.photo', 'events.workLocation'])
             ->first();
         if ($record?->status === 'completed') {
-            return [
+            return [[
                 'occurrence' => $record,
                 'candidate_work_date' => $workDate,
                 'timezone' => $resolution['timezone'],
                 'can_clock_in' => false,
                 'can_clock_out' => false,
                 'reason' => 'completed',
-            ];
+            ], $resolution];
         }
         if ($record !== null && in_array($record->status, ['clocked_in', 'missing_clock_out'], true)) {
-            return [
+            return [[
                 'occurrence' => $record,
                 'candidate_work_date' => $workDate,
                 'timezone' => $resolution['timezone'],
@@ -541,19 +645,15 @@ class AttendanceCommandService
                 'can_clock_out' => false,
                 'reason' => 'not_eligible',
                 'reason_detail' => 'missing_clock_out',
-            ];
+            ], $resolution];
         }
 
         $location = $resolution['work_location'];
-        $configured = $location instanceof WorkLocation
-            && $location->is_active
-            && $location->latitude !== null
-            && $location->longitude !== null
-            && $location->geofence_radius_meters !== null;
+        $configured = $location instanceof WorkLocation && $location->hasUsableGeofence();
         $accepted = $this->canClockInAt($resolution, $policy, $now);
         $window = $configured && $record === null ? $this->clockInWindow($resolution, $policy) : null;
 
-        return [
+        return [[
             'occurrence' => $record,
             'candidate_work_date' => $workDate,
             'timezone' => $resolution['timezone'],
@@ -564,25 +664,192 @@ class AttendanceCommandService
                 : ($record === null && ! $accepted ? 'outside_window' : null),
             'clock_in_opens_at' => $window['opens_at'] ?? null,
             'clock_in_closes_at' => $window['closes_at'] ?? null,
-            'geofence' => $configured && $accepted && $record === null
-                ? $this->geofencePreview($location, $policy)
-                : null,
-        ];
+            ...$this->geofencePreviews($configured && $accepted && $record === null ? [$location] : [], $policy),
+        ], $resolution];
     }
 
     /**
      * Values that let the employee check their position before clocking. The
-     * server still validates every submitted location.
+     * server still validates every submitted location. `geofence` is set only
+     * when a single location applies.
      *
-     * @return array{latitude: float, longitude: float, radius_meters: int, max_accuracy_meters: float}
+     * @param  list<WorkLocation>  $locations
+     * @return array{geofence: ?array<string, mixed>, geofences: list<array<string, mixed>>}
      */
-    private function geofencePreview(WorkLocation $location, AttendancePolicy $policy): array
+    private function geofencePreviews(array $locations, AttendancePolicy $policy): array
     {
-        return [
+        $areas = array_map(fn (WorkLocation $location): array => [
             'latitude' => (float) $location->latitude,
             'longitude' => (float) $location->longitude,
             'radius_meters' => (int) $location->geofence_radius_meters,
             'max_accuracy_meters' => (float) $policy->max_gps_accuracy_meters,
+        ], $locations);
+
+        return [
+            'geofence' => count($areas) === 1 ? $areas[0] : null,
+            'geofences' => array_map(
+                fn (array $area, WorkLocation $location): array => ['name' => $location->name, ...$area],
+                $areas,
+                $locations,
+            ),
+        ];
+    }
+
+    /**
+     * The schedule for the location the submitted position is in: an additional
+     * location when inside its geofence, otherwise the primary one.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{0: ?array<string, mixed>, 1: bool} The resolution and whether multi-location rules apply.
+     */
+    private function resolveClockIn(
+        User $user,
+        Tenant $tenant,
+        Employee $employee,
+        AttendancePolicy $policy,
+        array $input,
+        DateTimeImmutable $now,
+    ): array {
+        $resolution = $this->resolveClockInSchedule($user, $tenant, $now);
+        $primary = ($resolution ?? $this->scheduleResolution->resolveForUser($user, $now))['work_location'];
+        if (! $primary instanceof WorkLocation || ! $primary->hasUsableGeofence()) {
+            return [$resolution, false];
+        }
+
+        $additional = $this->additionalLocations->usableLocations($employee, $now);
+        unset($additional[(string) $primary->getKey()]);
+        if ($additional === []) {
+            return [$resolution, false];
+        }
+
+        $latitude = (float) $input['latitude'];
+        $longitude = (float) $input['longitude'];
+        $locations = [$primary];
+        $resolutions = [(string) $primary->getKey() => $resolution];
+        foreach ($additional as $id => $location) {
+            if (! $this->geofence->contains($location, $latitude, $longitude)) {
+                continue;
+            }
+            $candidate = $this->resolveClockInSchedule($user, $tenant, $now, $location);
+            // A flexible shift has no fixed interval, so it stays at the primary location.
+            if ($candidate === null || ! $this->isFlexible($candidate)) {
+                $locations[] = $location;
+                $resolutions[$id] = $candidate;
+            }
+        }
+        $matched = $this->geofence->match(
+            $locations,
+            $policy,
+            $latitude,
+            $longitude,
+            (float) $input['accuracy_meters'],
+        );
+
+        return [$resolutions[(string) $matched->getKey()], true];
+    }
+
+    /**
+     * Locations accepting this clock-out: the primary location of the occurrence
+     * and the additional locations usable now. The clock-in location comes first
+     * while it is still allowed and keeps its snapshot.
+     *
+     * @return list<WorkLocation>
+     */
+    private function clockOutLocations(Employee $employee, AttendanceRecord $record, DateTimeImmutable $now): array
+    {
+        $clockIn = $this->snapshotLocation($record, $record->workLocation);
+        $additional = $record->shift_kind === AttendanceShift::KIND_FIXED
+            ? $this->additionalLocations->usableLocations($employee, $now)
+            : [];
+        $primaryId = $this->primaryLocationId($record);
+
+        $locations = [];
+        if ($record->work_location_id === $primaryId || isset($additional[$record->work_location_id])) {
+            $locations[$record->work_location_id] = $clockIn;
+        }
+        $primary = $record->work_location_id === $primaryId ? null : WorkLocation::query()
+            ->where('tenant_id', $record->tenant_id)
+            ->find($primaryId);
+        if ($primary !== null) {
+            $locations[$primaryId] = $primary;
+        }
+
+        return array_values(array_filter(
+            $locations + $additional,
+            fn (WorkLocation $location): bool => $location->hasUsableGeofence(),
+        ));
+    }
+
+    private function primaryLocationId(AttendanceRecord $record): ?string
+    {
+        $assigned = $record->employee_assignment_id === null ? null : EmployeeAssignment::query()
+            ->where('tenant_id', $record->tenant_id)
+            ->whereKey($record->employee_assignment_id)
+            ->value('work_location_id');
+
+        return $assigned ?? AttendanceDefaultConfiguration::query()
+            ->where('tenant_id', $record->tenant_id)
+            ->whereKey($record->attendance_default_configuration_id)
+            ->value('work_location_id');
+    }
+
+    /**
+     * With several timezones, shifts on different local dates can overlap. Fixed
+     * shifts are compared by schedule; a flexible one has no scheduled interval,
+     * so its recorded punches are used and a missing clock-out blocks until it
+     * is corrected.
+     *
+     * @param  array<string, mixed>  $resolution
+     * @return 'shift_overlap'|'previous_attendance_unverified'|null
+     */
+    private function shiftConflict(Employee $employee, array $resolution): ?string
+    {
+        $start = $resolution['scheduled_start_at'];
+        $end = $resolution['scheduled_end_at'];
+        if (! $start instanceof DateTimeImmutable || ! $end instanceof DateTimeImmutable) {
+            return null;
+        }
+
+        $workDate = Carbon::parse($resolution['work_date']);
+        $records = AttendanceRecord::query()
+            ->where('tenant_id', $employee->tenant_id)
+            ->where('employee_id', $employee->getKey())
+            ->whereNotNull('clocked_in_at')
+            ->whereDate('work_date', '>=', $workDate->copy()->subDays(2)->toDateString())
+            ->whereDate('work_date', '<=', $workDate->copy()->addDays(2)->toDateString())
+            ->whereDate('work_date', '!=', $workDate->toDateString())
+            ->get();
+        foreach ($records as $record) {
+            $fixed = $record->shift_kind === AttendanceShift::KIND_FIXED;
+            $otherStart = $fixed ? $record->scheduled_start_at : $record->clocked_in_at;
+            $otherEnd = $fixed ? $record->scheduled_end_at : $record->clocked_out_at;
+            if ($otherStart === null || $otherEnd === null) {
+                return 'previous_attendance_unverified';
+            }
+            if ($otherStart->getTimestamp() < $end->getTimestamp()
+                && $otherEnd->getTimestamp() > $start->getTimestamp()) {
+                return 'shift_overlap';
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $resolution */
+    private function isFlexible(array $resolution): bool
+    {
+        return $resolution['shift'] instanceof AttendanceShift
+            && $resolution['shift']->kind !== AttendanceShift::KIND_FIXED;
+    }
+
+    /** @return array<string, mixed> */
+    private function eventLocation(WorkLocation $location): array
+    {
+        return [
+            'work_location_id' => $location->getKey(),
+            'location_latitude' => $location->latitude,
+            'location_longitude' => $location->longitude,
+            'geofence_radius_meters' => $location->geofence_radius_meters,
         ];
     }
 
@@ -597,7 +864,7 @@ class AttendanceCommandService
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $employee->getKey())
             ->whereDate('work_date', '>=', $link->effective_from->toDateString())
-            ->with(['shift', 'workLocation', 'events.photo']);
+            ->with(['shift', 'workLocation', 'events.photo', 'events.workLocation']);
 
         foreach (['from' => '>=', 'to' => '<='] as $field => $operator) {
             if (isset($filters[$field])) {
@@ -621,7 +888,7 @@ class AttendanceCommandService
             ->where('tenant_id', $tenant->getKey())
             ->where('employee_id', $employee->getKey())
             ->whereDate('work_date', '>=', $link->effective_from->toDateString())
-            ->with(['shift', 'workLocation', 'events.photo'])
+            ->with(['shift', 'workLocation', 'events.photo', 'events.workLocation'])
             ->findOrFail($recordId);
     }
 
@@ -715,9 +982,13 @@ class AttendanceCommandService
     /**
      * @return array<string, mixed>|null
      */
-    private function resolveClockInSchedule(User $user, Tenant $tenant, DateTimeImmutable $now): ?array
-    {
-        $current = $this->scheduleResolution->resolveForUser($user, $now);
+    private function resolveClockInSchedule(
+        User $user,
+        Tenant $tenant,
+        DateTimeImmutable $now,
+        ?WorkLocation $clockInLocation = null,
+    ): ?array {
+        $current = $this->scheduleResolution->resolveForUser($user, $now, $clockInLocation);
         $candidates = [];
         if ($current['eligible']) {
             $candidates[] = $current;
@@ -731,7 +1002,7 @@ class AttendanceCommandService
             $candidateInstants[] = $previousLocalInstant->setTimezone(new DateTimeZone('UTC'));
         }
         foreach ($candidateInstants as $candidateInstant) {
-            $candidate = $this->scheduleResolution->resolveForUser($user, $candidateInstant);
+            $candidate = $this->scheduleResolution->resolveForUser($user, $candidateInstant, $clockInLocation);
             if ($candidate['eligible']) {
                 $candidates[] = $candidate;
             }
@@ -1123,6 +1394,7 @@ class AttendanceCommandService
         $location = new WorkLocation;
         $location->forceFill([
             'id' => $record->work_location_id,
+            'name' => $currentLocation?->name,
             'is_active' => $currentLocation?->is_active ?? false,
             'latitude' => $record->location_latitude,
             'longitude' => $record->location_longitude,

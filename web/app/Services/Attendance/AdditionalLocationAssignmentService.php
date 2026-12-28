@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendanceLocationAssignment;
 use App\Models\WorkLocation;
 use App\Tenancy\TenantContext;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,39 @@ class AdditionalLocationAssignmentService
 
                 return $assignment->effective_to === null || $assignment->effective_to->toDateString() >= $today;
             })->values();
+    }
+
+    /**
+     * Additional locations the employee may clock at now. Dates are inclusive
+     * calendar dates in each location's own timezone.
+     *
+     * @return array<string, WorkLocation> Keyed by location ID.
+     */
+    public function usableLocations(Employee $employee, DateTimeImmutable $now): array
+    {
+        $assignments = EmployeeAttendanceLocationAssignment::query()
+            ->where('tenant_id', $employee->tenant_id)
+            ->where('employee_id', $employee->getKey())
+            ->whereNull('archived_at')
+            ->with(['workLocation' => fn ($query) => $query->where('tenant_id', $employee->tenant_id)->with('attendanceSettings')])
+            ->orderBy('effective_from')->orderBy('id')->get();
+
+        $locations = [];
+        foreach ($assignments as $assignment) {
+            $location = $assignment->workLocation;
+            $timezone = $location?->attendanceSettings?->timezone;
+            if ($location === null || ! $location->hasUsableGeofence()
+                || $timezone === null || ! $this->timeResolver->isValidIanaTimezone($timezone)) {
+                continue;
+            }
+            $today = Carbon::instance($now)->setTimezone($timezone)->toDateString();
+            if ($assignment->effective_from->toDateString() <= $today
+                && ($assignment->effective_to === null || $assignment->effective_to->toDateString() >= $today)) {
+                $locations[(string) $location->getKey()] = $location;
+            }
+        }
+
+        return $locations;
     }
 
     /** @param array{work_location_id: string, effective_from: string, effective_to?: ?string} $attributes */

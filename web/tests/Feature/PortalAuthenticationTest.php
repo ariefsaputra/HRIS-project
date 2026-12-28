@@ -13,7 +13,6 @@ use App\Models\OvertimeRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkLocation;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -265,7 +264,7 @@ class PortalAuthenticationTest extends TestCase
         $this->assertDatabaseHas('employees', ['id' => $foreignEmployee->id, 'first_name' => 'Allowed']);
     }
 
-    public function test_owner_can_record_and_archive_experimental_additional_locations(): void
+    public function test_owner_can_add_and_archive_additional_locations(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 1)->setTime(8, 0));
         $tenant = Tenant::factory()->create();
@@ -298,14 +297,8 @@ class PortalAuthenticationTest extends TestCase
         $hr = User::factory()->create();
         $hr->tenants()->attach($tenant, ['role' => 'hr']);
         $this->actingAs($hr)->delete("{$action}/{$assignment->id}")->assertForbidden();
-        $this->actingAs($owner)->withoutMiddleware(PreventRequestForgery::class);
-        $this->app['env'] = 'production';
-        try {
-            $this->delete("{$action}/{$assignment->id}")->assertForbidden();
-        } finally {
-            $this->app['env'] = 'testing';
-        }
         $this->assertNull($assignment->fresh()->archived_at);
+        $this->actingAs($owner);
         $this->delete("{$action}/{$assignment->id}")->assertRedirect($path);
         $this->assertNotNull($assignment->fresh()->archived_at);
         $this->assertDatabaseHas('employee_change_events', ['employee_id' => $employee->id, 'event_type' => 'attendance_location_archived']);
@@ -313,7 +306,7 @@ class PortalAuthenticationTest extends TestCase
             ->where('assignments.0.archive_url', null));
     }
 
-    public function test_profile_and_location_commands_enforce_tenant_role_and_environment(): void
+    public function test_profile_and_location_commands_enforce_tenant_and_role(): void
     {
         $tenant = Tenant::factory()->create();
         $other = Tenant::factory()->create();
@@ -335,14 +328,6 @@ class PortalAuthenticationTest extends TestCase
         $this->actingAs($owner)->get("/portal/karyawan/{$tenant->id}/{$foreignEmployee->id}/profil")->assertNotFound();
         $this->post($action, $payload)->assertNotFound();
         $this->post("/portal/karyawan/{$tenant->id}/{$foreignEmployee->id}/lokasi-tambahan", $payload)->assertNotFound();
-        $this->withoutMiddleware(PreventRequestForgery::class);
-        $this->app['env'] = 'production';
-        try {
-            $this->get($path)->assertInertia(fn (Assert $page) => $page->where('isLocalEnvironment', false)->where('canAssign', false));
-            $this->post($action, $payload)->assertForbidden();
-        } finally {
-            $this->app['env'] = 'testing';
-        }
         $owner->tenants()->updateExistingPivot($tenant->id, ['status' => 'revoked']);
         $this->get($path)->assertNotFound();
         $this->post($action, $payload)->assertNotFound();

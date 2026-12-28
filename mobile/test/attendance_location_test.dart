@@ -43,7 +43,7 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     _Locations locations, {
-    AttendanceGeofence? geofence = _geofence,
+    List<AttendanceGeofence> geofences = const [_geofence],
     Duration maxAge = const Duration(minutes: 1),
   }) async {
     result = null;
@@ -55,7 +55,7 @@ void main() {
               MaterialPageRoute(
                 builder: (context) => AttendanceLocationScreen(
                   locationService: locations,
-                  geofence: geofence,
+                  geofences: geofences,
                   title: 'Lokasi',
                   maxAge: maxAge,
                 ),
@@ -111,6 +111,57 @@ void main() {
       () => AttendanceGeofence.fromJson({...json, 'radius_meters': null}),
       throwsFormatException,
     );
+
+    expect(AttendanceGeofence.listFromJson({'geofence': null}), isEmpty);
+    expect(AttendanceGeofence.listFromJson({'geofence': json}), hasLength(1));
+    final areas = AttendanceGeofence.listFromJson({
+      'geofence': null,
+      'geofences': [
+        {...json, 'name': 'Kantor'},
+        {...json, 'name': 'Cabang'},
+      ],
+    });
+    expect(areas.map((area) => area.name), ['Kantor', 'Cabang']);
+  });
+
+  group('with an additional location', () {
+    const office = AttendanceGeofence(
+      name: 'Kantor',
+      center: _center,
+      radiusMeters: 100,
+      maxAccuracyMeters: 50,
+    );
+    const branch = AttendanceGeofence(
+      name: 'Cabang',
+      center: GeoPoint(-6.21, 106.8),
+      radiusMeters: 100,
+      maxAccuracyMeters: 50,
+    );
+
+    testWidgets('being inside any area needs no reason', (tester) async {
+      await open(tester, _Locations([_outside]), geofences: [office, branch]);
+      expect(find.text('Anda di dalam area absensi'), findsOneWidget);
+      expect(find.textContaining('Jarak ke Cabang: 0 m'), findsOneWidget);
+      await tapSend(tester);
+      expect(result!.outsideReason, isNull);
+    });
+
+    testWidgets('outside every area shows the nearest one', (tester) async {
+      await open(
+        tester,
+        _Locations([_at(const GeoPoint(-6.207, 106.8))]),
+        geofences: [office, branch],
+      );
+      expect(find.text('Anda di luar area absensi'), findsOneWidget);
+      expect(find.textContaining('Jarak ke Cabang: 334 m'), findsOneWidget);
+      expect(find.byType(TextFormField), findsOneWidget);
+    });
+
+    testWidgets('overlapping areas block sending', (tester) async {
+      await open(tester, _Locations([_inside]), geofences: [office, office]);
+      expect(find.textContaining('lebih dari satu area'), findsOneWidget);
+      expect(canSend(tester), isFalse);
+    });
   });
 
   testWidgets('shows distance without a map and sends the shown location', (
@@ -145,7 +196,7 @@ void main() {
   });
 
   testWidgets('missing area leaves the decision to the server', (tester) async {
-    await open(tester, _Locations([_outside]), geofence: null);
+    await open(tester, _Locations([_outside]), geofences: const []);
     expect(find.text('Area kantor tidak tersedia'), findsOneWidget);
     await tapSend(tester);
     expect(result!.outsideReason, isNull);

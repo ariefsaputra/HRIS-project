@@ -31,6 +31,12 @@ class ScheduleResolutionService
      * Resolve the authenticated employee's schedule for an instant. An overnight
      * shift is returned only for the local date on which that shift starts.
      *
+     * An employee without an effective HR assignment uses the company default
+     * location and schedule. An effective assignment that cannot be used blocks
+     * attendance instead. $clockInLocation is an additional location the employee
+     * may use; it replaces the primary location and its timezone once the primary
+     * configuration has been found valid.
+     *
      * @return array{
      *     eligible: bool,
      *     reason: ?string,
@@ -48,7 +54,7 @@ class ScheduleResolutionService
      *     scheduled_end_at: ?DateTimeImmutable
      * }
      */
-    public function resolveForUser(User $user, ?DateTimeImmutable $at = null): array
+    public function resolveForUser(User $user, ?DateTimeImmutable $at = null, ?WorkLocation $clockInLocation = null): array
     {
         /** @var Tenant $tenant */
         $tenant = $this->tenantContext->current();
@@ -88,6 +94,11 @@ class ScheduleResolutionService
             ->orderBy('effective_from')
             ->get();
 
+        $defaultTimezone = $defaultConfiguration?->company_timezone;
+        $defaultDate = $defaultTimezone === null
+            ? null
+            : $instant->setTimezone(new DateTimeZone($defaultTimezone))->format('Y-m-d');
+        $unusableAssignment = false;
         $effectiveAssignments = [];
         foreach ($assignments as $assignment) {
             $location = null;
@@ -100,6 +111,9 @@ class ScheduleResolutionService
                 $timezone = $location?->attendanceSettings?->timezone;
                 if ($location === null || $timezone === null
                     || ! $this->timeResolver->isValidIanaTimezone($timezone)) {
+                    $unusableAssignment = $unusableAssignment
+                        || ($defaultDate !== null && $this->dateIsWithin($assignment, $defaultDate));
+
                     continue;
                 }
             } elseif ($defaultConfiguration !== null) {
@@ -112,6 +126,10 @@ class ScheduleResolutionService
             if ($this->dateIsWithin($assignment, $localDate)) {
                 $effectiveAssignments[] = [$assignment, $location, $timezone, $localDate];
             }
+        }
+
+        if ($effectiveAssignments === [] && ! $unusableAssignment && $defaultDate !== null) {
+            $effectiveAssignments[] = [null, null, $defaultTimezone, $defaultDate];
         }
 
         if (count($effectiveAssignments) !== 1) {
@@ -129,6 +147,11 @@ class ScheduleResolutionService
                 return $this->withReason($base, 'default_configuration_not_found');
             }
             $timezone = $defaultConfiguration->company_timezone;
+        }
+        if ($clockInLocation !== null) {
+            $location = $clockInLocation;
+            $timezone = (string) $clockInLocation->attendanceSettings->timezone;
+            $workDate = $instant->setTimezone(new DateTimeZone($timezone))->format('Y-m-d');
         }
         $base['employee_assignment'] = $hrAssignment;
         $base['work_location'] = $location;
