@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RendersPortalPages;
+use App\Http\Controllers\Concerns\TranslatesServiceErrors;
 use App\Http\Requests\Api\V1\AttendanceDefaultConfigurationRequest;
 use App\Models\AttendanceCorrectionRequest;
 use App\Models\AttendanceDefaultConfiguration;
@@ -57,6 +58,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 class PortalController extends Controller
 {
     use RendersPortalPages;
+    use TranslatesServiceErrors;
 
     public function login(Request $request): Response|RedirectResponse
     {
@@ -395,6 +397,7 @@ class PortalController extends Controller
         $canManage = $tenant?->pivot->role === 'owner';
         $overview = null;
         $locations = [];
+        $incompleteLocations = [];
         $schedules = [];
         if ($canManage) {
             $tenantContext->set($tenant);
@@ -420,6 +423,14 @@ class PortalController extends Controller
                     'name' => $location->name,
                     'timezone' => $location->attendanceSettings->timezone,
                 ])->values();
+            $incompleteLocations = WorkLocation::query()->where('tenant_id', $tenant->id)->where('is_active', true)
+                ->whereNotIn('id', $locations->pluck('id'))->orderBy('name')->get()
+                ->map(fn (WorkLocation $location): array => [
+                    'id' => $location->id,
+                    'name' => $location->name,
+                    'timezone_url' => $location->hasUsableGeofence()
+                        ? route('portal.settings.work-location.timezone', [$tenant->id, $location->id]) : null,
+                ])->values();
             $schedules = AttendanceWorkSchedule::query()->where('tenant_id', $tenant->id)->where('is_active', true)
                 ->orderBy('name')->get(['id', 'name', 'code']);
         }
@@ -430,7 +441,9 @@ class PortalController extends Controller
             'canManageDefaults' => $canManage,
             'defaultOverview' => $overview,
             'defaultLocations' => $locations,
+            'incompleteLocations' => $incompleteLocations,
             'defaultSchedules' => $schedules,
+            'workScheduleUrl' => $canManage ? route('portal.settings.work-schedule.store', $tenant->id) : null,
             'defaultUrl' => $canManage ? route('portal.settings.attendance-default', $tenant->id) : null,
             'hrAccess' => $canManage ? $this->hrAccess($tenant, $hrUsers) : null,
             'workLocationUrl' => $canManage ? route('portal.settings.work-location.store', $tenant->id) : null,
@@ -488,7 +501,7 @@ class PortalController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
-        $configurations->create($request->validated(), $actor);
+        $this->translated(fn () => $configurations->create($request->validated(), $actor));
 
         return redirect()->route('portal.settings', ['tenant' => $tenant]);
     }

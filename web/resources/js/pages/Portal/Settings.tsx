@@ -4,6 +4,7 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import PortalLayout, { panelClass, type PortalPageProps } from '../../PortalLayout';
 import { PageHeading } from '../../PortalPreview';
 import HrUsers, { type HrAccess } from './HrUsers';
+import WorkScheduleForm from './WorkScheduleForm';
 
 const WorkLocationForm = lazy(() => import('./WorkLocationForm'));
 
@@ -14,6 +15,8 @@ type Props = PortalPageProps & {
     canManageDefaults: boolean;
     defaultOverview: { active: DefaultVersion | null; upcoming: DefaultVersion | null; next_effective_from: string | null } | null;
     defaultLocations: { id: string; name: string; timezone: string }[];
+    incompleteLocations: { id: string; name: string; timezone_url: string | null }[];
+    workScheduleUrl: string | null;
     defaultSchedules: { id: string; name: string; code: string }[];
     defaultUrl: string | null;
     hrAccess: HrAccess | null;
@@ -23,10 +26,22 @@ type Props = PortalPageProps & {
     geocodingAvailable: boolean;
 };
 
+function IncompleteLocation({ location }: { location: Props['incompleteLocations'][number] }) {
+    const form = useForm({ timezone: 'Asia/Jakarta' });
+    if (!location.timezone_url) return <li>{location.name}: titik atau radius belum diatur. Buat lokasi baru lewat tombol Tambah lokasi kerja.</li>;
+    return <li><form onSubmit={(event) => { event.preventDefault(); form.put(location.timezone_url!, { preserveScroll: true }); }} className="flex flex-wrap items-center gap-2">
+        <span>{location.name}: zona waktu belum diatur.</span>
+        <select aria-label={`Zona waktu ${location.name}`} value={form.data.timezone} onChange={(event) => form.setData('timezone', event.target.value)} className="rounded-lg border border-[#dfe8df] bg-white px-2 py-1.5 text-xs"><option value="Asia/Jakarta">WIB</option><option value="Asia/Makassar">WITA</option><option value="Asia/Jayapura">WIT</option></select>
+        <button type="submit" disabled={form.processing} className="rounded-lg border border-[#dfe8df] bg-white px-3 py-1.5 font-semibold text-[#28744d] disabled:opacity-60">Simpan zona waktu</button>
+        {form.errors.timezone && <span role="alert" className="text-red-700">{form.errors.timezone}</span>}
+    </form></li>;
+}
+
 function AttendanceDefaults({ props }: { props: Props }) {
     const form = useForm({ work_location_id: '', work_schedule_id: '' });
     const [message, setMessage] = useState('');
-    const { defaultOverview, defaultLocations, defaultSchedules, defaultUrl } = props;
+    const [addingSchedule, setAddingSchedule] = useState(false);
+    const { incompleteLocations, workScheduleUrl, defaultOverview, defaultLocations, defaultSchedules, defaultUrl } = props;
     const inputClass = 'mt-1.5 w-full rounded-xl border border-[#dfe8df] bg-white px-3 py-2.5 text-sm text-[#34473b] outline-none focus:border-[#6b9b7c] focus:ring-4 focus:ring-[#edf5ec]';
 
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,13 +68,19 @@ function AttendanceDefaults({ props }: { props: Props }) {
         {defaultOverview && <>
             <div className="mt-4 grid gap-3">{version('Konfigurasi aktif', defaultOverview.active)}{version('Konfigurasi berikutnya', defaultOverview.upcoming)}</div>
             <p className="mt-3 text-xs leading-5 text-[#8a9990]">Versi pertama berlaku hari ini menurut zona waktu lokasi. Versi selanjutnya berlaku paling cepat hari setelah versi terakhir; beberapa versi dapat mengantre. Lokasi, zona waktu, jadwal, dan shift yang sudah digunakan tidak dapat diubah; buat konfigurasi baru untuk perubahan.</p>
-            {defaultLocations.length > 0 && defaultSchedules.length > 0 ? <form onSubmit={submit} className="mt-5 border-t border-[#edf1ed] pt-5">
+            <div className="mt-5 border-t border-[#edf1ed] pt-5 text-xs leading-5 text-[#52665a]">
+                {!defaultOverview.active && !defaultOverview.upcoming && <p className="font-semibold">Default belum tersimpan. {defaultLocations.length === 0 ? 'Belum ada lokasi yang siap dipakai.' : ''} {defaultSchedules.length === 0 ? 'Belum ada jadwal kerja.' : ''} {defaultLocations.length > 0 && defaultSchedules.length > 0 ? 'Pilih lokasi dan jadwal di bawah, lalu simpan.' : ''}</p>}
+                {incompleteLocations.length > 0 && <ul className="mt-3 space-y-2">{incompleteLocations.map((location) => <IncompleteLocation key={location.id} location={location} />)}</ul>}
+                {workScheduleUrl && !addingSchedule && <button type="button" onClick={() => { setAddingSchedule(true); setMessage(''); }} className="mt-3 rounded-xl border border-[#dfe8df] bg-white px-4 py-2.5 text-xs font-semibold text-[#28744d]">Tambah jadwal kerja</button>}
+                {workScheduleUrl && addingSchedule && <WorkScheduleForm url={workScheduleUrl} onClose={() => setAddingSchedule(false)} onSaved={() => { setAddingSchedule(false); setMessage(`Jadwal kerja berhasil dibuat. ${defaultLocations.length > 0 ? 'Pilih lokasi dan jadwal default, lalu simpan.' : 'Lengkapi lokasi kerja untuk mengatur default.'}`); }} />}
+            </div>
+            {defaultLocations.length > 0 && defaultSchedules.length > 0 && <form onSubmit={submit} className="mt-5 border-t border-[#edf1ed] pt-5">
                 <div className="grid gap-4 md:grid-cols-2">
                     <label className="text-xs font-semibold text-[#52665a]">Lokasi default *<select required value={form.data.work_location_id} onChange={(event) => form.setData('work_location_id', event.target.value)} aria-invalid={Boolean(form.errors.work_location_id)} className={inputClass}><option value="">Pilih lokasi</option>{defaultLocations.map((location) => <option key={location.id} value={location.id}>{location.name} ({location.timezone})</option>)}</select>{form.errors.work_location_id && <span role="alert" className="mt-1 block text-red-700">{form.errors.work_location_id}</span>}</label>
                     <label className="text-xs font-semibold text-[#52665a]">Jadwal default *<select required value={form.data.work_schedule_id} onChange={(event) => form.setData('work_schedule_id', event.target.value)} aria-invalid={Boolean(form.errors.work_schedule_id)} className={inputClass}><option value="">Pilih jadwal</option>{defaultSchedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.name} ({schedule.code})</option>)}</select>{form.errors.work_schedule_id && <span role="alert" className="mt-1 block text-red-700">{form.errors.work_schedule_id}</span>}</label>
                 </div>
                 <button type="submit" disabled={form.processing} className="mt-4 rounded-xl bg-[#174e40] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#103d32] disabled:opacity-60">{form.processing ? 'Menyimpan...' : 'Simpan default absensi'}</button>
-            </form> : <p className="mt-4 text-xs leading-5 text-[#8a9990]">Diperlukan lokasi aktif dengan geofence dan zona waktu serta jadwal aktif yang lengkap. Tambahkan lokasi melalui portal; konfigurasi jadwal tersedia melalui API administrasi.</p>}
+            </form>}
         </>}
     </section>;
 }

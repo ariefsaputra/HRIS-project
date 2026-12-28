@@ -20,6 +20,7 @@ use App\Http\Controllers\PortalPayrollController;
 use App\Http\Controllers\PortalRegistrationController;
 use App\Http\Controllers\PortalReportController;
 use App\Http\Controllers\PortalWorkLocationController;
+use App\Http\Controllers\PortalWorkScheduleController;
 use App\Http\Controllers\PrivateFileController;
 use App\Http\Middleware\EnsureTenantOwner;
 use App\Http\Middleware\ResolvePortalEmployeeTenant;
@@ -188,10 +189,14 @@ Route::get('/portal/pengaturan', [PortalController::class, 'settings'])
 Route::post('/portal/pengaturan/{tenant}/absensi-default', [PortalController::class, 'storeAttendanceDefault'])
     ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
     ->name('portal.settings.attendance-default');
+Route::post('/portal/pengaturan/{tenant}/jadwal-kerja', [PortalWorkScheduleController::class, 'store'])
+    ->middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:hr-core'])
+    ->name('portal.settings.work-schedule.store');
 Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class])
     ->prefix('/portal/pengaturan/{tenant}/lokasi-kerja')
     ->group(function (): void {
         Route::post('/', [PortalWorkLocationController::class, 'store'])->middleware('throttle:hr-core')->name('portal.settings.work-location.store');
+        Route::put('/{location}/zona-waktu', [PortalWorkLocationController::class, 'updateTimezone'])->whereUuid('location')->middleware('throttle:hr-core')->name('portal.settings.work-location.timezone');
         Route::post('/alamat', [PortalWorkLocationController::class, 'reverseGeocode'])->middleware('throttle:30,1')->name('portal.settings.work-location.reverse');
     });
 Route::middleware(['auth', ResolvePortalEmployeeTenant::class, EnsureTenantOwner::class, 'throttle:employee-invitations'])
