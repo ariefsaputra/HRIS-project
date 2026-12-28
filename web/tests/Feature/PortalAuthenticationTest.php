@@ -438,6 +438,28 @@ class PortalAuthenticationTest extends TestCase
         $this->assertDatabaseCount('attendance_location_settings', 1);
     }
 
+    public function test_location_map_uses_openfreemap_until_an_overpass_key_is_set(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $owner = User::factory()->create();
+        $owner->tenants()->attach($tenant, ['role' => 'owner']);
+        $hr = User::factory()->create();
+        $hr->tenants()->attach($tenant, ['role' => 'hr']);
+        $url = "/portal/pengaturan?tenant={$tenant->id}";
+
+        foreach ([null, '', ' '] as $key) {
+            config(['services.overpass.maps_public_key' => $key]);
+            $this->actingAs($owner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('mapStyleUrl', 'https://tiles.openfreemap.org/styles/positron'));
+        }
+
+        config(['services.overpass.maps_public_key' => 'synthetic/key']);
+        $this->actingAs($owner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('mapStyleUrl', 'https://api.overpass.ch/v1/synthetic%2Fkey/maps/styles/light.json?lang=en'));
+        $this->actingAs($hr)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('mapStyleUrl', null));
+    }
+
     public function test_reverse_geocoding_is_authorized_validated_and_handles_provider_errors(): void
     {
         $tenant = Tenant::factory()->create();

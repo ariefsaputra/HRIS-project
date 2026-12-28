@@ -274,7 +274,7 @@ class _AttendanceSetupScreenState extends State<AttendanceSetupScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Area peta dan pencarian tempat dikirim ke Overpass. Periksa alamat dan titik lokasi sebelum menyimpan.',
+                      'Periksa alamat dan titik lokasi sebelum menyimpan.',
                       style: AppTypography.caption,
                     ),
                     const SizedBox(height: 12),

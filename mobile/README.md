@@ -87,9 +87,9 @@ location area, the distance and the GPS accuracy before anything is sent. The
 area comes from `geofence` in `GET /attendance/me/today`; when it is missing
 (for example on an older server) the distance is not shown and the server
 decides. A location older than 60 seconds is read again before submission. The
-map uses the same `OVERPASS_BASE_URL` as the location form below and works on
-Android and iOS only; without it the text details and submission still work.
-Opening the map sends the viewed area and IP address to overpass.ch.
+map uses the same provider as the location form below and works on Android and
+iOS only; when it cannot load, the text details and submission still work.
+Opening the map sends the viewed area and IP address to that provider.
 
 When the server reports an outside-geofence location, the employee must enter
 a reason to submit a new clock command. The server records the actual GPS
@@ -136,12 +136,14 @@ API. Saving creates a new server version; it does not edit past versions.
 During editing, owner and HR can create a location with geofence coordinates,
 then configure its IANA timezone, create a fixed shift without breaks, and
 create a seven-day schedule using one shift for its selected working days.
-The location form can open an Overpass vector map on Android and iOS. Tap the
+The location form can open a vector map on Android and iOS. The map comes from
+OpenFreeMap (no key, commercial use allowed, no uptime guarantee) unless
+`OVERPASS_BASE_URL` is set. Tap the
 map or pan and choose its center, or request a one-time device GPS fix and
 optionally choose a nearby named place. Confirm the coordinates before saving.
 GPS requires foreground location permission; manual coordinates remain available.
 MapLibre's attribution control must remain visible. Map requests send the viewed
-area and IP address to overpass.ch.
+area and IP address to the map provider.
 
 Place lookup requires an Overpass API URL, including its key, supplied at build
 time: `--dart-define=OVERPASS_BASE_URL=https://api.overpass.ch/v1/YOUR_API_KEY`
@@ -149,7 +151,7 @@ time: `--dart-define=OVERPASS_BASE_URL=https://api.overpass.ch/v1/YOUR_API_KEY`
 after a GPS fix and when the user presses the search button. The same base URL
 loads `/maps/styles/light.json`; it requires a key and plan with Maps access.
 Place lookup additionally requires Overpass query access; a Maps-only key
-cannot run queries. Search and map are unavailable when the URL is missing.
+cannot run queries. Without the URL, search is unavailable and the map uses OpenFreeMap.
 Keys embedded in the app can be extracted; use restricted keys and quotas, or
 an appropriate proxy. Overpass free plans prohibit commercial use.
 MapLibre 0.25 requires JDK 21 for Android builds. Map and
@@ -210,7 +212,8 @@ API `https://`.
    notification.
 
 4. Naikkan `version` di `pubspec.yaml`, lalu build dari folder `mobile`.
-   `OVERPASS_BASE_URL` opsional; tanpa itu peta tidak tampil.
+   `OVERPASS_BASE_URL` opsional; tanpa itu peta memakai OpenFreeMap dan
+   pencarian tempat mati.
 
    ```powershell
    flutter build apk --release --dart-define=API_BASE_URL=https://ALAMAT_API/api/v1 --dart-define=OVERPASS_BASE_URL=https://api.overpass.ch/v1/KEY

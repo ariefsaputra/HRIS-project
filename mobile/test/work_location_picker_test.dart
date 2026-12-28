@@ -89,7 +89,13 @@ void main() {
       service.mapStyleUrl,
       'https://api.overpass.ch/v1/key/maps/styles/light.json',
     );
-    expect(OverpassPlaceService(baseUrl: '').mapStyleUrl, isNull);
+    expect(service.mapProvider, 'Overpass');
+    final unconfigured = OverpassPlaceService(baseUrl: '');
+    expect(
+      unconfigured.mapStyleUrl,
+      'https://tiles.openfreemap.org/styles/positron',
+    );
+    expect(unconfigured.mapProvider, 'OpenFreeMap');
     adapter.malformed = true;
     await expectLater(
       service.nearby(const GeoPoint(-6.2, 106.8)),
@@ -257,7 +263,10 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('Overpass belum dikonfigurasi'), findsOneWidget);
+    expect(
+      find.textContaining('Pencarian tempat belum tersedia'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Gunakan lokasi GPS'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Titik: -6.2000000'), findsOneWidget);

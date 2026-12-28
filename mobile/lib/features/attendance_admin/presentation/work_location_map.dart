@@ -85,7 +85,7 @@ class _WorkLocationMapState extends State<WorkLocationMap> {
   Widget build(BuildContext context) {
     if (widget.styleUrl == null) {
       return const Text(
-        'Peta belum dikonfigurasi. Siapkan URL Overpass untuk menampilkan peta.',
+        'Peta tidak tersedia. Gunakan GPS atau isi koordinat manual.',
       );
     }
     if (!_supported) {
@@ -160,7 +160,7 @@ class _WorkLocationMapState extends State<WorkLocationMap> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Text(
-                            'Peta tidak dapat dimuat. Periksa koneksi dan key Maps.',
+                            'Peta tidak dapat dimuat. Periksa koneksi internet.',
                           ),
                           TextButton(
                             onPressed: () {

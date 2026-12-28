@@ -138,7 +138,7 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
       if (mounted) {
         setState(
           () => _searchMessage =
-              'Pencarian gagal. Periksa koneksi atau layanan Overpass.',
+              'Pencarian gagal. Periksa koneksi, lalu coba lagi.',
         );
       }
     } on FormatException catch (error) {
@@ -157,9 +157,9 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Pilih titik di peta atau gunakan GPS saat berada di lokasi kerja. '
-              'Area peta dan pencarian tempat dikirim ke Overpass.',
+              'Area peta dan alamat IP perangkat dikirim ke ${_places.mapProvider}.',
               style: AppTypography.caption,
             ),
             const SizedBox(height: 12),
@@ -206,7 +206,7 @@ class _WorkLocationPickerScreenState extends State<WorkLocationPickerScreen> {
             ),
             if (!_places.isConfigured)
               const Text(
-                'Overpass belum dikonfigurasi. Hubungi administrator untuk menyiapkan URL Overpass.',
+                'Pencarian tempat belum tersedia. Pilih titik di peta atau gunakan GPS.',
                 style: AppTypography.caption,
               ),
             if (_searchMessage != null)

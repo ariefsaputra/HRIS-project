@@ -101,13 +101,15 @@ by a default version cannot be edited in place. Owners can create a location
 with coordinates, geofence radius, and timezone in Pengaturan; configure
 schedules through the existing API before selecting a default.
 
-The location map sends the viewed map area to Overpass.ch for tiles and sends
-selected coordinates when the owner requests an address lookup. Set
+The location map loads tiles from OpenFreeMap, which needs no key, allows
+commercial use, and has no uptime guarantee. The viewed map area and the
+browser's IP address are sent to it. To use Overpass.ch for tiles instead, set
 `OVERPASS_MAPS_PUBLIC_KEY` to a **maps-only** key restricted to the site's
 allowed referers; this key is visible to browsers. Set
-`OVERPASS_GEOCODING_KEY` separately on the server for reverse geocoding. Do not
-commit either key. Without a configured key, the corresponding feature reports
-that it is unavailable and coordinates or addresses can be entered manually.
+`OVERPASS_GEOCODING_KEY` separately on the server for reverse geocoding, which
+sends the selected coordinates to Overpass.ch when the owner requests an address
+lookup. Do not commit either key. Without the geocoding key, address lookup
+reports that it is unavailable and the address can be entered manually.
 Check the provider's plan and commercial-use terms before deployment.
 
 Cuti & Perizinan and Lembur list the selected company's real requests, with

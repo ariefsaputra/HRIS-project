@@ -19,7 +19,7 @@ type Props = PortalPageProps & {
     hrAccess: HrAccess | null;
     workLocationUrl: string | null;
     reverseGeocodeUrl: string | null;
-    mapsPublicKey: string | null;
+    mapStyleUrl: string | null;
     geocodingAvailable: boolean;
 };
 
@@ -81,7 +81,7 @@ export default function Settings(props: Props) {
                     key={props.selectedTenantId}
                     storeUrl={props.workLocationUrl}
                     reverseUrl={props.reverseGeocodeUrl}
-                    mapsPublicKey={props.mapsPublicKey}
+                    mapStyleUrl={props.mapStyleUrl}
                     geocodingAvailable={props.geocodingAvailable}
                     onClose={() => setCreatingLocation(false)}
                     onSaved={() => {
