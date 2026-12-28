@@ -45,7 +45,7 @@ class AttendanceLocationScreen extends StatefulWidget {
 class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _reason = TextEditingController();
-  final _styleUrl = OverpassPlaceService().mapStyleUrl;
+  final _maps = OverpassPlaceService();
   DeviceLocation? _location;
   Stopwatch? _age;
   String? _message;
@@ -150,7 +150,7 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                     ClipRRect(
                       borderRadius: AppRadius.card,
                       child: AttendanceLocationMap(
-                        styleUrl: _styleUrl,
+                        styleUrl: _maps.mapStyleUrl,
                         point: location.point,
                         geofence: widget.geofence,
                       ),
@@ -214,14 +214,13 @@ class _AttendanceLocationScreenState extends State<AttendanceLocationScreen> {
                         : _submit,
                     child: const Text('Kirim absensi'),
                   ),
-                  if (_styleUrl != null) ...[
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Peta dimuat dari Overpass. Area peta yang terlihat dan '
-                      'alamat IP perangkat dikirim ke layanan tersebut.',
-                      style: AppTypography.caption,
-                    ),
-                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Peta dimuat dari ${_maps.mapProvider}. Area peta yang '
+                    'terlihat dan alamat IP perangkat dikirim ke layanan '
+                    'tersebut.',
+                    style: AppTypography.caption,
+                  ),
                 ],
               ),
             ),

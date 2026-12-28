@@ -14,6 +14,10 @@ class NearbyPlace {
 class OverpassPlaceService {
   static const defaultBaseUrl = String.fromEnvironment('OVERPASS_BASE_URL');
 
+  /// Keyless map used while Overpass is not configured. It has no SLA.
+  static const freeMapStyleUrl =
+      'https://tiles.openfreemap.org/styles/positron';
+
   final String baseUrl;
   final Dio _dio;
 
@@ -31,8 +35,10 @@ class OverpassPlaceService {
         !uri.hasFragment;
   }
 
-  String? get mapStyleUrl {
-    if (!isConfigured) return null;
+  String get mapProvider => isConfigured ? 'Overpass' : 'OpenFreeMap';
+
+  String get mapStyleUrl {
+    if (!isConfigured) return freeMapStyleUrl;
     final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
     return Uri.parse(base).resolve('maps/styles/light.json').toString();
   }
@@ -58,7 +64,7 @@ class OverpassPlaceService {
   Future<List<NearbyPlace>> nearby(GeoPoint center, {String? name}) async {
     if (!isConfigured) {
       throw const LocationPickerException(
-        'Overpass belum dikonfigurasi. Hubungi administrator untuk menyiapkan URL Overpass.',
+        'Pencarian tempat belum tersedia. Pilih titik di peta atau gunakan GPS.',
       );
     }
     final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';

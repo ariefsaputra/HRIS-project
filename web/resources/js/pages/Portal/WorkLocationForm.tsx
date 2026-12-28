@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 type Props = {
     storeUrl: string;
     reverseUrl: string;
-    mapsPublicKey: string | null;
+    mapStyleUrl: string | null;
     geocodingAvailable: boolean;
     onClose: () => void;
     onSaved: () => void;
@@ -56,13 +56,13 @@ function circlePolygon([longitude, latitude]: [number, number], radius: number):
 }
 
 function LocationMap({
-    mapsPublicKey,
+    mapStyleUrl,
     latitude,
     longitude,
     radius,
     onPick,
 }: {
-    mapsPublicKey: string;
+    mapStyleUrl: string;
     latitude: string;
     longitude: string;
     radius: string;
@@ -87,7 +87,7 @@ function LocationMap({
             maplibregl.setWorkerUrl(workerUrl);
             map = new maplibregl.Map({
                 container: container.current,
-                style: `https://api.overpass.ch/v1/${encodeURIComponent(mapsPublicKey)}/maps/styles/light.json?lang=en`,
+                style: mapStyleUrl,
                 center: [106.8272, -6.1754],
                 zoom: 12,
             });
@@ -135,7 +135,7 @@ function LocationMap({
             mapRef.current = null;
             hasCenteredRef.current = false;
         };
-    }, [mapsPublicKey]);
+    }, [mapStyleUrl]);
 
     useEffect(() => {
         const point = coordinates(latitude, longitude);
@@ -158,7 +158,7 @@ function LocationMap({
             map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 15), duration: 500 });
             hasCenteredRef.current = true;
         }
-    }, [latitude, longitude, mapsPublicKey]);
+    }, [latitude, longitude, mapStyleUrl]);
 
     useEffect(() => {
         const map = mapRef.current;
@@ -180,7 +180,7 @@ function LocationMap({
             properties: {},
             geometry: { type: 'Polygon', coordinates: [circlePolygon(point, radiusInMeters)] },
         });
-    }, [latitude, longitude, radius, mapsPublicKey, mapReady]);
+    }, [latitude, longitude, radius, mapStyleUrl, mapReady]);
 
     function centerOnPin() {
         const point = coordinates(latitude, longitude);
@@ -202,7 +202,7 @@ function LocationMap({
     </div>;
 }
 
-export default function WorkLocationForm({ storeUrl, reverseUrl, mapsPublicKey, geocodingAvailable, onClose, onSaved }: Props) {
+export default function WorkLocationForm({ storeUrl, reverseUrl, mapStyleUrl, geocodingAvailable, onClose, onSaved }: Props) {
     const form = useForm({ code: '', name: '', address: '', latitude: '', longitude: '', geofence_radius_meters: '', timezone: '' });
     const [suggestion, setSuggestion] = useState<string | null>(null);
     const [geocodeError, setGeocodeError] = useState('');
@@ -352,16 +352,16 @@ export default function WorkLocationForm({ storeUrl, reverseUrl, mapsPublicKey, 
             </div>
         </div>
         <div className="border-t border-[#e8ece9] xl:border-t-0 xl:border-l">
-            {mapsPublicKey
+            {mapStyleUrl
                 ? <LocationMap
-                    mapsPublicKey={mapsPublicKey}
+                    mapStyleUrl={mapStyleUrl}
                     latitude={form.data.latitude}
                     longitude={form.data.longitude}
                     radius={form.data.geofence_radius_meters}
                     onPick={(latitude, longitude) => form.setData((data) => ({ ...data, latitude: latitude.toFixed(7), longitude: longitude.toFixed(7) }))}
                 />
                 : <div className="flex min-h-[440px] items-center justify-center bg-[#f5f7f6] px-6 text-center xl:min-h-[680px]">
-                    <p role="alert" className="max-w-sm rounded-xl border border-[#eadfbb] bg-[#fffbef] px-4 py-4 text-xs leading-5 text-[#856d35]">Kunci peta belum dikonfigurasi. Isi OVERPASS_MAPS_PUBLIC_KEY atau masukkan koordinat secara manual.</p>
+                    <p role="alert" className="max-w-sm rounded-xl border border-[#eadfbb] bg-[#fffbef] px-4 py-4 text-xs leading-5 text-[#856d35]">Peta tidak tersedia. Masukkan koordinat secara manual.</p>
                 </div>}
         </div>
     </section>;

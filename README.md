@@ -148,8 +148,8 @@ Domain Laragon seperti `http://absensi.test` hanya dikenali komputer itu
 sendiri, bukan ponsel. Cara membuat rilis Android ada di
 [panduan mobile](mobile/README.md#rilis-android).
 
-Peta lokasi dan pencarian tempat memerlukan konfigurasi Overpass yang
-dijelaskan di [panduan mobile](mobile/README.md). Key yang ditanam di aplikasi
+Peta lokasi memakai OpenFreeMap tanpa key. Pencarian tempat memerlukan
+konfigurasi Overpass yang dijelaskan di [panduan mobile](mobile/README.md). Key yang ditanam di aplikasi
 dapat diekstrak; gunakan key terbatas dan jangan pernah memasukkan secret
 server-side.
 

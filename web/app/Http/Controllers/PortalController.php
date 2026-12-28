@@ -435,9 +435,19 @@ class PortalController extends Controller
             'hrAccess' => $canManage ? $this->hrAccess($tenant, $hrUsers) : null,
             'workLocationUrl' => $canManage ? route('portal.settings.work-location.store', $tenant->id) : null,
             'reverseGeocodeUrl' => $canManage ? route('portal.settings.work-location.reverse', $tenant->id) : null,
-            'mapsPublicKey' => $canManage ? config('services.overpass.maps_public_key') : null,
+            'mapStyleUrl' => $canManage ? $this->mapStyleUrl() : null,
             'geocodingAvailable' => $canManage && filled(config('services.overpass.geocoding_key')),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Overpass when its maps-only key is set, otherwise the keyless OpenFreeMap style. */
+    private function mapStyleUrl(): string
+    {
+        $key = trim((string) config('services.overpass.maps_public_key'));
+
+        return $key === ''
+            ? config('services.openfreemap.style_url')
+            : 'https://api.overpass.ch/v1/'.rawurlencode($key).'/maps/styles/light.json?lang=en';
     }
 
     /**

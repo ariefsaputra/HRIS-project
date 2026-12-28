@@ -22,6 +22,11 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    // Location map used while no Overpass maps key is set. Free, keyless, without an SLA.
+    'openfreemap' => [
+        'style_url' => 'https://tiles.openfreemap.org/styles/positron',
+    ],
+
     'overpass' => [
         'maps_public_key' => env('OVERPASS_MAPS_PUBLIC_KEY'),
         'geocoding_key' => env('OVERPASS_GEOCODING_KEY'),
